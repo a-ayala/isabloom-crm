@@ -17,7 +17,7 @@ const invoices = [
 ];
 
 describe("business summary", () => {
-  const s = businessSummary({ jobs, invoices }, "2026-12-02", 3);
+  const s = businessSummary({ jobs, invoices }, "2026-12-02");
 
   it("totals what was paid in the last 30 days, and every unpaid invoice including overdue ones", () => {
     expect(s.paidLast30DaysPence).toBe(50000);
@@ -25,14 +25,8 @@ describe("business summary", () => {
     expect(s.unpaid.invoices).toHaveLength(2);
   });
 
-  it("counts booked weddings still to come, and open weddings by stage", () => {
+  it("counts booked weddings still to come", () => {
     expect(s.bookedWeddings).toEqual({ count: 1, valuePence: 480000 });
-    expect(s.weddingPipeline.find((r) => r.stage === "Proposal")).toEqual({ stage: "Proposal", count: 1, valuePence: 300000 });
-  });
-
-  it("splits paid money by month and job type, oldest first", () => {
-    expect(s.paidByMonth.map((m) => [m.month, m.totalPence])).toEqual([["2026-10", 36000], ["2026-11", 50000], ["2026-12", 0]]);
-    expect(s.paidByMonth[1]!.byType.wedding).toBe(50000);
   });
 });
 

@@ -1,6 +1,6 @@
 import { addDays, addMonths, type IsoDate } from "./dates";
 import { isBooked, isLost, type JobType, type LostReason } from "./pipeline";
-import { visitDates, type DateRange, type Pause } from "./schedule";
+import { visitDates, type DateRange, type Pause, type VisitMove } from "./schedule";
 
 export type EntryKind = JobType | "consultation" | "checkin" | "buy";
 
@@ -27,6 +27,7 @@ export interface CalendarJob {
   everyDays?: number | null;
   skipped?: readonly IsoDate[];
   pauses?: readonly Pause[];
+  moves?: readonly VisitMove[];
 }
 
 export interface CalendarConsultation {
@@ -64,7 +65,7 @@ export function calendarEntries(
       if (j.stage !== "Active" || !j.startDate || !j.everyDays) continue;
       const lead = BUY_LEAD_DAYS.contract ?? 1;
       const visits = visitDates(
-        { startDate: j.startDate, everyDays: j.everyDays, endDate: j.endDate ?? null, pauses: j.pauses ?? [] },
+        { startDate: j.startDate, everyDays: j.everyDays, endDate: j.endDate ?? null, pauses: j.pauses ?? [], moves: j.moves ?? [] },
         { from: range.from, to: addDays(range.to, lead) },
         j.skipped ?? [],
       );

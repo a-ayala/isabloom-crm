@@ -47,6 +47,15 @@ describe("calendar", () => {
     ]);
   });
 
+  it("shows a moved visit on its new date, with flowers ordered the day before", () => {
+    const moved = { ...grove, skipped: [], moves: [{ from: "2026-12-17", to: "2026-12-21" }] };
+    const entries = calendarEntries({ jobs: [moved], consultations: [] }, { from: "2026-12-15", to: "2026-12-22" });
+    expect(entries).toEqual([
+      { date: "2026-12-20", kind: "buy", title: "Order flowers: The Grove Hotel", jobId: "c1" },
+      { date: "2026-12-21", kind: "contract", title: "The Grove Hotel visit", jobId: "c1" },
+    ]);
+  });
+
   it("leaves email consultations off the calendar", () => {
     const consultations = [{ jobId: "w1", date: null, title: "Consultation by email" }];
     expect(calendarEntries({ jobs: [], consultations }, { from: "2026-12-01", to: "2026-12-31" })).toEqual([]);

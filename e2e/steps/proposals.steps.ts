@@ -1,0 +1,123 @@
+import type { DataTable } from "playwright-bdd";
+import type { Locator, Page } from "@playwright/test";
+import { expect, expectNoError, openJob, Given, Then, When } from "./fixtures";
+
+Given("the job's proposal is started", async ({ page, world }) => {
+  await openJob(page, world);
+  await page.getByRole("button", { name: "Start proposal" }).click();
+  await expectNoError(page);
+});
+
+/** An empty section to fill: the first one with no title, or a new one. */
+async function blankSection(page: Page): Promise<Locator> {
+  const sections = page.locator("[data-section]");
+  const count = await sections.count();
+  for (let i = 0; i < count; i++) {
+    const s = sections.nth(i);
+    if (!(await s.locator('input[name$="_title"]').inputValue())) return s;
+  }
+  await page.getByRole("button", { name: "+ Add a section" }).click();
+  return sections.nth(count);
+}
+
+/** The section with this title, matched by what is typed, which may not be saved yet. */
+async function sectionTitled(page: Page, title: string): Promise<Locator> {
+  const sections = page.locator("[data-section]");
+  for (let i = 0; i < (await sections.count()); i++) {
+    if ((await sections.nth(i).locator('input[name$="_title"]').inputValue()) === title) return sections.nth(i);
+  }
+  throw new Error(`No section "${title}".`);
+}
+
+When("I add a section {string} with options:", async ({ page }, title: string, table: DataTable) => {
+  const section = await blankSection(page);
+  await section.locator('input[name$="_title"]').fill(title);
+  const rows = table.hashes();
+  for (let j = 0; j < rows.length; j++) {
+    if (j > 0) await section.getByRole("button", { name: "+ Add an option" }).click();
+    const row = section.locator("[data-option]").nth(j);
+    await row.locator('input[name$="_label"]').fill(rows[j]!["option"]!);
+    await row.locator('input[name$="_price"]').fill(rows[j]!["price"]!);
+  }
+});
+
+When("I add a section {string} described as {string}", async ({ page }, title: string, description: string) => {
+  const section = await blankSection(page);
+  await section.locator('input[name$="_title"]').fill(title);
+  await section.locator('textarea[name$="_desc"]').fill(description);
+});
+
+When("I add a fee {string} of {string}", async ({ page }, label: string, amount: string) => {
+  const labels = page.locator('input[name^="f"][name$="_label"]');
+  const count = await labels.count();
+  for (let i = 0; i < count; i++) {
+    if (!(await labels.nth(i).inputValue())) {
+      await labels.nth(i).fill(label);
+      await page.locator(`input[name="f${i}_price"]`).fill(amount);
+      return;
+    }
+  }
+  throw new Error("No empty fee row left.");
+});
+
+When("I choose {string} for {string}", async ({ page }, option: string, title: string) => {
+  // Titles typed in this visit aren't in the value attribute, so match by the input's value.
+  const sections = page.locator("[data-section]");
+  for (let i = 0; i < (await sections.count()); i++) {
+    const s = sections.nth(i);
+    if ((await s.locator('input[name$="_title"]').inputValue()) !== title) continue;
+    const rows = s.locator("[data-option]");
+    for (let j = 0; j < (await rows.count()); j++) {
+      if ((await rows.nth(j).locator('input[name$="_label"]').inputValue()) === option) {
+        await rows.nth(j).locator('input[type="radio"]').check();
+        return;
+      }
+    }
+  }
+  throw new Error(`No option "${option}" in "${title}".`);
+});
+
+When("I set the deposit to {string} percent", async ({ page }, pct: string) => {
+  await page.locator("#depositPercent").fill(pct);
+});
+
+When("I set the proposal status to {string}", async ({ page }, status: string) => {
+  await page.locator("#status").selectOption({ label: status });
+  await expect(page.locator("#save-state")).toContainText("Saved", { timeout: 10_000 });
+});
+
+Then("the proposal total is {string}", async ({ page }, total: string) => {
+  await expect(page.locator('[data-total="total"]')).toHaveText(total, { timeout: 10_000 });
+  await expect(page.locator("#save-state")).not.toContainText(/Saving|Unsaved/, { timeout: 10_000 });
+});
+
+Then("the suggested deposit is {string}", async ({ page }, deposit: string) => {
+  await expect(page.locator('[data-total="deposit"]')).toHaveText(deposit, { timeout: 10_000 });
+});
+
+Then("the proposal says {string}", async ({ page }, text: string) => {
+  await expect(page.locator("main")).toContainText(text, { timeout: 10_000 });
+});
+
+Then("the proposal says it is not saved because {string}", async ({ page }, reason: string) => {
+  await expect(page.locator("#save-state")).toHaveText(`Not saved yet: ${reason}`, { timeout: 10_000 });
+});
+
+Then("{string} shows {string}", async ({ page }, title: string, price: string) => {
+  const section = await sectionTitled(page, title);
+  await expect(section.locator("xpath=ancestor::section[1]").locator("[data-price]")).toHaveText(price, { timeout: 10_000 });
+});
+
+Then(
+  "the proposal headline shows {string}, {string} and {string}",
+  async ({ page }, names: string, date: string, venue: string) => {
+    await expect(page.locator("#names")).toHaveValue(names);
+    await expect(page.locator("#date")).toHaveValue(date);
+    await expect(page.locator("#venue")).toHaveValue(venue);
+  },
+);
+
+Then("the job offers to open its proposal, not start another", async ({ page }) => {
+  await expect(page.getByRole("link", { name: "Open" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start proposal" })).toHaveCount(0);
+});

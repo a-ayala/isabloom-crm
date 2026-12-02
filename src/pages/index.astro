@@ -6,9 +6,9 @@ import Stat from "@/components/app/Stat.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
-import { addDays, businessSummary, calendarEntries, invoiceState, type JobType } from "@/core";
+import { addDays, businessSummary, calendarEntries, invoiceState } from "@/core";
 import { loadAll } from "@/lib/data";
-import { KIND_DOT, money, shortDate, TYPE_LABEL } from "@/lib/format";
+import { KIND_DOT, money, shortDate } from "@/lib/format";
 import { today as getToday } from "@/lib/format";
 
 const today = getToday();
@@ -27,10 +27,6 @@ const upcoming = calendarEntries(
   { from: today, to: addDays(today, 13) },
 );
 
-const types: JobType[] = ["wedding", "contract", "event", "order"];
-const byMonth = summary.paidByMonth;
-const max = Math.max(1, ...byMonth.map((r) => r.totalPence));
-const monthShort = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
 const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 ---
 <AppLayout title="Dashboard">
@@ -55,28 +51,7 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
         <Stat label="Next 14 days" value={String(upcoming.filter((e) => e.kind !== "buy").length)} note="jobs, visits and consultations" />
       </div>
 
-      <div class="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <Panel title="Revenue paid by job type">
-          <div class="space-y-2">
-            {byMonth.map((r) => (
-              <div class="grid grid-cols-[3rem_minmax(0,1fr)_5.5rem] items-center gap-3">
-                <span class="text-sm text-muted-foreground">{monthShort(r.month)}</span>
-                <div class="flex h-7 overflow-hidden rounded-md bg-muted">
-                  {types.map((t) => r.byType[t] > 0 && (
-                    <div class:list={[KIND_DOT[t]]} style={`width:${(r.byType[t] / max) * 100}%`} title={`${TYPE_LABEL[t]}: ${money(r.byType[t], true)}`}></div>
-                  ))}
-                </div>
-                <span class="text-right text-sm font-medium num">{money(r.totalPence, true)}</span>
-              </div>
-            ))}
-          </div>
-          <div class="mt-4 flex flex-wrap gap-4">
-            {types.map((t) => (
-              <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class:list={["size-2.5 rounded-sm", KIND_DOT[t]]}></span>{TYPE_LABEL[t]}</span>
-            ))}
-          </div>
-        </Panel>
-
+      <div class="grid gap-4 lg:grid-cols-2">
         <Panel title="Next 14 days">
           <a slot="action" href="/calendar" class="text-sm text-muted-foreground hover:text-foreground">Calendar →</a>
           {upcoming.length === 0 ? <Empty message="Nothing booked in the next two weeks." /> : (
@@ -92,18 +67,6 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
               ))}
             </ul>
           )}
-        </Panel>
-
-        <Panel title="Wedding pipeline">
-          <a slot="action" href="/jobs?type=wedding" class="text-sm text-muted-foreground hover:text-foreground">Board →</a>
-          <ul class="divide-y divide-border">
-            {summary.weddingPipeline.map((r) => (
-              <li class="flex justify-between py-2 text-sm">
-                <span>{r.stage}</span>
-                <span class="text-muted-foreground num">{r.count} · {money(r.valuePence, true)}</span>
-              </li>
-            ))}
-          </ul>
         </Panel>
 
         <Panel title="Unpaid invoices">

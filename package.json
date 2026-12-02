@@ -16,7 +16,9 @@
     "db:migrate:staging": "wrangler d1 migrations apply isabloom-crm-staging --remote --env staging",
     "deploy:live": "wrangler d1 migrations apply isabloom-crm --remote && wrangler deploy",
     "deploy:staging": "wrangler d1 migrations apply isabloom-crm-staging --remote --env staging && wrangler deploy --env staging",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "e2e": "bddgen && playwright test",
+    "test:all": "npm test && npm run e2e"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.10",

@@ -70,7 +70,7 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
         const de = entries.filter((e) => e.date === d);
         const out = !d.startsWith(m);
         return (
-          <div class:list={["min-h-28 border-border p-1.5", i % 7 !== 0 && "border-l", i >= 7 && "border-t", out && "bg-muted/40 text-muted-foreground"]}>
+          <div data-date={d} class:list={["min-h-28 border-border p-1.5", i % 7 !== 0 && "border-l", i >= 7 && "border-t", out && "bg-muted/40 text-muted-foreground"]}>
             <div class:list={["mb-1 text-xs", d === t && "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"]}>{Number(d.slice(8))}</div>
             {de.slice(0, 4).map((e) => (
               <a href={href(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={e.title}>

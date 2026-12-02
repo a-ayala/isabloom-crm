@@ -17,7 +17,9 @@ export { jobRevenue, type JobRevenue } from "./revenue";
 export {
   initialStage,
   isBooked,
+  inJobFilter,
   isLost,
+  jobFilters,
   jobState,
   markLost,
   moveStage,

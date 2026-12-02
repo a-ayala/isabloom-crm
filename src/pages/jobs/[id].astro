@@ -131,7 +131,9 @@ const isContract = job.type === "contract";
 // Contracts
 const schedule = isContract && job.startDate && job.everyDays ? { startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate, pauses: job.pauses, moves: job.moves } : null;
 // Visits shown here include paused ones, so they can be seen greyed out.
-const allVisits = schedule ? visitDates({ ...schedule, pauses: [] }, { from: schedule.startDate, to: addDays(t, 120) }) : [];
+// A Contract that starts later shows its first Visits.
+const from = schedule && schedule.startDate > t ? schedule.startDate : t;
+const allVisits = schedule ? visitDates({ ...schedule, pauses: [] }, { from: schedule.startDate, to: addDays(from, 120) }) : [];
 const nextIndex = Math.max(0, allVisits.findIndex((d) => d >= t));
 const shownVisits = allVisits.slice(Math.max(0, nextIndex - 3), Math.max(0, nextIndex - 3) + 9);
 const ready =
@@ -150,7 +152,7 @@ const statusText = jobStatus(job, t);
 const lost = isLost(job);
 const consultations = book.consultations.filter((c) => c.jobId === id);
 const movedTo = new Map(job.moves.map((m) => [m.to, m.from]));
-const scheduledUpcoming = schedule ? visitDates({ ...schedule, pauses: [], moves: [] }, { from: t, to: addDays(t, 120) }, job.skipped).filter((d) => !job.moves.some((m) => m.from === d)) : [];
+const scheduledUpcoming = schedule ? visitDates({ ...schedule, pauses: [], moves: [] }, { from, to: addDays(from, 120) }, job.skipped).filter((d) => !job.moves.some((m) => m.from === d)) : [];
 const hasDay = job.type === "wedding" || job.type === "event";
 const plan = book.dayPlans.find((p) => p.jobId === id);
 const PLAN_FIELDS = [
