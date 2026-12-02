@@ -5,10 +5,11 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import Stat from "@/components/app/Stat.astro";
+import ArrivalFields from "@/components/app/ArrivalFields.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, billsVisits, isLost, suggestInvoice, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
+import { addDays, arrivalLabel, billsVisits, isLost, suggestInvoice, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
 import {
   addPause,
   createInvoice,
@@ -25,7 +26,7 @@ import {
   updateJob,
 } from "@/lib/data";
 import { CONSULTATION_MODE_LABEL, INVOICE_KIND_LABEL, jobStatus, longDate, money, shortDate, today, weekday } from "@/lib/format";
-import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
+import { arrival, isoDate, oneOf, optional, pence, str } from "@/lib/forms";
 import { defaultDue, invoiceStatusAction } from "@/lib/invoice-actions";
 import { fail, handlePost } from "@/lib/page";
 
@@ -100,7 +101,11 @@ const res = await handlePost(Astro, async (f) => {
     return { to: `/proposals/${p.id}`, notice: "Proposal started." };
   }
   if (intent === "edit") {
-    const values: Parameters<typeof updateJob>[1] = { title: str(f, "title") || fail("Give the job a title."), venue: optional(f, "venue") };
+    const values: Parameters<typeof updateJob>[1] = {
+      title: str(f, "title") || fail("Give the job a title."),
+      venue: optional(f, "venue"),
+      ...(arrival(f) ?? fail("Enter the arrival time as HH:MM, or leave it blank.")),
+    };
     if (str(f, "isContract") === "1") {
       values.startDate = isoDate(f, "startDate") ?? fail("Pick a start date.");
       values.endDate = isoDate(f, "endDate");
@@ -174,6 +179,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
       {client && <a href={`/clients/${client.id}`} class="hover:text-foreground hover:underline">{client.name}</a>}
       {job.venue && <span>{job.venue}</span>}
       {job.date && <span>{longDate(job.date)}</span>}
+      {arrivalLabel(job) && <span data-arrival>{isContract ? "Visits at" : "Arrive"} {arrivalLabel(job)}</span>}
     </div>
     {pipeline && lost ? (
       <form method="post" class="flex items-center gap-3">
@@ -361,6 +367,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
           <input type="hidden" name="isContract" value={isContract ? "1" : "0"} />
           <div><label class="label" for="e-title">Title</label><input class="field" id="e-title" name="title" value={job.title} required /></div>
           <div><label class="label" for="e-venue">Venue or site</label><input class="field" id="e-venue" name="venue" value={job.venue ?? ""} /></div>
+          <ArrivalFields id="e-time" label={isContract ? "Visit time" : "Arrive at"} time={job.time} rough={job.timeRough} />
           {isContract ? (
             <>
               <div class="grid grid-cols-2 gap-3">

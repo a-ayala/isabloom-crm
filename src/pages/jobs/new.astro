@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { addDays, type JobType } from "@/core";
 import { createClient, createJob, loadAll } from "@/lib/data";
 import { TYPE_LABEL, today } from "@/lib/format";
-import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
+import { arrival, isoDate, oneOf, optional, pence, str } from "@/lib/forms";
+import ArrivalFields from "@/components/app/ArrivalFields.astro";
 import { fail, handlePost } from "@/lib/page";
 
 const TYPES = ["wedding", "contract", "event", "order"] as const;
@@ -20,7 +21,8 @@ const res = await handlePost(Astro, async (f) => {
   const title = str(f, "title") || fail("Give the job a title.");
   const date = isoDate(f, "date") ?? fail("Pick a date.");
   const amount = pence(f, "amount");
-  const base = { clientId, type, title, venue: optional(f, "venue") };
+  const at = arrival(f) ?? fail("Enter the arrival time as HH:MM, or leave it blank.");
+  const base = { clientId, type, title, venue: optional(f, "venue"), ...at };
   const job =
     type === "contract"
       ? await createJob({
@@ -63,6 +65,7 @@ const preClient = Astro.url.searchParams.get("client") ?? "";
       <div><label class="label" for="newClient">New client's name</label><input class="field" id="newClient" name="newClient" placeholder="Only if new" /></div>
       <div class="sm:col-span-2"><label class="label" for="title">Job title</label><input class="field" id="title" name="title" required placeholder="e.g. Hart wedding" /></div>
       <div><label class="label" for="date">Date <span class="font-normal text-muted-foreground">(first visit for contracts)</span></label><input class="field" id="date" name="date" type="date" required value={addDays(today(), 30)} /></div>
+      <ArrivalFields id="time" />
       <div><label class="label" for="venue">Venue or site</label><input class="field" id="venue" name="venue" /></div>
       <div><label class="label" for="amount">Value, or price per visit (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" placeholder="e.g. 3,500" /></div>
       <div data-contract-only>

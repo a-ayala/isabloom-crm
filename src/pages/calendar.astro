@@ -6,7 +6,7 @@ import Empty from "@/components/app/Empty.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { addDays, calendarEntries, isLost, type EntryKind } from "@/core";
 import { createConsultation, loadAll } from "@/lib/data";
-import { CONSULTATION_MODE_LABEL, KIND_DOT, KIND_LABEL, monthLabel, shortDate, today } from "@/lib/format";
+import { CONSULTATION_MODE_LABEL, entryTime, KIND_DOT, KIND_LABEL, monthLabel, shortDate, today } from "@/lib/format";
 import { isoDate, oneOf, optional, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 
@@ -74,7 +74,7 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
             <div class:list={["mb-1 text-xs", d === t && "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"]}>{Number(d.slice(8))}</div>
             {de.slice(0, 4).map((e) => (
               <a href={href(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={e.title}>
-                <span class:list={["size-1.5 shrink-0 rounded-full", e.tentative ? "border border-kind-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["truncate", e.tentative && "italic text-muted-foreground"]}>{e.time && `${e.time} `}{e.title}{e.tentative && " (not booked)"}</span>
+                <span class:list={["size-1.5 shrink-0 rounded-full", e.tentative ? "border border-kind-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["truncate", e.tentative && "italic text-muted-foreground"]}>{entryTime(e) && `${entryTime(e)} `}{e.title}{e.tentative && " (not booked)"}</span>
               </a>
             ))}
             {de.length > 4 && <div class="px-0.5 text-xs text-muted-foreground">+{de.length - 4} more</div>}
@@ -89,7 +89,7 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
       {monthEntries.length === 0 ? <Empty message="Nothing this month." /> : (
         <ul class="divide-y divide-border">
           {monthEntries.map((e) => (
-            <li><a href={href(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", e.tentative ? "border border-kind-wedding" : KIND_DOT[e.kind]]}></span><span class="text-sm">{e.title}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span></a></li>
+            <li><a href={href(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", e.tentative ? "border border-kind-wedding" : KIND_DOT[e.kind]]}></span><span class="text-sm">{e.title}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{entryTime(e) && <span class="text-muted-foreground"> · {entryTime(e)}</span>}</span></a></li>
           ))}
         </ul>
       )}

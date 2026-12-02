@@ -1,4 +1,4 @@
-import { jobState, LOST_REASONS, type EntryKind, type InvoiceState, type IsoDate, type JobType, type LostReason } from "@/core";
+import { arrivalLabel, jobState, type CalendarEntry, LOST_REASONS, type EntryKind, type InvoiceState, type IsoDate, type JobType, type LostReason } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -78,3 +78,6 @@ export const INVOICE_KIND_LABEL = {
 } as const;
 
 export const CLIENT_KIND_LABEL = { individual: "Individual", couple: "Couple", business: "Business" } as const;
+
+/** The time shown beside a calendar entry, e.g. "about 10:00". */
+export const entryTime = (e: CalendarEntry) => arrivalLabel({ time: e.time ?? null, timeRough: e.rough ?? false });

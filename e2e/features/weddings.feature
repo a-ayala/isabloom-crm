@@ -39,6 +39,14 @@ Feature: Weddings move through their pipeline
     When I reopen the job
     Then the job is at the "Proposal" stage
 
+  Scenario: A wedding has an arrival time, exact or rough
+    When I set the arrival time to "09:30"
+    Then the job shows "Arrive 09:30"
+    And the calendar for "2030-06" shows "09:30 Ada & Ben wedding" on "2030-06-15"
+    When I set a rough arrival time of "14:00"
+    Then the job shows "Arrive about 14:00"
+    And the calendar for "2030-06" shows "about 14:00 Ada & Ben wedding" on "2030-06-15"
+
   Scenario: The day plan keeps times, access and freelancers
     When I save the day plan with:
       | field                   | value                          |

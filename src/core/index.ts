@@ -1,5 +1,6 @@
 export type { IsoDate } from "./dates";
 export { addDays, addMonths } from "./dates";
+export { arrivalLabel, parseClockTime, type ArrivalTime, type ClockTime } from "./time";
 export { visitDates, isPausedOn, isScheduled, type Schedule, type DateRange, type Pause, type VisitMove } from "./schedule";
 export {
   finalBalancePence,

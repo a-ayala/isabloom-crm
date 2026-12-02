@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pence } from "./forms";
+import { arrival, pence } from "./forms";
 
 const form = (v: string) => {
   const f = new FormData();
@@ -17,5 +17,21 @@ describe("reading amounts from forms", () => {
     expect(pence(form(""), "amount")).toBeNull();
     expect(pence(form("12.345"), "amount")).toBeNull();
     expect(pence(form("-5"), "amount")).toBeNull();
+  });
+});
+
+describe("arrival", () => {
+  const form = (entries: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(entries)) f.set(k, v);
+    return f;
+  };
+  it("reads an exact or rough time, and blank clears it", () => {
+    expect(arrival(form({ time: "9:30" }))).toEqual({ time: "09:30", timeRough: false });
+    expect(arrival(form({ time: "14:00", timeRough: "1" }))).toEqual({ time: "14:00", timeRough: true });
+    expect(arrival(form({ time: "", timeRough: "1" }))).toEqual({ time: null, timeRough: false });
+  });
+  it("is null for a time that isn't one", () => {
+    expect(arrival(form({ time: "lunchtime" }))).toBeNull();
   });
 });

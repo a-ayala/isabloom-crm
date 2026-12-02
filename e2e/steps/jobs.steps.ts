@@ -122,3 +122,15 @@ When("I save the day plan with:", async ({ page, world }, table: import("playwri
 Then("the day plan shows {string} for {string}", async ({ page }, value: string, field: string) => {
   await expect(page.getByLabel(field, { exact: true })).toHaveValue(value);
 });
+
+async function setArrival(page: import("@playwright/test").Page, world: Parameters<typeof openJob>[1], time: string, rough: boolean) {
+  await openJob(page, world);
+  const details = page.locator("form").filter({ has: page.locator('input[name="intent"][value="edit"]') });
+  await details.locator('input[name="time"]').fill(time);
+  await details.getByLabel("Rough").setChecked(rough);
+  await details.getByRole("button", { name: "Save details" }).click();
+  await expectNoError(page);
+}
+
+When("I set the arrival time to {string}", async ({ page, world }, time: string) => setArrival(page, world, time, false));
+When("I set a rough arrival time of {string}", async ({ page, world }, time: string) => setArrival(page, world, time, true));
