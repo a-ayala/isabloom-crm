@@ -1,40 +1,59 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.147 0.004 49.25);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.147 0.004 49.25);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.147 0.004 49.25);
-  /* Isabloom rose as the primary colour */
-  --primary: oklch(0.455 0.188 13.697);
-  --primary-foreground: oklch(0.985 0.001 106.423);
-  --secondary: oklch(0.97 0.001 106.424);
-  --secondary-foreground: oklch(0.216 0.006 56.043);
-  --muted: oklch(0.97 0.001 106.424);
-  --muted-foreground: oklch(0.553 0.013 58.071);
-  --accent: oklch(0.97 0.001 106.424);
-  --accent-foreground: oklch(0.216 0.006 56.043);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.923 0.003 48.717);
-  --input: oklch(0.923 0.003 48.717);
-  --ring: oklch(0.455 0.188 13.697);
-  --sidebar: oklch(0.985 0.001 106.423);
-  --sidebar-foreground: oklch(0.147 0.004 49.25);
-  --sidebar-primary: oklch(0.455 0.188 13.697);
-  --sidebar-primary-foreground: oklch(0.985 0.001 106.423);
-  --sidebar-accent: oklch(0.97 0.001 106.424);
-  --sidebar-accent-foreground: oklch(0.216 0.006 56.043);
-  --sidebar-border: oklch(0.923 0.003 48.717);
-  --sidebar-ring: oklch(0.455 0.188 13.697);
+  --radius: 0.75rem;
+  /* Isabloom: warm paper, forest green ink, rose accent */
+  --background: #fbfaf6;
+  --foreground: #1f2a24;
+  --card: #ffffff;
+  --card-foreground: #1f2a24;
+  --popover: #ffffff;
+  --popover-foreground: #1f2a24;
+  --primary: #2f4a3a;
+  --primary-foreground: #f7f4ed;
+  --secondary: #edf0ea;
+  --secondary-foreground: #24352b;
+  --muted: #f1efe9;
+  --muted-foreground: #626b65;
+  --accent: #f3e6e9;
+  --accent-foreground: #6e2a3b;
+  --destructive: #b3261e;
+  --border: #e3e0d7;
+  --input: #d9d5ca;
+  --ring: #2f4a3a;
+  --sidebar: #1f3227;
+  --sidebar-foreground: #e6ede6;
+  --sidebar-primary: #f1c6d0;
+  --sidebar-primary-foreground: #1f3227;
+  --sidebar-accent: #2c4435;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2c4435;
+  --sidebar-ring: #f1c6d0;
+  --rose: #b04a63;
+  /* Job type colours, used for dots, chips and calendar marks */
+  --kind-wedding: #b04a63;
+  --kind-contract: #3d7a68;
+  --kind-event: #b8812a;
+  --kind-order: #4b6a8c;
+  --kind-consultation: #7a5a8c;
+  --kind-buy: #8b8a80;
 }
 
 @theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --color-rose: var(--rose);
+  --color-kind-wedding: var(--kind-wedding);
+  --color-kind-contract: var(--kind-contract);
+  --color-kind-event: var(--kind-event);
+  --color-kind-order: var(--kind-order);
+  --color-kind-consultation: var(--kind-consultation);
+  --color-kind-buy: var(--kind-buy);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -72,6 +91,25 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+    font-variation-settings: "SOFT" 50, "opsz" 72;
+  }
+  input, select, textarea {
+    font-size: 16px;
+  }
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-lg border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 focus-visible:border-ring;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-foreground;
+  }
+  .num {
+    @apply tabular-nums whitespace-nowrap;
   }
 }

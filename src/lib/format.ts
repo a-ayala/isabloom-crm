@@ -1,0 +1,61 @@
+import type { EntryKind, IsoDate, JobType } from "@/core";
+
+const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
+
+/** Pence to "£1,234.50" (or "£1,235" when whole is true). */
+export const money = (pence: number | null | undefined, whole = false) =>
+  (whole ? gbpWhole : gbp).format((pence ?? 0) / 100);
+
+/** Today's date in the business's time zone. */
+export const today = (): IsoDate =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+const asDate = (d: IsoDate) => new Date(`${d}T12:00:00Z`);
+export const longDate = (d: IsoDate | null | undefined) =>
+  d ? asDate(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—";
+export const shortDate = (d: IsoDate) =>
+  asDate(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+export const monthLabel = (ym: string) =>
+  asDate(`${ym}-01`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+export const weekday = (d: IsoDate) => asDate(d).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+
+export const TYPE_LABEL: Record<JobType, string> = {
+  wedding: "Wedding",
+  contract: "Contract",
+  event: "Event",
+  order: "One-off order",
+};
+export const TYPE_PLURAL: Record<JobType, string> = {
+  wedding: "Weddings",
+  contract: "Contracts",
+  event: "Events",
+  order: "One-off orders",
+};
+export const KIND_LABEL: Record<EntryKind, string> = { ...TYPE_LABEL, consultation: "Consultation", buy: "Order flowers" };
+export const KIND_DOT: Record<EntryKind, string> = {
+  wedding: "bg-kind-wedding",
+  contract: "bg-kind-contract",
+  event: "bg-kind-event",
+  order: "bg-kind-order",
+  consultation: "bg-kind-consultation",
+  buy: "bg-kind-buy",
+};
+export const KIND_TEXT: Record<EntryKind, string> = {
+  wedding: "text-kind-wedding",
+  contract: "text-kind-contract",
+  event: "text-kind-event",
+  order: "text-kind-order",
+  consultation: "text-kind-consultation",
+  buy: "text-kind-buy",
+};
+
+export const INVOICE_KIND_LABEL = {
+  deposit: "Deposit",
+  final: "Final balance",
+  monthly: "Monthly",
+  visit: "Visit",
+  one_off: "One-off",
+} as const;
+
+export const CLIENT_KIND_LABEL = { individual: "Individual", couple: "Couple", business: "Business" } as const;

@@ -11,3 +11,11 @@ export {
 } from "./billing";
 export { jobRevenue, type JobRevenue } from "./revenue";
 export { initialStage, moveStage, pipelineFor, type JobType } from "./pipeline";
+export {
+  calendarEntries,
+  type CalendarConsultation,
+  type CalendarEntry,
+  type CalendarJob,
+  type EntryKind,
+} from "./calendar";
+export { addDays } from "./dates";

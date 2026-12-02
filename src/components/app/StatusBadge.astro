@@ -1,0 +1,19 @@
+---
+interface Props {
+  status: string;
+  overdue?: boolean;
+}
+const { status, overdue = false } = Astro.props;
+const label = overdue ? "Overdue" : status.charAt(0).toUpperCase() + status.slice(1);
+const tone: Record<string, string> = {
+  draft: "bg-muted text-muted-foreground",
+  sent: "bg-[#e6eef5] text-kind-order",
+  paid: "bg-secondary text-kind-contract",
+  void: "bg-muted text-muted-foreground line-through",
+  generated: "bg-[#efe8f3] text-kind-consultation",
+  accepted: "bg-secondary text-kind-contract",
+  declined: "bg-accent text-destructive",
+  overdue: "bg-accent text-destructive",
+};
+---
+<span class:list={["inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", tone[overdue ? "overdue" : status] ?? tone.draft]}>{label}</span>

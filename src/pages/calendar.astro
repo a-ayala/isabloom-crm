@@ -1,0 +1,105 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import Empty from "@/components/app/Empty.astro";
+import { Button } from "@/components/ui/button";
+import { addDays, calendarEntries, type EntryKind } from "@/core";
+import { createConsultation, loadAll } from "@/lib/data";
+import { KIND_DOT, KIND_LABEL, monthLabel, shortDate, today } from "@/lib/format";
+import { isoDate, optional, str } from "@/lib/forms";
+import { fail, handlePost } from "@/lib/page";
+
+const res = await handlePost(Astro, async (f) => {
+  const clientId = str(f, "clientId") || fail("Choose a client.");
+  await createConsultation({
+    clientId,
+    jobId: optional(f, "jobId"),
+    date: isoDate(f, "date") ?? fail("Pick a date."),
+    time: optional(f, "time"),
+    title: str(f, "title") || "Consultation",
+  });
+  return { notice: "Consultation added." };
+});
+if (res) return res;
+
+const t = today();
+const m = /^\d{4}-\d{2}$/.test(Astro.url.searchParams.get("m") ?? "") ? Astro.url.searchParams.get("m")! : t.slice(0, 7);
+const shift = (ym: string, by: number) => {
+  const d = new Date(`${ym}-15T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + by);
+  return d.toISOString().slice(0, 7);
+};
+const first = `${m}-01`;
+const dow = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
+const gridStart = addDays(first, -dow);
+const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+const book = await loadAll();
+const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "";
+const entries = calendarEntries(
+  { jobs: book.jobs, consultations: book.consultations.map((c) => ({ ...c, title: `${c.title}, ${clientName(c.clientId)}` })) },
+  { from: days[0]!, to: days[41]! },
+);
+const monthEntries = entries.filter((e) => e.date.startsWith(m));
+const kinds: EntryKind[] = ["wedding", "contract", "event", "order", "consultation", "buy"];
+const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/calendar");
+---
+<AppLayout title="Calendar">
+  <PageHeader title={monthLabel(m)} subtitle="Jobs, contract visits, consultations and flower-ordering days.">
+    <Button asChild variant="outline"><a href={`/calendar?m=${shift(m, -1)}`} aria-label="Previous month">←</a></Button>
+    <Button asChild variant="outline"><a href="/calendar">Today</a></Button>
+    <Button asChild variant="outline"><a href={`/calendar?m=${shift(m, 1)}`} aria-label="Next month">→</a></Button>
+  </PageHeader>
+
+  <div class="mb-4 flex flex-wrap gap-4">
+    {kinds.map((k) => <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class:list={["size-2.5 rounded-full", KIND_DOT[k]]}></span>{KIND_LABEL[k]}</span>)}
+  </div>
+
+  <div class="hidden md:block overflow-hidden rounded-xl border border-border bg-card">
+    <div class="grid grid-cols-7 border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
+      {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div class="px-2 py-2">{d}</div>)}
+    </div>
+    <div class="grid grid-cols-7">
+      {days.map((d, i) => {
+        const de = entries.filter((e) => e.date === d);
+        const out = !d.startsWith(m);
+        return (
+          <div class:list={["min-h-28 border-border p-1.5", i % 7 !== 0 && "border-l", i >= 7 && "border-t", out && "bg-muted/40 text-muted-foreground"]}>
+            <div class:list={["mb-1 text-xs", d === t && "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"]}>{Number(d.slice(8))}</div>
+            {de.slice(0, 4).map((e) => (
+              <a href={href(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={e.title}>
+                <span class:list={["size-1.5 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span><span class="truncate">{e.time && `${e.time} `}{e.title}</span>
+              </a>
+            ))}
+            {de.length > 4 && <div class="px-0.5 text-xs text-muted-foreground">+{de.length - 4} more</div>}
+          </div>
+        );
+      })}
+    </div>
+  </div>
+
+  <div class="md:hidden">
+    <Panel>
+      {monthEntries.length === 0 ? <Empty message="Nothing this month." /> : (
+        <ul class="divide-y divide-border">
+          {monthEntries.map((e) => (
+            <li><a href={href(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span><span class="text-sm">{e.title}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span></a></li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  </div>
+
+  <Panel title="Add a consultation" class="mt-6 max-w-3xl">
+    {book.clients.length === 0 ? <Empty message="Add a client first." /> : (
+      <form method="post" class="grid gap-3 sm:grid-cols-2">
+        <div><label class="label" for="clientId">Client</label><select class="field" id="clientId" name="clientId" required><option value="">Choose…</option>{book.clients.map((c) => <option value={c.id}>{c.name}</option>)}</select></div>
+        <div><label class="label" for="jobId">Job (optional)</label><select class="field" id="jobId" name="jobId"><option value="">None</option>{book.jobs.filter((j) => j.stage !== "Lost" && j.stage !== "Done").map((j) => <option value={j.id}>{clientName(j.clientId)}: {j.title}</option>)}</select></div>
+        <div><label class="label" for="date">Date</label><input class="field" id="date" name="date" type="date" required value={addDays(t, 7)} /></div>
+        <div><label class="label" for="time">Time</label><input class="field" id="time" name="time" type="time" value="10:00" /></div>
+        <div class="sm:col-span-2"><label class="label" for="title">What</label><input class="field" id="title" name="title" value="Wedding consultation" /></div>
+        <div class="sm:col-span-2"><Button type="submit">Add to calendar</Button></div>
+      </form>
+    )}
+  </Panel>
+</AppLayout>

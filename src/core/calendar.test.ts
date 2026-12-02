@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { calendarEntries } from "./index";
+
+const grove = {
+  id: "c1",
+  type: "contract" as const,
+  title: "Lobby flowers",
+  venue: "The Grove Hotel",
+  stage: "Active",
+  startDate: "2026-12-03",
+  everyDays: 14,
+  skipped: ["2026-12-17"],
+};
+
+describe("calendar", () => {
+  it("shows active contract visits with a flower-ordering day before each, minus skipped visits", () => {
+    expect(calendarEntries({ jobs: [grove], consultations: [] }, { from: "2026-12-01", to: "2026-12-31" })).toEqual([
+      { date: "2026-12-02", kind: "buy", title: "Order flowers: The Grove Hotel", jobId: "c1" },
+      { date: "2026-12-03", kind: "contract", title: "The Grove Hotel visit", jobId: "c1" },
+      { date: "2026-12-30", kind: "buy", title: "Order flowers: The Grove Hotel", jobId: "c1" },
+      { date: "2026-12-31", kind: "contract", title: "The Grove Hotel visit", jobId: "c1" },
+    ]);
+  });
+
+  it("leaves out contracts that are not active and weddings that were lost", () => {
+    const jobs = [
+      { ...grove, stage: "Proposal" },
+      { id: "w1", type: "wedding" as const, title: "Brooks wedding", stage: "Lost", date: "2026-12-12" },
+    ];
+    expect(calendarEntries({ jobs, consultations: [] }, { from: "2026-12-01", to: "2026-12-31" })).toEqual([]);
+  });
+
+  it("orders flowers 3 days before a booked wedding and the day before an event, and lists consultations by time", () => {
+    const jobs = [
+      { id: "w1", type: "wedding" as const, title: "Hart wedding", stage: "Deposit taken & booked", date: "2026-12-12" },
+      { id: "e1", type: "event" as const, title: "Wreath workshop", stage: null, date: "2026-12-10" },
+      { id: "o1", type: "order" as const, title: "Anniversary bouquet", stage: null, date: "2026-12-09" },
+    ];
+    const consultations = [{ jobId: "w2", date: "2026-12-09", time: "11:00", title: "Consultation, Lucy Ward" }];
+    expect(calendarEntries({ jobs, consultations }, { from: "2026-12-08", to: "2026-12-12" })).toEqual([
+      { date: "2026-12-09", kind: "buy", title: "Order flowers: Hart wedding", jobId: "w1" },
+      { date: "2026-12-09", kind: "buy", title: "Order flowers: Wreath workshop", jobId: "e1" },
+      { date: "2026-12-09", kind: "order", title: "Anniversary bouquet", jobId: "o1" },
+      { date: "2026-12-09", time: "11:00", kind: "consultation", title: "Consultation, Lucy Ward", jobId: "w2" },
+      { date: "2026-12-10", kind: "event", title: "Wreath workshop", jobId: "e1" },
+      { date: "2026-12-12", kind: "wedding", title: "Hart wedding", jobId: "w1" },
+    ]);
+  });
+});

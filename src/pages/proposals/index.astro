@@ -1,0 +1,44 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import Empty from "@/components/app/Empty.astro";
+import StatusBadge from "@/components/app/StatusBadge.astro";
+import TypeChip from "@/components/app/TypeChip.astro";
+import { loadAll } from "@/lib/data";
+import { longDate } from "@/lib/format";
+
+const book = await loadAll();
+const rows = book.proposals
+  .map((p) => {
+    const job = book.jobs.find((j) => j.id === p.jobId);
+    return { p, job, client: job && book.clients.find((c) => c.id === job.clientId) };
+  })
+  .sort((a, b) => (b.p.createdAt > a.p.createdAt ? 1 : -1));
+const steps = ["Consultation", "Fill the proposal sections", "Lay it out from the Canva template", "Export the PDF and send"];
+---
+<AppLayout title="Proposals">
+  <PageHeader title="Proposals" subtitle="Written here in a fixed structure after the consultation, then laid out in Canva." />
+  <ol class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    {steps.map((s, i) => (
+      <li class="rounded-xl border border-border bg-card p-4">
+        <div class="font-display text-2xl text-rose">{i + 1}</div>
+        <div class="mt-1 text-sm">{s}</div>
+      </li>
+    ))}
+  </ol>
+  <Panel>
+    {rows.length === 0 ? <Empty message="No proposals yet. Start one from a wedding or contract." /> : (
+      <ul class="divide-y divide-border">
+        {rows.map(({ p, job, client }) => (
+          <li>
+            <a href={`/proposals/${p.id}`} class="flex flex-wrap items-center justify-between gap-3 py-3 px-2 -mx-2 rounded-md hover:bg-muted/60">
+              <span class="flex items-center gap-3">{job && <TypeChip kind={job.type} />}<span><span class="font-medium">{client?.name ?? "Unknown client"}</span><span class="block text-sm text-muted-foreground">{job?.title}</span></span></span>
+              <span class="flex items-center gap-3 text-sm"><span class="text-muted-foreground">{p.sentOn ? `Sent ${longDate(p.sentOn)}` : "Not sent"}</span><StatusBadge status={p.status} /></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    )}
+  </Panel>
+</AppLayout>
