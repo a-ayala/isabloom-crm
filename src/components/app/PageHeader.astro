@@ -9,7 +9,7 @@ const { title, subtitle, back } = Astro.props;
 <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
   <div>
     {back && <a href={back.href} class="mb-2 inline-block text-sm text-muted-foreground hover:text-foreground">← {back.label}</a>}
-    <h1 class="text-3xl md:text-4xl font-semibold text-balance">{title}</h1>
+    <h1 class="text-3xl md:text-4xl font-display font-medium text-balance">{title}</h1>
     {subtitle && <p class="mt-1.5 text-muted-foreground">{subtitle}</p>}
     <slot name="meta" />
   </div>

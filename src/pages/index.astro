@@ -5,7 +5,7 @@ import Panel from "@/components/app/Panel.astro";
 import Stat from "@/components/app/Stat.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import Empty from "@/components/app/Empty.astro";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { addDays, calendarEntries, pipelineFor, type JobType } from "@/core";
 import { loadAll } from "@/lib/data";
 import { KIND_DOT, money, shortDate, TYPE_LABEL } from "@/lib/format";
@@ -54,15 +54,15 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
 ---
 <AppLayout title="Dashboard">
   <PageHeader title={greeting} subtitle="What's coming up, and where the money is.">
-    <Button asChild><a href="/jobs/new">New job</a></Button>
+    <a class={buttonVariants()} href="/jobs/new">New job</a>
   </PageHeader>
 
   {book.clients.length === 0 ? (
     <Panel>
       <Empty message="Nothing here yet. Add your first client and job, or load sample data to try things out." />
       <div class="mt-4 flex flex-wrap justify-center gap-2">
-        <Button asChild><a href="/jobs/new">Add a job</a></Button>
-        <Button asChild variant="outline"><a href="/settings#sample-data">Load sample data</a></Button>
+        <a class={buttonVariants()} href="/jobs/new">Add a job</a>
+        <a class={buttonVariants({ variant: "outline" })} href="/settings#sample-data">Load sample data</a>
       </div>
     </Panel>
   ) : (

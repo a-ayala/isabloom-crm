@@ -34,20 +34,20 @@ const error = Astro.url.searchParams.get("error");
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#1f3227" />
+    <meta name="theme-color" content="#f6f0e3" />
     <title>{title} · Isabloom</title>
   </head>
   <body class="min-h-screen">
     {Astro.locals.openAccess && (
-      <div role="alert" class="bg-destructive text-white text-sm px-4 py-2 text-center">
+      <div role="alert" class="bg-forest text-[#f0cfae] text-sm px-4 py-2 text-center">
         Sign-in is off: anyone with this link can see and change everything. Use sample data only.
       </div>
     )}
     <div class="md:flex min-h-screen">
-      <aside class="bg-sidebar text-sidebar-foreground md:w-60 md:shrink-0 md:min-h-screen md:sticky md:top-0 md:h-screen">
-        <a href="/" class="flex items-baseline gap-2 px-5 pt-5 pb-3 md:pt-7 md:pb-6">
-          <span class="font-display italic text-2xl text-sidebar-primary">Isabloom</span>
-          <span class="text-xs text-sidebar-foreground/60">studio book</span>
+      <aside class="bg-sidebar md:border-r md:border-sidebar-border text-sidebar-foreground md:w-60 md:shrink-0 md:min-h-screen md:sticky md:top-0 md:h-screen">
+        <a href="/" class="flex flex-col gap-1 px-5 pt-5 pb-3 md:pt-7 md:pb-6">
+          <img src="/brand/isabloom-logo.svg" alt="Isabloom" width="176" height="80" class="h-12 md:h-16 w-auto self-start" />
+          <span class="font-display italic text-sm text-muted-foreground">studio book</span>
         </a>
         <nav aria-label="Main" class="flex md:flex-col gap-1 px-3 pb-3 overflow-x-auto">
           {nav.map(({ href, label, Icon }) => (
@@ -57,8 +57,8 @@ const error = Astro.url.searchParams.get("error");
               class:list={[
                 "flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                 active(href)
-                  ? "bg-sidebar-accent text-white"
-                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-white",
+                  ? "bg-sidebar-accent text-sidebar-primary shadow-xs ring-1 ring-sidebar-border"
+                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
               ]}
             >
               <Icon className="size-4" aria-hidden="true" />

@@ -63,7 +63,7 @@ const value = job?.type === "contract" ? `${money(job.perVisitPence)} per visit`
           <div>
             <label class="label" for="canvaUrl">Canva design link</label>
             <input class="field" id="canvaUrl" name="canvaUrl" type="url" value={proposal.canvaUrl ?? ""} placeholder="https://www.canva.com/design/…" />
-            {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm text-rose hover:underline">Open in Canva ↗</a>}
+            {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm text-accent-foreground hover:underline">Open in Canva ↗</a>}
           </div>
           {proposal.sentOn && <p class="text-sm text-muted-foreground">Sent {longDate(proposal.sentOn)}</p>}
           <Button type="submit" className="w-full">Save proposal</Button>

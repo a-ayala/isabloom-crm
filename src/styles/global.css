@@ -1,52 +1,66 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/fraunces";
 
 @custom-variant dark (&:is(.dark *));
 
+/* Isabloom brand type, self-hosted (SIL Open Font License), copied from the
+   Isabloom website so the CRM matches it. Cormorant Garamond for headings,
+   Quattrocento (a text serif) for body and UI. */
+@font-face { font-family: "Cormorant Garamond"; src: url("/fonts/cormorant-garamond-var.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Cormorant Garamond"; src: url("/fonts/cormorant-garamond-italic-var.woff2") format("woff2"); font-weight: 400 600; font-style: italic; font-display: swap; }
+@font-face { font-family: "Quattrocento"; src: url("/fonts/quattrocento-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Quattrocento"; src: url("/fonts/quattrocento-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
+
 :root {
-  --radius: 0.75rem;
-  /* Isabloom: warm paper, forest green ink, rose accent */
-  --background: #fbfaf6;
-  --foreground: #1f2a24;
-  --card: #ffffff;
-  --card-foreground: #1f2a24;
-  --popover: #ffffff;
-  --popover-foreground: #1f2a24;
-  --primary: #2f4a3a;
-  --primary-foreground: #f7f4ed;
-  --secondary: #edf0ea;
-  --secondary-foreground: #24352b;
-  --muted: #f1efe9;
-  --muted-foreground: #626b65;
-  --accent: #f3e6e9;
-  --accent-foreground: #6e2a3b;
-  --destructive: #b3261e;
-  --border: #e3e0d7;
-  --input: #d9d5ca;
-  --ring: #2f4a3a;
-  --sidebar: #1f3227;
-  --sidebar-foreground: #e6ede6;
-  --sidebar-primary: #f1c6d0;
-  --sidebar-primary-foreground: #1f3227;
-  --sidebar-accent: #2c4435;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #2c4435;
-  --sidebar-ring: #f1c6d0;
-  --rose: #b04a63;
-  /* Job type colours, used for dots, chips and calendar marks */
-  --kind-wedding: #b04a63;
-  --kind-contract: #3d7a68;
-  --kind-event: #b8812a;
-  --kind-order: #4b6a8c;
-  --kind-consultation: #7a5a8c;
-  --kind-buy: #8b8a80;
+  --radius: 0.625rem;
+  /* Isabloom website palette. Every green comes from the brand green #7a826e;
+     paper is the sandy cream ground, forest the one dark tone. */
+  --background: #f6f0e3; /* paper */
+  --foreground: #21241d; /* ink */
+  --card: #fbf8f1; /* paper, lifted a step so panels sit on the ground */
+  --card-foreground: #21241d;
+  --popover: #fbf8f1;
+  --popover-foreground: #21241d;
+  --primary: #676e5c; /* button: paper text 4.7:1 */
+  --primary-foreground: #f6f0e3;
+  --secondary: #ece8da; /* sand */
+  --secondary-foreground: #21241d;
+  --muted: #e8e7d8; /* bg-alt */
+  --muted-foreground: #43463d; /* ink-soft */
+  --accent: #e8e7d8;
+  --accent-foreground: #464d3c; /* accent: text links */
+  --destructive: #9b3b2a;
+  --border: #d7d8c9; /* hair */
+  --input: #c3beab; /* sand-edge */
+  --ring: #464d3c;
+  --sidebar: #e8e7d8; /* bg-alt */
+  --sidebar-foreground: #21241d;
+  --sidebar-primary: #464d3c;
+  --sidebar-primary-foreground: #f6f0e3;
+  --sidebar-accent: #f6f0e3;
+  --sidebar-accent-foreground: #21241d;
+  --sidebar-border: #d7d8c9;
+  --sidebar-ring: #464d3c;
+  --brand: #7a826e; /* rules, dots and accents only: too light for text */
+  --forest: #404636;
+  --peach: #e2a983;
+  --rose: #464d3c; /* text accent (kept for existing class names) */
+  /* Job type colours: earthy, from the same family, used for dots and marks only */
+  --kind-wedding: #c08466;
+  --kind-contract: #7a826e;
+  --kind-event: #c4a15a;
+  --kind-order: #6f8290;
+  --kind-consultation: #8f7489;
+  --kind-buy: #b3ae98;
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-sans: "Quattrocento", Georgia, "Times New Roman", serif;
+  --font-display: "Cormorant Garamond", Cormorant, Garamond, Georgia, serif;
+  --color-brand: var(--brand);
+  --color-forest: var(--forest);
+  --color-peach: var(--peach);
   --color-rose: var(--rose);
   --color-kind-wedding: var(--kind-wedding);
   --color-kind-contract: var(--kind-contract);
@@ -94,8 +108,14 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
   h1, h2, h3 {
-    @apply font-display tracking-tight;
-    font-variation-settings: "SOFT" 50, "opsz" 72;
+    @apply font-display;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    font-variant-numeric: lining-nums;
+  }
+  h2 {
+    font-weight: 600;
   }
   input, select, textarea {
     font-size: 16px;
@@ -111,5 +131,6 @@
   }
   .num {
     @apply tabular-nums whitespace-nowrap;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 }

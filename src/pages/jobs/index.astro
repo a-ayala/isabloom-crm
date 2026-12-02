@@ -4,7 +4,7 @@ import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { pipelineFor, type JobType } from "@/core";
 import { loadAll, revenueOf, type Job } from "@/lib/data";
 import { KIND_DOT, longDate, money, today, TYPE_PLURAL } from "@/lib/format";
@@ -24,7 +24,7 @@ const tabs: [JobType | null, string][] = [[null, "All"], ...types.map((k) => [k,
 ---
 <AppLayout title="Jobs">
   <PageHeader title="Jobs" subtitle="Every wedding, contract, event and one-off order, with what each has earned.">
-    <Button asChild><a href={type ? `/jobs/new?type=${type}` : "/jobs/new"}>New job</a></Button>
+    <a class={buttonVariants()} href={type ? `/jobs/new?type=${type}` : "/jobs/new"}>New job</a>
   </PageHeader>
 
   <nav aria-label="Job type" class="mb-6 flex flex-wrap gap-2">
