@@ -26,9 +26,16 @@ npm run check
 
 ## Deploying
 
-1. Create the Worker from this repo in Cloudflare and keep the D1 binding `DB` pointing at `isabloom-crm`.
-2. Run `npm run db:migrate:remote` after each new migration.
-3. Put the Worker behind a Zero Trust Access application that allows only the owner's email.
-4. Set `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` (the application's AUD tag) and `ALLOWED_EMAILS` in the Worker's variables. Until all three are set, every request gets a 403.
+Cloudflare Workers Builds deploys `main` on every push.
+
+- Build command: `npm run build`
+- Deploy command: `npx wrangler d1 migrations apply isabloom-crm --remote && npx wrangler deploy`
+
+The deploy command applies any new D1 migrations before deploying. Its build token needs D1 Edit access. Without it, apply migrations by hand: paste the migration SQL into **D1 > isabloom-crm > Console**, then record it with `INSERT INTO d1_migrations (name) VALUES ('<file name>');`.
+
+Sign-in setup (once):
+
+1. Put the Worker behind a Zero Trust Access application that allows only the owner's email.
+2. Set `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` (the application's AUD tag) and `ALLOWED_EMAILS` under the Worker's Variables and Secrets. Until all three are set, every request gets a 403. `keep_vars` in `wrangler.jsonc` stops deploys from clearing them.
 
 After changing `src/db/schema.ts`, run `npm run db:generate` and commit the new migration.
