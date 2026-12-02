@@ -6,12 +6,16 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "build:staging": "CLOUDFLARE_ENV=staging astro build",
     "preview": "astro preview",
     "check": "astro check && tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply isabloom-crm --local",
     "db:migrate:remote": "wrangler d1 migrations apply isabloom-crm --remote",
+    "db:migrate:staging": "wrangler d1 migrations apply isabloom-crm-staging --remote --env staging",
+    "deploy:live": "wrangler d1 migrations apply isabloom-crm --remote && wrangler deploy",
+    "deploy:staging": "wrangler d1 migrations apply isabloom-crm-staging --remote --env staging && wrangler deploy --env staging",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
