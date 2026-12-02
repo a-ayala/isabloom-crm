@@ -7,7 +7,7 @@ import StatusBadge from "@/components/app/StatusBadge.astro";
 import Stat from "@/components/app/Stat.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { addDays, finalBalancePence, pipelineFor, readyToInvoice, visitDates } from "@/core";
 import {
   createInvoice,
@@ -211,7 +211,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
           {proposal ? (
             <div class="flex flex-wrap items-center justify-between gap-3">
               <span class="flex items-center gap-2 text-sm"><StatusBadge status={proposal.status} />{proposal.sentOn && <span class="text-muted-foreground">Sent {longDate(proposal.sentOn)}</span>}</span>
-              <Button asChild variant="outline" size="sm"><a href={`/proposals/${proposal.id}`}>Open</a></Button>
+              <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/proposals/${proposal.id}`}>Open</a>
             </div>
           ) : (
             <form method="post"><input type="hidden" name="intent" value="proposal" /><p class="mb-3 text-sm text-muted-foreground">No proposal yet. Start one after the consultation.</p><Button type="submit" variant="outline">Start proposal</Button></form>

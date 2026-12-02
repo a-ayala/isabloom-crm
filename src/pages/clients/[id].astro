@@ -5,7 +5,7 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
 import ClientFields from "@/components/app/ClientFields.astro";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { createConsultation, deleteConsultation, loadAll, revenueOf, updateClient } from "@/lib/data";
 import { CLIENT_KIND_LABEL, longDate, money, today } from "@/lib/format";
 import { isoDate, oneOf, optional, str } from "@/lib/forms";
@@ -53,7 +53,7 @@ const t = today();
 ---
 <AppLayout title={client.name}>
   <PageHeader title={client.name} subtitle={`${CLIENT_KIND_LABEL[client.kind]} · ${money(paid)} paid to date`} back={{ href: "/clients", label: "Clients" }}>
-    <Button asChild><a href={`/jobs/new?client=${client.id}`}>New job for this client</a></Button>
+    <a class={buttonVariants()} href={`/jobs/new?client=${client.id}`}>New job for this client</a>
   </PageHeader>
   <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
     <div class="space-y-4">
