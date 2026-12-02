@@ -18,6 +18,13 @@ describe("contract billing", () => {
       { kind: "monthly", period: "2026-11", visits: ["2026-11-12", "2026-11-26"], amountPence: 36000 },
     ]);
   });
+
+  it("still invoices a moved visit, in the month it moved to", () => {
+    const moved = { ...grove, schedule: { ...grove.schedule, moves: [{ from: "2026-11-12", to: "2026-11-16" }] } };
+    expect(readyToInvoice(moved, [], "2026-12-02").at(-1)).toEqual({
+      kind: "monthly", period: "2026-11", visits: ["2026-11-16", "2026-11-26"], amountPence: 36000,
+    });
+  });
 });
 
 describe("per-visit contract billing", () => {

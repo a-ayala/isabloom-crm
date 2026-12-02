@@ -129,7 +129,7 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
         </Panel>
 
         <Panel title="Awaiting payment">
-          <a slot="action" href="/invoices?status=sent" class="text-sm text-muted-foreground hover:text-foreground">Invoices →</a>
+          <a slot="action" href="/invoices?status=unpaid" class="text-sm text-muted-foreground hover:text-foreground">Invoices →</a>
           {awaiting.length === 0 ? <Empty message="Nothing outstanding." /> : (
             <ul class="divide-y divide-border">
               {awaiting.map((i) => (

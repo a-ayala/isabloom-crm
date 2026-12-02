@@ -1,11 +1,12 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { acceptedValue, initialStage, jobRevenue, markLost, moveStage, readSections, reopen, type JobType, type LostReason, type Pause } from "@/core";
+import { acceptedValue, initialStage, isScheduled, jobRevenue, markLost, moveStage, readSections, reopen, type JobType, type LostReason, type Pause, type VisitMove } from "@/core";
 import * as t from "@/db/schema";
 import { db } from "./db";
 
 export type Client = typeof t.clients.$inferSelect;
 export type JobRow = typeof t.jobs.$inferSelect;
-export type Job = JobRow & { skipped: string[]; pauses: (Pause & { id: string })[] };
+export type Job = JobRow & { skipped: string[]; pauses: (Pause & { id: string })[]; moves: VisitMove[] };
+export type DayPlan = typeof t.dayPlans.$inferSelect;
 export type Invoice = typeof t.invoices.$inferSelect;
 export type Proposal = typeof t.proposals.$inferSelect;
 export type Consultation = typeof t.consultations.$inferSelect;
@@ -16,11 +17,13 @@ export type InvoiceStatus = Invoice["status"];
 /** The whole book. The business is small, so pages load it in one go and compute from it. */
 export async function loadAll() {
   const d = db();
-  const [clients, jobs, skipped, pauses, invoices, proposals, consultations] = await d.batch([
+  const [clients, jobs, skipped, pauses, moves, dayPlans, invoices, proposals, consultations] = await d.batch([
     d.select().from(t.clients).orderBy(t.clients.name),
     d.select().from(t.jobs),
     d.select().from(t.skippedVisits),
     d.select().from(t.contractPauses).orderBy(t.contractPauses.from),
+    d.select().from(t.visitMoves),
+    d.select().from(t.dayPlans),
     d.select().from(t.invoices).orderBy(desc(t.invoices.createdAt)),
     d.select().from(t.proposals),
     d.select().from(t.consultations).orderBy(t.consultations.date),
@@ -29,8 +32,9 @@ export async function loadAll() {
     ...j,
     skipped: skipped.filter((s) => s.jobId === j.id).map((s) => s.date),
     pauses: pauses.filter((p) => p.jobId === j.id).map((p) => ({ id: p.id, from: p.from, to: p.to })),
+    moves: moves.filter((m) => m.jobId === j.id).map((m) => ({ from: m.from, to: m.to })),
   }));
-  return { clients, jobs: withSkipped, invoices, proposals, consultations };
+  return { clients, jobs: withSkipped, dayPlans, invoices, proposals, consultations };
 }
 export type Book = Awaited<ReturnType<typeof loadAll>>;
 
@@ -86,6 +90,20 @@ export async function addPause(jobId: string, from: string, to: string | null) {
   await db().insert(t.contractPauses).values({ jobId, from, to });
 }
 
+/** Move one Contract Visit to another date, or back to its scheduled date when `to` is null. */
+export async function moveVisit(jobId: string, from: string, to: string | null) {
+  const job = await findJob(jobId);
+  if (!job.startDate || !job.everyDays) throw new Error("This job has no schedule.");
+  if (!isScheduled({ startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate }, from)) throw new Error("That isn't a scheduled visit.");
+  const d = db();
+  await d.delete(t.visitMoves).where(and(eq(t.visitMoves.jobId, jobId), eq(t.visitMoves.from, from)));
+  if (to && to !== from) await d.insert(t.visitMoves).values({ jobId, from, to });
+}
+
+export async function saveDayPlan(jobId: string, values: Omit<typeof t.dayPlans.$inferInsert, "jobId">) {
+  await db().insert(t.dayPlans).values({ jobId, ...values }).onConflictDoUpdate({ target: t.dayPlans.jobId, set: values });
+}
+
 export async function deletePause(jobId: string, pauseId: string) {
   await db().delete(t.contractPauses).where(and(eq(t.contractPauses.id, pauseId), eq(t.contractPauses.jobId, jobId)));
 }
@@ -137,8 +155,13 @@ export async function setInvoiceStatus(id: string, status: InvoiceStatus, on: st
 
 // Proposals
 
-/** Start a Proposal, taking its headline (names, date, venue) from the Job and Client. */
+/**
+ * Start the Job's Proposal, taking its headline (names, date, venue) from the Job and Client.
+ * A Job has one Proposal, revised in place, so an existing one is returned instead.
+ */
 export async function createProposal(jobId: string) {
+  const [existing] = await db().select().from(t.proposals).where(eq(t.proposals.jobId, jobId));
+  if (existing) return existing;
   const job = await findJob(jobId);
   const [client] = await db().select().from(t.clients).where(eq(t.clients.id, job.clientId));
   const [row] = await db()
@@ -148,7 +171,7 @@ export async function createProposal(jobId: string) {
   return row!;
 }
 
-/** Save a Proposal. Accepting one sets its Job's value to the Proposal total. */
+/** Save a Proposal. Accepting one sets its Job's value to the Proposal total, as a rough guide. */
 export async function updateProposal(id: string, values: Partial<typeof t.proposals.$inferInsert>) {
   const d = db();
   if (values.status === "accepted") {

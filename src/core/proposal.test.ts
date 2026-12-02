@@ -37,8 +37,8 @@ describe("proposal totals", () => {
     });
   });
 
-  it("won't set a job value from a proposal with an undecided section", () => {
-    expect(() => acceptedValue({ sections: [bouquet], fees: [], depositPercent: 10 })).toThrow(/Bridal bouquet/);
+  it("sets a job value from the total so far, leaving undecided sections out", () => {
+    expect(acceptedValue({ sections: [bouquet, arch], fees: [], depositPercent: 10 })).toBe(60000);
     expect(acceptedValue({ sections: [{ ...bouquet, chosen: 0 }], fees, depositPercent: 10 })).toBe(31500);
   });
 
