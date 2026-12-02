@@ -8,18 +8,22 @@ import Stat from "@/components/app/Stat.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, finalBalancePence, pipelineFor, readyToInvoice, visitDates } from "@/core";
+import { addDays, finalBalancePence, isLost, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
 import {
+  addPause,
   createInvoice,
   createProposal,
+  deletePause,
   loadAll,
+  loseJob,
+  reopenJob,
   revenueOf,
   setStage,
   toggleSkippedVisit,
   updateJob,
   type InvoiceKind,
 } from "@/lib/data";
-import { INVOICE_KIND_LABEL, longDate, money, shortDate, today, weekday } from "@/lib/format";
+import { CONSULTATION_MODE_LABEL, INVOICE_KIND_LABEL, jobStatus, longDate, money, shortDate, today, weekday } from "@/lib/format";
 import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
 import { defaultDue, invoiceStatusAction } from "@/lib/invoice-actions";
 import { fail, handlePost } from "@/lib/page";
@@ -34,6 +38,23 @@ const res = await handlePost(Astro, async (f) => {
   if (intent === "stage") {
     await setStage(id, str(f, "stage"));
     return { notice: `Moved to ${str(f, "stage")}.` };
+  }
+  if (intent === "lost") {
+    const reason = oneOf(f, "reason", Object.keys(LOST_REASONS) as LostReason[]) ?? fail("Choose why it was lost.");
+    await loseJob(id, reason, t);
+    return { notice: "Marked as lost." };
+  }
+  if (intent === "reopen") {
+    await reopenJob(id);
+    return { notice: "Reopened." };
+  }
+  if (intent === "pause") {
+    await addPause(id, isoDate(f, "from") ?? fail("Pick the first day of the pause."), isoDate(f, "to"));
+    return { notice: "Pause added. Visits in it are left off the calendar and invoices." };
+  }
+  if (intent === "unpause") {
+    await deletePause(id, str(f, "pauseId"));
+    return { notice: "Pause removed." };
   }
   if (intent === "skip") {
     await toggleSkippedVisit(id, isoDate(f, "date") ?? fail("Unknown visit."));
@@ -88,12 +109,13 @@ const proposal = book.proposals.find((p) => p.jobId === id);
 const isContract = job.type === "contract";
 
 // Contracts
-const schedule = isContract && job.startDate && job.everyDays ? { startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate } : null;
-const allVisits = schedule ? visitDates(schedule, { from: schedule.startDate, to: addDays(t, 120) }) : [];
+const schedule = isContract && job.startDate && job.everyDays ? { startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate, pauses: job.pauses } : null;
+// Visits shown here include paused ones, so they can be seen greyed out.
+const allVisits = schedule ? visitDates({ ...schedule, pauses: [] }, { from: schedule.startDate, to: addDays(t, 120) }) : [];
 const nextIndex = Math.max(0, allVisits.findIndex((d) => d >= t));
 const shownVisits = allVisits.slice(Math.max(0, nextIndex - 3), Math.max(0, nextIndex - 3) + 9);
 const ready =
-  schedule && job.perVisitPence && job.billing && job.stage !== "Proposal"
+  schedule && job.perVisitPence && job.billing && (job.stage === "Active" || job.stage === "Ended")
     ? readyToInvoice({ schedule, skipped: job.skipped, perVisitPence: job.perVisitPence, billing: job.billing }, invoices, t)
     : [];
 
@@ -109,7 +131,9 @@ const defaultAmount =
   defaultKind === "final" && finalBalance != null ? (finalBalance / 100).toFixed(2)
   : defaultKind === "one_off" && job.valuePence ? (job.valuePence / 100).toFixed(2)
   : "";
-const statusText = job.stage ?? (job.date && job.date < t ? "Done" : "Upcoming");
+const statusText = jobStatus(job, t);
+const lost = isLost(job);
+const consultations = book.consultations.filter((c) => c.jobId === id);
 const everyWeeks = (job.everyDays ?? 14) / 7;
 ---
 <AppLayout title={job.title}>
@@ -120,12 +144,27 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
       {job.venue && <span>{job.venue}</span>}
       {job.date && <span>{longDate(job.date)}</span>}
     </div>
-    {pipeline ? (
-      <form method="post" class="flex items-end gap-2">
-        <input type="hidden" name="intent" value="stage" />
-        <div><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{pipeline.map((s) => <option selected={s === job.stage}>{s}</option>)}</select></div>
-        <Button type="submit" variant="outline">Move</Button>
+    {pipeline && lost ? (
+      <form method="post" class="flex items-center gap-3">
+        <input type="hidden" name="intent" value="reopen" />
+        <span class="rounded-full bg-muted px-3 py-1.5 text-sm">{statusText}</span>
+        <Button type="submit" variant="outline">Reopen</Button>
       </form>
+    ) : pipeline ? (
+      <div class="flex flex-wrap items-end gap-2">
+        <form method="post" class="flex items-end gap-2">
+          <input type="hidden" name="intent" value="stage" />
+          <div><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{pipeline.map((s) => <option selected={s === job.stage}>{s}</option>)}</select></div>
+          <Button type="submit" variant="outline">Move</Button>
+        </form>
+        {job.stage !== pipeline.at(-1) && (
+          <form method="post" class="flex items-end gap-2">
+            <input type="hidden" name="intent" value="lost" />
+            <div><label class="label" for="reason">Lost because</label><select class="field" id="reason" name="reason">{Object.entries(LOST_REASONS).map(([k, label]) => <option value={k}>{label}</option>)}</select></div>
+            <Button type="submit" variant="ghost">Mark lost</Button>
+          </form>
+        )}
+      </div>
     ) : (
       <span class="rounded-full bg-muted px-3 py-1.5 text-sm">No pipeline · {statusText}</span>
     )}
@@ -145,7 +184,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
           <p class="mb-3 text-sm text-muted-foreground">Every {everyWeeks === 1 ? "week" : `${everyWeeks} weeks`} on {weekday(schedule.startDate)} from {longDate(schedule.startDate)}{schedule.endDate && ` to ${longDate(schedule.endDate)}`} · billed {job.billing === "per_visit" ? "per visit" : "monthly"}</p>
           <div class="flex flex-wrap gap-2">
             {shownVisits.map((d) => {
-              const skipped = job.skipped.includes(d);
+              const skipped = job.skipped.includes(d) || isPausedOn(job, d);
               const past = d < t;
               return (
                 <form method="post">
@@ -162,7 +201,26 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
               );
             })}
           </div>
-          <p class="mt-2 text-xs text-muted-foreground">Tap a visit to skip it or bring it back. Ticked visits have happened.</p>
+          <p class="mt-2 text-xs text-muted-foreground">Tap a visit to skip it or bring it back. Ticked visits have happened. Visits in a pause are struck through.</p>
+          <div class="mt-4 border-t border-border pt-3">
+            <h3 class="mb-2 font-sans text-sm font-semibold">Pauses</h3>
+            {job.pauses.length === 0 ? <p class="text-sm text-muted-foreground">None.</p> : (
+              <ul class="mb-3 space-y-1">
+                {job.pauses.map((p) => (
+                  <li class="flex items-center justify-between gap-2 text-sm">
+                    <span>{longDate(p.from)} to {p.to ? longDate(p.to) : "further notice"}</span>
+                    <form method="post"><input type="hidden" name="intent" value="unpause" /><input type="hidden" name="pauseId" value={p.id} /><Button type="submit" size="sm" variant="ghost">Remove</Button></form>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form method="post" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+              <input type="hidden" name="intent" value="pause" />
+              <div><label class="label" for="p-from">Pause from</label><input class="field" id="p-from" name="from" type="date" required value={t} /></div>
+              <div><label class="label" for="p-to">Until (optional)</label><input class="field" id="p-to" name="to" type="date" /></div>
+              <Button type="submit" variant="outline">Pause</Button>
+            </form>
+          </div>
           {ready.length > 0 && (
             <div class="mt-4 rounded-lg border border-kind-contract/30 bg-secondary p-3">
               <h3 class="mb-2 font-sans text-sm font-semibold">Ready to invoice</h3>
@@ -206,7 +264,23 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
     </div>
 
     <div class="space-y-4">
-      {(job.type === "wedding" || isContract) && (
+      {pipeline && (
+        <Panel title="Consultations">
+          {consultations.length === 0 ? <p class="text-sm text-muted-foreground">None yet. Add one from the calendar, including ones held over email.</p> : (
+            <ul class="divide-y divide-border">
+              {consultations.map((c) => (
+                <li class="py-2 text-sm">
+                  <span class="font-medium">{c.title}</span>
+                  <span class="block text-muted-foreground">{CONSULTATION_MODE_LABEL[c.mode]}{c.date && ` · ${longDate(c.date)}`}{c.time && ` · ${c.time}`}</span>
+                  {c.notes && <span class="block whitespace-pre-line">{c.notes}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
+
+      {(job.type === "wedding" || isContract || job.type === "event") && (
         <Panel title="Proposal">
           {proposal ? (
             <div class="flex flex-wrap items-center justify-between gap-3">

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { ProposalFee, ProposalSection } from "@/core";
 import { integer, sqliteTable, text, primaryKey, index } from "drizzle-orm/sqlite-core";
 
 // Money is stored as whole pence. Dates are ISO strings: YYYY-MM-DD for calendar dates,
@@ -25,8 +26,10 @@ export const jobs = sqliteTable(
     type: text("type", { enum: ["wedding", "contract", "event", "order"] }).notNull(),
     title: text("title").notNull(),
     venue: text("venue"),
-    // Null for job types without a pipeline (events, one-off orders).
+    // Null for job types without a pipeline (one-off orders). A Lost Job keeps the Stage it was lost at.
     stage: text("stage"),
+    lostReason: text("lost_reason", { enum: ["budget", "date_taken", "went_elsewhere", "no_reply", "other"] }),
+    lostOn: text("lost_on"),
     // Weddings, events and one-off orders.
     date: text("date"),
     valuePence: integer("value_pence"),
@@ -48,6 +51,18 @@ export const skippedVisits = sqliteTable(
     date: text("date").notNull(),
   },
   (t) => [primaryKey({ columns: [t.jobId, t.date] })],
+);
+
+// A Contract on hold. No end date means paused until further notice.
+export const contractPauses = sqliteTable(
+  "contract_pauses",
+  {
+    id: id(),
+    jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    from: text("from_date").notNull(),
+    to: text("to_date"),
+  },
+  (t) => [index("contract_pauses_job_idx").on(t.jobId)],
 );
 
 export const invoices = sqliteTable(
@@ -78,8 +93,15 @@ export const proposals = sqliteTable("proposals", {
   status: text("status", { enum: ["draft", "generated", "sent", "accepted", "declined"] }).notNull().default("draft"),
   sentOn: text("sent_on"),
   canvaUrl: text("canva_url"),
-  // The fixed proposal structure: palette, ceremony, reception, personal flowers, notes.
-  sections: text("sections", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+  // Headline, captured from the Job when the Proposal is started.
+  names: text("names"),
+  date: text("date"),
+  venue: text("venue"),
+  // Custom sections, each with optional priced options. Rows from the first version hold
+  // fixed text sections ({ palette: "…" }); read them with readSections().
+  sections: text("sections", { mode: "json" }).$type<ProposalSection[] | Record<string, string>>().notNull().default([]),
+  fees: text("fees", { mode: "json" }).$type<ProposalFee[]>().notNull().default([]),
+  depositPercent: integer("deposit_percent").notNull().default(10),
   createdAt: createdAt(),
 });
 
@@ -87,7 +109,9 @@ export const consultations = sqliteTable("consultations", {
   id: id(),
   clientId: text("client_id").notNull().references(() => clients.id),
   jobId: text("job_id").references(() => jobs.id),
-  date: text("date").notNull(),
+  mode: text("mode", { enum: ["in_person", "video", "email"] }).notNull().default("video"),
+  // Null for a Consultation held over email.
+  date: text("date"),
   time: text("time"),
   title: text("title").notNull(),
   notes: text("notes"),

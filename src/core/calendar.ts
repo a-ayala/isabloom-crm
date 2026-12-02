@@ -1,8 +1,8 @@
-import { addDays, type IsoDate } from "./dates";
-import type { JobType } from "./pipeline";
-import { visitDates, type DateRange } from "./schedule";
+import { addDays, addMonths, type IsoDate } from "./dates";
+import { isBooked, isLost, type JobType, type LostReason } from "./pipeline";
+import { visitDates, type DateRange, type Pause } from "./schedule";
 
-export type EntryKind = JobType | "consultation" | "buy";
+export type EntryKind = JobType | "consultation" | "checkin" | "buy";
 
 export interface CalendarEntry {
   date: IsoDate;
@@ -10,6 +10,8 @@ export interface CalendarEntry {
   kind: EntryKind;
   title: string;
   jobId: string | null;
+  /** A Wedding or Event day that is pencilled in but not yet booked. */
+  tentative?: true;
 }
 
 export interface CalendarJob {
@@ -18,16 +20,19 @@ export interface CalendarJob {
   title: string;
   venue?: string | null;
   stage: string | null;
+  lostReason?: LostReason | null;
   date?: IsoDate | null;
   startDate?: IsoDate | null;
   endDate?: IsoDate | null;
   everyDays?: number | null;
   skipped?: readonly IsoDate[];
+  pauses?: readonly Pause[];
 }
 
 export interface CalendarConsultation {
   jobId: string | null;
-  date: IsoDate;
+  /** Null for a Consultation held over email, which has no slot in the calendar. */
+  date: IsoDate | null;
   time?: string | null;
   title: string;
 }
@@ -35,9 +40,14 @@ export interface CalendarConsultation {
 /** Days before a Job that the Buy list falls due. */
 const BUY_LEAD_DAYS: Partial<Record<JobType, number>> = { wedding: 3, event: 1, contract: 1 };
 
+/** Months before a booked Wedding that the Pre-wedding check-in falls. */
+export const CHECKIN_MONTHS_BEFORE = 1;
+
 /**
  * Everything on the Florist's calendar in a range: Weddings, Events, One-off orders,
- * active Contract Visits, Consultations, and the Buy-list day before each piece of work.
+ * active Contract Visits, Consultations, Pre-wedding check-ins, and the Buy-list day
+ * before each piece of booked work. A Wedding or Event that is not booked yet still shows
+ * on its day, marked tentative, so the date can be held.
  */
 export function calendarEntries(
   input: { jobs: readonly CalendarJob[]; consultations: readonly CalendarConsultation[] },
@@ -48,12 +58,13 @@ export function calendarEntries(
   const add = (e: CalendarEntry) => inRange(e.date) && out.push(e);
 
   for (const j of input.jobs) {
+    if (isLost(j)) continue;
     const where = j.venue || j.title;
     if (j.type === "contract") {
       if (j.stage !== "Active" || !j.startDate || !j.everyDays) continue;
       const lead = BUY_LEAD_DAYS.contract ?? 1;
       const visits = visitDates(
-        { startDate: j.startDate, everyDays: j.everyDays, endDate: j.endDate ?? null },
+        { startDate: j.startDate, everyDays: j.everyDays, endDate: j.endDate ?? null, pauses: j.pauses ?? [] },
         { from: range.from, to: addDays(range.to, lead) },
         j.skipped ?? [],
       );
@@ -63,14 +74,19 @@ export function calendarEntries(
       }
       continue;
     }
-    if (!j.date || j.stage === "Lost") continue;
-    add({ date: j.date, kind: j.type, title: j.title, jobId: j.id });
+    if (!j.date) continue;
+    const booked = isBooked(j);
+    add({ date: j.date, kind: j.type, title: j.title, jobId: j.id, ...(booked ? {} : { tentative: true as const }) });
+    if (!booked) continue;
+    if (j.type === "wedding") {
+      add({ date: addMonths(j.date, -CHECKIN_MONTHS_BEFORE), kind: "checkin", title: `Pre-wedding check-in: ${j.title}`, jobId: j.id });
+    }
     const lead = BUY_LEAD_DAYS[j.type];
-    const committed = j.type === "event" || (j.type === "wedding" && j.stage === "Deposit taken & booked");
-    if (lead && committed) add({ date: addDays(j.date, -lead), kind: "buy", title: `Order flowers: ${j.title}`, jobId: j.id });
+    if (lead) add({ date: addDays(j.date, -lead), kind: "buy", title: `Order flowers: ${j.title}`, jobId: j.id });
   }
 
   for (const c of input.consultations) {
+    if (!c.date) continue;
     add({ date: c.date, ...(c.time ? { time: c.time } : {}), kind: "consultation", title: c.title, jobId: c.jobId });
   }
 

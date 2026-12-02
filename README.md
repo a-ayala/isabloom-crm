@@ -26,14 +26,41 @@ npm run check
 
 ## Deploying
 
-Cloudflare Workers Builds deploys `main` on every push.
+There are two branches and two Workers, each with its own D1 database:
 
+| Branch | Worker | D1 | Purpose |
+| --- | --- | --- | --- |
+| `staging` | `isabloom-crm-staging` | `isabloom-crm-staging` | Preview. Feature branches merge here first. |
+| `main` | `isabloom-crm` | `isabloom-crm` | Live. Released by merging `staging` into `main`. |
+
+The flow is: feature branch → PR into `staging` → check the staging URL → PR `staging` into `main`.
+
+Cloudflare Workers Builds deploys each Worker from its own branch on every push.
+
+Live Worker (`isabloom-crm`):
+
+- Production branch: `main`
 - Build command: `npm run build`
-- Deploy command: `npx wrangler d1 migrations apply isabloom-crm --remote && npx wrangler deploy`
+- Deploy command: `npm run deploy:live`
+- Non-production branch builds: off. They would upload preview versions bound to the live database.
 
-The deploy command applies any new D1 migrations before deploying. Its build token needs D1 Edit access. Without it, apply migrations by hand: paste the migration SQL into **D1 > isabloom-crm > Console**, then record it with `INSERT INTO d1_migrations (name) VALUES ('<file name>');`.
+Staging Worker (`isabloom-crm-staging`):
 
-Open mode (early testing only): set `AUTH_MODE` to `open` under the Worker's Variables and Secrets. Sign-in is skipped and every page shows a red warning banner. Remove the variable to turn sign-in back on.
+- Production branch: `staging`
+- Build command: `npm run build:staging` (the Cloudflare adapter picks the environment at build time, through `CLOUDFLARE_ENV`)
+- Deploy command: `npm run deploy:staging`
+- Non-production branch builds: off.
+
+Staging setup (once):
+
+1. Create the D1 database: **Storage & Databases > D1 > Create**, named `isabloom-crm-staging`. Copy its ID into `env.staging` in `wrangler.jsonc` in place of `REPLACE_WITH_STAGING_D1_ID`.
+2. Create the Worker: **Workers & Pages > Create > Import a repository**, pick `a-ayala/isabloom-crm`, name it `isabloom-crm-staging`, and use the staging settings above.
+3. Set its variables under **Settings > Variables and Secrets**, as for the live Worker (for now, `AUTH_MODE` = `open`).
+4. Load sample data from the staging Settings page.
+
+Both deploy commands apply any new D1 migrations to their own database before deploying. Its build token needs D1 Edit access. Without it, apply migrations by hand: paste the migration SQL into **D1 > isabloom-crm > Console**, then record it with `INSERT INTO d1_migrations (name) VALUES ('<file name>');`.
+
+Open mode (early testing only): set `AUTH_MODE` to `open` under the Worker's Variables and Secrets. Sign-in is skipped and every page shows a warning banner. Remove the variable to turn sign-in back on.
 
 Sign-in setup (once):
 

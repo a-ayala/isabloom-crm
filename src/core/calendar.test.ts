@@ -22,18 +22,40 @@ describe("calendar", () => {
     ]);
   });
 
-  it("leaves out contracts that are not active and weddings that were lost", () => {
+  it("leaves out contracts that are not active, visits in a pause, and weddings that were lost", () => {
     const jobs = [
       { ...grove, stage: "Proposal" },
-      { id: "w1", type: "wedding" as const, title: "Brooks wedding", stage: "Lost", date: "2026-12-12" },
+      { ...grove, id: "c2", pauses: [{ from: "2026-12-01", to: null }] },
+      { id: "w1", type: "wedding" as const, title: "Brooks wedding", stage: "Proposal", lostReason: "budget" as const, date: "2026-12-12" },
     ];
     expect(calendarEntries({ jobs, consultations: [] }, { from: "2026-12-01", to: "2026-12-31" })).toEqual([]);
+  });
+
+  it("pencils in a wedding that is not booked yet, with no check-in or flower order", () => {
+    const jobs = [{ id: "w1", type: "wedding" as const, title: "Ward wedding", stage: "Consultation", date: "2027-03-20" }];
+    expect(calendarEntries({ jobs, consultations: [] }, { from: "2027-02-01", to: "2027-03-31" })).toEqual([
+      { date: "2027-03-20", kind: "wedding", title: "Ward wedding", jobId: "w1", tentative: true },
+    ]);
+  });
+
+  it("adds a pre-wedding check-in a month before a booked wedding", () => {
+    const jobs = [{ id: "w1", type: "wedding" as const, title: "Hart wedding", stage: "Deposit taken & booked", date: "2027-03-20" }];
+    expect(calendarEntries({ jobs, consultations: [] }, { from: "2027-02-01", to: "2027-03-31" })).toEqual([
+      { date: "2027-02-20", kind: "checkin", title: "Pre-wedding check-in: Hart wedding", jobId: "w1" },
+      { date: "2027-03-17", kind: "buy", title: "Order flowers: Hart wedding", jobId: "w1" },
+      { date: "2027-03-20", kind: "wedding", title: "Hart wedding", jobId: "w1" },
+    ]);
+  });
+
+  it("leaves email consultations off the calendar", () => {
+    const consultations = [{ jobId: "w1", date: null, title: "Consultation by email" }];
+    expect(calendarEntries({ jobs: [], consultations }, { from: "2026-12-01", to: "2026-12-31" })).toEqual([]);
   });
 
   it("orders flowers 3 days before a booked wedding and the day before an event, and lists consultations by time", () => {
     const jobs = [
       { id: "w1", type: "wedding" as const, title: "Hart wedding", stage: "Deposit taken & booked", date: "2026-12-12" },
-      { id: "e1", type: "event" as const, title: "Wreath workshop", stage: null, date: "2026-12-10" },
+      { id: "e1", type: "event" as const, title: "Wreath workshop", stage: "Booked", date: "2026-12-10" },
       { id: "o1", type: "order" as const, title: "Anniversary bouquet", stage: null, date: "2026-12-09" },
     ];
     const consultations = [{ jobId: "w2", date: "2026-12-09", time: "11:00", title: "Consultation, Lucy Ward" }];

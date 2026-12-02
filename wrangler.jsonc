@@ -17,5 +17,22 @@
       "database_id": "b9d8afa6-941a-4be1-9875-93278679151c",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // Staging: the isabloom-crm-staging Worker, built from the staging branch, with its own
+  // D1 so previews never touch live data. Built with `npm run build:staging` (CLOUDFLARE_ENV=staging),
+  // deployed with `npm run deploy:staging`.
+  // Bindings are not inherited by environments, so D1 is declared again here.
+  "env": {
+    "staging": {
+      "name": "isabloom-crm-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "isabloom-crm-staging",
+          "database_id": "REPLACE_WITH_STAGING_D1_ID",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }

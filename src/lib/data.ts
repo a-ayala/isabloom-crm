@@ -1,11 +1,11 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { initialStage, jobRevenue, moveStage, type JobType } from "@/core";
+import { acceptedValue, initialStage, jobRevenue, markLost, moveStage, readSections, reopen, type JobType, type LostReason, type Pause } from "@/core";
 import * as t from "@/db/schema";
 import { db } from "./db";
 
 export type Client = typeof t.clients.$inferSelect;
 export type JobRow = typeof t.jobs.$inferSelect;
-export type Job = JobRow & { skipped: string[] };
+export type Job = JobRow & { skipped: string[]; pauses: (Pause & { id: string })[] };
 export type Invoice = typeof t.invoices.$inferSelect;
 export type Proposal = typeof t.proposals.$inferSelect;
 export type Consultation = typeof t.consultations.$inferSelect;
@@ -16,10 +16,11 @@ export type InvoiceStatus = Invoice["status"];
 /** The whole book. The business is small, so pages load it in one go and compute from it. */
 export async function loadAll() {
   const d = db();
-  const [clients, jobs, skipped, invoices, proposals, consultations] = await d.batch([
+  const [clients, jobs, skipped, pauses, invoices, proposals, consultations] = await d.batch([
     d.select().from(t.clients).orderBy(t.clients.name),
     d.select().from(t.jobs),
     d.select().from(t.skippedVisits),
+    d.select().from(t.contractPauses).orderBy(t.contractPauses.from),
     d.select().from(t.invoices).orderBy(desc(t.invoices.createdAt)),
     d.select().from(t.proposals),
     d.select().from(t.consultations).orderBy(t.consultations.date),
@@ -27,6 +28,7 @@ export async function loadAll() {
   const withSkipped: Job[] = jobs.map((j) => ({
     ...j,
     skipped: skipped.filter((s) => s.jobId === j.id).map((s) => s.date),
+    pauses: pauses.filter((p) => p.jobId === j.id).map((p) => ({ id: p.id, from: p.from, to: p.to })),
   }));
   return { clients, jobs: withSkipped, invoices, proposals, consultations };
 }
@@ -58,11 +60,34 @@ export async function updateJob(id: string, values: Partial<Omit<typeof t.jobs.$
   await db().update(t.jobs).set(values).where(eq(t.jobs.id, id));
 }
 
-export async function setStage(id: string, stage: string) {
+async function findJob(id: string) {
   const [job] = await db().select().from(t.jobs).where(eq(t.jobs.id, id));
   if (!job) throw new Error("Job not found.");
-  const moved = moveStage({ type: job.type, stage: job.stage }, stage);
+  return job;
+}
+
+export async function setStage(id: string, stage: string) {
+  const moved = moveStage(await findJob(id), stage);
   await db().update(t.jobs).set({ stage: moved.stage }).where(eq(t.jobs.id, id));
+}
+
+export async function loseJob(id: string, reason: LostReason, on: string) {
+  const lost = markLost(await findJob(id), reason, on);
+  await db().update(t.jobs).set({ lostReason: lost.lostReason, lostOn: lost.lostOn }).where(eq(t.jobs.id, id));
+}
+
+export async function reopenJob(id: string) {
+  const open = reopen(await findJob(id));
+  await db().update(t.jobs).set({ lostReason: open.lostReason, lostOn: open.lostOn }).where(eq(t.jobs.id, id));
+}
+
+export async function addPause(jobId: string, from: string, to: string | null) {
+  if (to && to < from) throw new Error("A pause must end after it starts.");
+  await db().insert(t.contractPauses).values({ jobId, from, to });
+}
+
+export async function deletePause(jobId: string, pauseId: string) {
+  await db().delete(t.contractPauses).where(and(eq(t.contractPauses.id, pauseId), eq(t.contractPauses.jobId, jobId)));
 }
 
 export async function toggleSkippedVisit(jobId: string, date: string) {
@@ -112,13 +137,38 @@ export async function setInvoiceStatus(id: string, status: InvoiceStatus, on: st
 
 // Proposals
 
+/** Start a Proposal, taking its headline (names, date, venue) from the Job and Client. */
 export async function createProposal(jobId: string) {
-  const [row] = await db().insert(t.proposals).values({ jobId }).returning();
+  const job = await findJob(jobId);
+  const [client] = await db().select().from(t.clients).where(eq(t.clients.id, job.clientId));
+  const [row] = await db()
+    .insert(t.proposals)
+    .values({ jobId, names: client?.name ?? null, date: job.date, venue: job.venue })
+    .returning();
   return row!;
 }
 
+/** Save a Proposal. Accepting one sets its Job's value to the Proposal total. */
 export async function updateProposal(id: string, values: Partial<typeof t.proposals.$inferInsert>) {
-  await db().update(t.proposals).set(values).where(eq(t.proposals.id, id));
+  const d = db();
+  if (values.status === "accepted") {
+    const [p] = await d.select().from(t.proposals).where(eq(t.proposals.id, id));
+    if (!p) throw new Error("Proposal not found.");
+    const merged = { ...p, ...values };
+    const valuePence = acceptedValue({
+      sections: readSections(merged.sections),
+      fees: merged.fees ?? [],
+      depositPercent: merged.depositPercent ?? 10,
+    });
+    const job = await findJob(p.jobId);
+    // A Contract's price lives on its Schedule, so only other Jobs take the total as their value.
+    await d.batch([
+      d.update(t.proposals).set(values).where(eq(t.proposals.id, id)),
+      ...(job.type === "contract" || valuePence === 0 ? [] : [d.update(t.jobs).set({ valuePence }).where(eq(t.jobs.id, p.jobId))]),
+    ] as [any, ...any[]]);
+    return;
+  }
+  await d.update(t.proposals).set(values).where(eq(t.proposals.id, id));
 }
 
 // Consultations
