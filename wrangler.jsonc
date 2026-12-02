@@ -6,6 +6,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
   "observability": { "enabled": true },
+  // ACCESS_TEAM_DOMAIN, ACCESS_AUD and ALLOWED_EMAILS are set in the Cloudflare dashboard
+  // (Worker > Settings > Variables and Secrets). keep_vars stops deploys from wiping them.
+  "keep_vars": true,
   "d1_databases": [
     {
       "binding": "DB",
@@ -13,13 +16,5 @@
       "database_id": "b9d8afa6-941a-4be1-9875-93278679151c",
       "migrations_dir": "migrations"
     }
-  ],
-  "vars": {
-    // Your Zero Trust team domain, e.g. https://isabloom.cloudflareaccess.com
-    "ACCESS_TEAM_DOMAIN": "",
-    // The Application Audience (AUD) tag of the Access application protecting this Worker.
-    "ACCESS_AUD": "",
-    // Comma-separated emails allowed in, checked again inside the app.
-    "ALLOWED_EMAILS": ""
-  }
+  ]
 }
