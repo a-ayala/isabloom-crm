@@ -1,13 +1,40 @@
+import type { IsoDate } from "./dates";
+
 export type JobType = "wedding" | "contract" | "event" | "order";
 
 const PIPELINES: Record<JobType, readonly string[] | null> = {
-  wedding: ["Enquiry", "Proposal", "Deposit taken & booked", "Done", "Lost"],
-  contract: ["Proposal", "Active", "Paused", "Ended"],
-  event: null,
+  wedding: ["Enquiry", "Consultation", "Proposal", "Deposit taken & booked", "Final details", "Done"],
+  contract: ["Enquiry", "Proposal", "Active", "Ended"],
+  event: ["Enquiry", "Quoted", "Booked", "Done"],
   order: null,
 };
 
+/** The first Stage at which a Job counts as booked: the date is committed. */
+const BOOKED_FROM: Partial<Record<JobType, string>> = {
+  wedding: "Deposit taken & booked",
+  event: "Booked",
+  contract: "Active",
+};
+
 const LABEL: Record<JobType, string> = { wedding: "wedding", contract: "contract", event: "event", order: "one-off order" };
+
+/** Why a Job was Lost. */
+export type LostReason = "budget" | "date_taken" | "went_elsewhere" | "no_reply" | "other";
+export const LOST_REASONS: Record<LostReason, string> = {
+  budget: "Over budget",
+  date_taken: "Date already booked",
+  went_elsewhere: "Went with another florist",
+  no_reply: "Stopped replying",
+  other: "Other",
+};
+
+/** The fields every Pipeline rule reads. `stage` stays where the Job was when it was Lost. */
+export interface PipelineJob {
+  type: JobType;
+  stage: string | null;
+  lostReason?: LostReason | null;
+  lostOn?: IsoDate | null;
+}
 
 /** The ordered Stages for a Job type, or null when that type has no Pipeline. */
 export function pipelineFor(type: JobType): readonly string[] | null {
@@ -19,10 +46,44 @@ export function initialStage(type: JobType): string | null {
   return PIPELINES[type]?.[0] ?? null;
 }
 
-/** Move a Job to another Stage of its own Pipeline. */
-export function moveStage<J extends { type: JobType; stage: string | null }>(job: J, stage: string): J {
+export const isLost = (job: PipelineJob) => job.lostReason != null;
+
+/**
+ * Move a Job to another Stage of its own Pipeline. Moving backwards is allowed, for example
+ * from Proposal back to Consultation when a Proposal needs refining. A Lost Job must be
+ * reopened first.
+ */
+export function moveStage<J extends PipelineJob>(job: J, stage: string): J {
   const pipeline = PIPELINES[job.type];
   if (!pipeline) throw new Error(`A ${LABEL[job.type]} has no pipeline.`);
   if (!pipeline.includes(stage)) throw new Error(`"${stage}" is not a ${LABEL[job.type]} stage.`);
+  if (isLost(job)) throw new Error(`This ${LABEL[job.type]} was lost. Reopen it before moving it.`);
   return { ...job, stage };
+}
+
+/** Mark a Job Lost from whichever Stage it is at. Its Stage is kept as the Stage it was lost at. */
+export function markLost<J extends PipelineJob>(job: J, reason: LostReason, on: IsoDate): J {
+  if (!PIPELINES[job.type]) throw new Error(`A ${LABEL[job.type]} has no pipeline, so it can't be lost.`);
+  if (isLost(job)) throw new Error(`This ${LABEL[job.type]} is already lost.`);
+  if (job.stage === PIPELINES[job.type]!.at(-1)) throw new Error(`A finished ${LABEL[job.type]} can't be lost.`);
+  return { ...job, lostReason: reason, lostOn: on };
+}
+
+/** Bring a Lost Job back at the Stage it was lost at. */
+export function reopen<J extends PipelineJob>(job: J): J {
+  return { ...job, lostReason: null, lostOn: null };
+}
+
+/**
+ * Whether a Job's date is committed. Jobs without a Pipeline are booked when taken.
+ * A Wedding or Event before its booked Stage is still pencilled in.
+ */
+export function isBooked(job: PipelineJob): boolean {
+  if (isLost(job)) return false;
+  const pipeline = PIPELINES[job.type];
+  const from = BOOKED_FROM[job.type];
+  if (!pipeline || !from) return true;
+  if (job.type === "contract") return job.stage === "Active";
+  const at = pipeline.indexOf(job.stage ?? "");
+  return at >= pipeline.indexOf(from);
 }

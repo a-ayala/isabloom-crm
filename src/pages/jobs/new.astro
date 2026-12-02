@@ -40,7 +40,7 @@ const preType = (Astro.url.searchParams.get("type") as JobType | null) ?? "weddi
 const preClient = Astro.url.searchParams.get("client") ?? "";
 ---
 <AppLayout title="New job">
-  <PageHeader title="New job" subtitle="Weddings and contracts start at the first stage of their pipeline." back={{ href: "/jobs", label: "Jobs" }} />
+  <PageHeader title="New job" subtitle="Weddings, contracts and events start at the first stage of their pipeline." back={{ href: "/jobs", label: "Jobs" }} />
   <Panel class="max-w-2xl">
     <form method="post" class="grid gap-4 sm:grid-cols-2">
       <fieldset class="sm:col-span-2">

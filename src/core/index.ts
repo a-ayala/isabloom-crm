@@ -1,5 +1,6 @@
 export type { IsoDate } from "./dates";
-export { visitDates, type Schedule, type DateRange } from "./schedule";
+export { addDays, addMonths } from "./dates";
+export { visitDates, isPausedOn, type Schedule, type DateRange, type Pause } from "./schedule";
 export {
   finalBalancePence,
   readyToInvoice,
@@ -10,12 +11,36 @@ export {
   type ReadyItem,
 } from "./billing";
 export { jobRevenue, type JobRevenue } from "./revenue";
-export { initialStage, moveStage, pipelineFor, type JobType } from "./pipeline";
+export {
+  initialStage,
+  isBooked,
+  isLost,
+  markLost,
+  moveStage,
+  pipelineFor,
+  reopen,
+  LOST_REASONS,
+  type JobType,
+  type LostReason,
+  type PipelineJob,
+} from "./pipeline";
 export {
   calendarEntries,
+  CHECKIN_MONTHS_BEFORE,
   type CalendarConsultation,
   type CalendarEntry,
   type CalendarJob,
   type EntryKind,
 } from "./calendar";
-export { addDays } from "./dates";
+export {
+  acceptedValue,
+  proposalTotals,
+  readSections,
+  sectionPrice,
+  DEFAULT_DEPOSIT_PERCENT,
+  type ProposalFee,
+  type ProposalHeadline,
+  type ProposalOption,
+  type ProposalSection,
+  type ProposalTotals,
+} from "./proposal";

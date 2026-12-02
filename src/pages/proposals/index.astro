@@ -15,10 +15,10 @@ const rows = book.proposals
     return { p, job, client: job && book.clients.find((c) => c.id === job.clientId) };
   })
   .sort((a, b) => (b.p.createdAt > a.p.createdAt ? 1 : -1));
-const steps = ["Consultation", "Fill the proposal sections", "Lay it out from the Canva template", "Export the PDF and send"];
+const steps = ["Consultation", "Build the sections, options and fees", "Lay it out from the Canva template", "Export the PDF and send"];
 ---
 <AppLayout title="Proposals">
-  <PageHeader title="Proposals" subtitle="Written here in a fixed structure after the consultation, then laid out in Canva." />
+  <PageHeader title="Proposals" subtitle="Built here from custom, priced sections after the consultation, then laid out in Canva." />
   <ol class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
     {steps.map((s, i) => (
       <li class="rounded-xl border border-border bg-card p-4">
@@ -28,7 +28,7 @@ const steps = ["Consultation", "Fill the proposal sections", "Lay it out from th
     ))}
   </ol>
   <Panel>
-    {rows.length === 0 ? <Empty message="No proposals yet. Start one from a wedding or contract." /> : (
+    {rows.length === 0 ? <Empty message="No proposals yet. Start one from a wedding, event or contract." /> : (
       <ul class="divide-y divide-border">
         {rows.map(({ p, job, client }) => (
           <li>

@@ -32,8 +32,12 @@ The rule that sets a Contract's Visit dates: a start date, an interval and an op
 One dated occurrence of a Contract's Schedule. A Visit can be skipped without changing the Schedule.
 _Avoid_: Occurrence, delivery, drop
 
+**Pause**:
+A stretch of time a Contract is on hold, from a start date to an optional end. No Visits fall in a Pause, so none are shown or invoiced.
+_Avoid_: Paused (as a Stage), suspension
+
 **Event**:
-A one-off Job for a business or occasion that is not a wedding, such as a workshop at a pub.
+A one-off Job for a business or occasion that is not a wedding, such as a workshop at a pub. Sold like a small Wedding, through a light Pipeline.
 _Avoid_: Function, party
 
 **One-off order**:
@@ -41,20 +45,51 @@ A single small Job, such as a bouquet or sympathy wreath, with no Pipeline.
 _Avoid_: Order (on its own), sale
 
 **Pipeline**:
-The ordered list of Stages a type of Job moves through. Each Job type has its own Pipeline or none.
+The ordered list of Stages a type of Job moves through. Each Job type has its own Pipeline or none. A Job can move back a Stage, such as from Proposal to Consultation when a Proposal needs refining.
+Wedding: Enquiry, Consultation, Proposal, Deposit taken & booked, Final details, Done.
+Contract: Enquiry, Proposal, Active, Ended.
+Event: Enquiry, Quoted, Booked, Done.
+One-off orders have none.
 _Avoid_: Funnel, workflow
 
 **Stage**:
 One step in a Pipeline, such as Enquiry or Deposit taken & booked.
 _Avoid_: Status (for Jobs)
 
+**Lost**:
+The outcome of a Job that will not go ahead, reachable from any Stage before the last. A Lost Job keeps the Stage it was lost at and a Lost reason, and can be reopened. Lost is not a Stage.
+_Avoid_: Cancelled, dead, closed
+
+**Booked**:
+A Job whose date is committed: a Wedding from Deposit taken & booked on, an Event from Booked on, an Active Contract, and every One-off order. A Wedding or Event that is not yet Booked still shows in the calendar, marked as not booked.
+_Avoid_: Confirmed, secured
+
+**Final details**:
+The Wedding Stage in the weeks before the day when final numbers are agreed and the Final balance is invoiced. It starts with the Pre-wedding check-in.
+
+**Pre-wedding check-in**:
+A calendar entry one month before a Booked Wedding to confirm its final details. A Booked Wedding has two calendar entries: the check-in and the day itself.
+_Avoid_: Final meeting
+
 **Consultation**:
-A meeting with a Client, usually before a Proposal, that is held in the calendar.
+A conversation with a Client, usually before a Proposal, held in person, by video call, or over email. Only in-person and video Consultations have a slot in the calendar.
 _Avoid_: Meeting, call, appointment
 
 **Proposal**:
-A designed document sent to a Client describing the flowers and price for a Job, built from a fixed structure.
+A designed document sent to a Client describing the flowers and price for a Job. It opens with a headline (names, date, venue), then custom Sections, then Fees, the total and the suggested Deposit. Accepting it sets the Job's value to its total. The Canva design may be edited afterwards, so the two can differ.
 _Avoid_: Quote, estimate
+
+**Section**:
+A titled part of a Proposal with a description and up to several priced Options, such as a Bridal bouquet offered as Large or Extra large. A Section with no Options only describes, such as the palette.
+_Avoid_: Line item, block
+
+**Option**:
+One priced choice within a Section. When a Section has several, the one the Client chooses counts toward the total.
+_Avoid_: Variant, tier
+
+**Fee**:
+A service charge on a Proposal outside the Sections, such as travel or set-up and breakdown.
+_Avoid_: Extra, surcharge
 
 ## Money
 
@@ -63,7 +98,7 @@ A request for payment for one Job, sent and paid through Stripe.
 _Avoid_: Bill
 
 **Deposit**:
-An Invoice for part of a Wedding's value, taken to book the date. The Florist types the amount.
+An Invoice for part of a Wedding's value, taken to book the date. A Proposal suggests 10% of its total, which the Florist can change, and the Florist types the amount invoiced.
 
 **Final balance**:
 The Invoice for a Wedding's value less every Deposit already invoiced.
