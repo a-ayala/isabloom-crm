@@ -1,0 +1,37 @@
+---
+import { count, eq } from "drizzle-orm";
+import AppLayout from "@/layouts/AppLayout.astro";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { db } from "@/lib/db";
+import { invoices, jobs, clients } from "@/db/schema";
+import { jobRevenue } from "@/core";
+
+const d = db();
+const [[clientCount], [jobCount], allInvoices] = await Promise.all([
+  d.select({ n: count() }).from(clients),
+  d.select({ n: count() }).from(jobs),
+  d.select().from(invoices).where(eq(invoices.status, "paid")),
+]);
+const paid = jobRevenue(allInvoices.map((i) => ({ kind: i.kind, status: i.status, amountPence: i.amountPence })));
+const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+const stats = [
+  ["Clients", String(clientCount?.n ?? 0)],
+  ["Jobs", String(jobCount?.n ?? 0)],
+  ["Paid to date", gbp.format(paid.paidPence / 100)],
+] as const;
+---
+<AppLayout title="Dashboard">
+  <h1 class="text-3xl font-bold tracking-tight mb-1">Dashboard</h1>
+  <p class="text-muted-foreground mb-6">Signed in as {Astro.locals.user.email}</p>
+  <div class="grid gap-4 sm:grid-cols-3">
+    {stats.map(([label, value]) => (
+      <Card>
+        <CardHeader>
+          <CardDescription>{label}</CardDescription>
+          <CardTitle className="text-2xl tabular-nums">{value}</CardTitle>
+        </CardHeader>
+        <CardContent />
+      </Card>
+    ))}
+  </div>
+</AppLayout>

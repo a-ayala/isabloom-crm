@@ -1,0 +1,35 @@
+import { env } from "cloudflare:workers";
+import { defineMiddleware } from "astro:middleware";
+import { createAccessVerifier } from "@/lib/access";
+
+const vars = env as unknown as Record<string, string | undefined>;
+
+const verify = createAccessVerifier({
+  teamDomain: vars["ACCESS_TEAM_DOMAIN"] ?? "",
+  audience: vars["ACCESS_AUD"] ?? "",
+  allowedEmails: vars["ALLOWED_EMAILS"] ?? "",
+});
+
+// Paths that outside services call, protected by their own signature check instead
+// (e.g. the Stripe webhook). Each one also needs an Access bypass policy. None yet.
+const SELF_VERIFIED_PATHS: readonly string[] = [];
+
+export const onRequest = defineMiddleware(async (context, next) => {
+  const { pathname } = context.url;
+  if (SELF_VERIFIED_PATHS.some((p) => pathname === p)) return next();
+
+  // Local development only: `import.meta.env.DEV` is false in every production build.
+  const devEmail = import.meta.env.DEV ? vars["ACCESS_DEV_BYPASS_EMAIL"] : undefined;
+  const identity = devEmail ? { email: devEmail } : await verify(context.request);
+
+  if (!identity) {
+    return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
+  }
+  context.locals.user = identity;
+  const response = await next();
+  response.headers.set("cache-control", "private, no-store");
+  response.headers.set("x-frame-options", "DENY");
+  response.headers.set("referrer-policy", "same-origin");
+  response.headers.set("x-content-type-options", "nosniff");
+  return response;
+});

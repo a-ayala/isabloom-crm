@@ -1,0 +1,48 @@
+---
+import "@/styles/global.css";
+
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const nav = [
+  ["/", "Dashboard"],
+  ["/jobs", "Jobs"],
+  ["/clients", "Clients"],
+  ["/invoices", "Invoices"],
+  ["/proposals", "Proposals"],
+  ["/calendar", "Calendar"],
+  ["/settings", "Settings"],
+] as const;
+const path = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} · Isabloom CRM</title>
+  </head>
+  <body class="min-h-screen md:flex">
+    <aside class="bg-sidebar border-b md:border-b-0 md:border-r md:w-56 md:shrink-0">
+      <div class="px-5 pt-5 pb-3 font-bold text-primary text-lg">Isabloom</div>
+      <nav class="flex md:flex-col gap-1 px-3 pb-3 overflow-x-auto">
+        {nav.map(([href, label]) => (
+          <a
+            href={href}
+            class:list={[
+              "shrink-0 rounded-md px-3 py-2 text-sm font-medium",
+              path === href ? "bg-background text-primary shadow-xs ring-1 ring-border" : "text-muted-foreground hover:bg-accent",
+            ]}
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+    </aside>
+    <main class="flex-1 px-4 py-6 md:px-8 md:py-8">
+      <div class="max-w-6xl"><slot /></div>
+    </main>
+  </body>
+</html>
