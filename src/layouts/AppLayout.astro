@@ -1,20 +1,32 @@
 ---
 import "@/styles/global.css";
+import {
+  LayoutDashboard,
+  BriefcaseBusiness,
+  Users,
+  ReceiptText,
+  FileText,
+  CalendarDays,
+  Settings,
+} from "lucide-react";
 
 interface Props {
   title: string;
 }
 const { title } = Astro.props;
 const nav = [
-  ["/", "Dashboard"],
-  ["/jobs", "Jobs"],
-  ["/clients", "Clients"],
-  ["/invoices", "Invoices"],
-  ["/proposals", "Proposals"],
-  ["/calendar", "Calendar"],
-  ["/settings", "Settings"],
-] as const;
+  { href: "/", label: "Dashboard", Icon: LayoutDashboard },
+  { href: "/jobs", label: "Jobs", Icon: BriefcaseBusiness },
+  { href: "/clients", label: "Clients", Icon: Users },
+  { href: "/invoices", label: "Invoices", Icon: ReceiptText },
+  { href: "/proposals", label: "Proposals", Icon: FileText },
+  { href: "/calendar", label: "Calendar", Icon: CalendarDays },
+  { href: "/settings", label: "Settings", Icon: Settings },
+];
 const path = Astro.url.pathname;
+const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+const notice = Astro.url.searchParams.get("notice");
+const error = Astro.url.searchParams.get("error");
 ---
 <!doctype html>
 <html lang="en-GB">
@@ -22,7 +34,8 @@ const path = Astro.url.pathname;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>{title} · Isabloom CRM</title>
+    <meta name="theme-color" content="#1f3227" />
+    <title>{title} · Isabloom</title>
   </head>
   <body class="min-h-screen">
     {Astro.locals.openAccess && (
@@ -31,25 +44,36 @@ const path = Astro.url.pathname;
       </div>
     )}
     <div class="md:flex min-h-screen">
-    <aside class="bg-sidebar border-b md:border-b-0 md:border-r md:w-56 md:shrink-0">
-      <div class="px-5 pt-5 pb-3 font-bold text-primary text-lg">Isabloom</div>
-      <nav class="flex md:flex-col gap-1 px-3 pb-3 overflow-x-auto">
-        {nav.map(([href, label]) => (
-          <a
-            href={href}
-            class:list={[
-              "shrink-0 rounded-md px-3 py-2 text-sm font-medium",
-              path === href ? "bg-background text-primary shadow-xs ring-1 ring-border" : "text-muted-foreground hover:bg-accent",
-            ]}
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
-    </aside>
-    <main class="flex-1 px-4 py-6 md:px-8 md:py-8">
-      <div class="max-w-6xl"><slot /></div>
-    </main>
-  </div>
+      <aside class="bg-sidebar text-sidebar-foreground md:w-60 md:shrink-0 md:min-h-screen md:sticky md:top-0 md:h-screen">
+        <a href="/" class="flex items-baseline gap-2 px-5 pt-5 pb-3 md:pt-7 md:pb-6">
+          <span class="font-display italic text-2xl text-sidebar-primary">Isabloom</span>
+          <span class="text-xs text-sidebar-foreground/60">studio book</span>
+        </a>
+        <nav aria-label="Main" class="flex md:flex-col gap-1 px-3 pb-3 overflow-x-auto">
+          {nav.map(({ href, label, Icon }) => (
+            <a
+              href={href}
+              aria-current={active(href) ? "page" : undefined}
+              class:list={[
+                "flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                active(href)
+                  ? "bg-sidebar-accent text-white"
+                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-white",
+              ]}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              {label}
+            </a>
+          ))}
+        </nav>
+      </aside>
+      <main class="flex-1 min-w-0 px-4 py-6 md:px-10 md:py-10">
+        <div class="mx-auto max-w-6xl">
+          {notice && <p role="status" class="mb-6 rounded-lg border border-kind-contract/30 bg-secondary px-4 py-3 text-sm">{notice}</p>}
+          {error && <p role="alert" class="mb-6 rounded-lg border border-destructive/30 bg-accent px-4 py-3 text-sm text-destructive">{error}</p>}
+          <slot />
+        </div>
+      </main>
+    </div>
   </body>
 </html>

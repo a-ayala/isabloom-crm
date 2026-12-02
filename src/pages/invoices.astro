@@ -1,0 +1,52 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import Empty from "@/components/app/Empty.astro";
+import InvoiceRow from "@/components/app/InvoiceRow.astro";
+import { loadAll } from "@/lib/data";
+import { money, today, TYPE_LABEL } from "@/lib/format";
+import { invoiceStatusAction } from "@/lib/invoice-actions";
+import { handlePost } from "@/lib/page";
+
+const res = await handlePost(Astro, async (f) => {
+  const notice = await invoiceStatusAction(f);
+  return notice ? { notice } : {};
+});
+if (res) return res;
+
+const t = today();
+const filters = ["all", "draft", "sent", "overdue", "paid", "void"] as const;
+type Filter = (typeof filters)[number];
+const raw = Astro.url.searchParams.get("status") as Filter | null;
+const filter: Filter = raw && filters.includes(raw) ? raw : "all";
+const book = await loadAll();
+const isOverdue = (i: (typeof book.invoices)[number]) => i.status === "sent" && !!i.dueOn && i.dueOn < t;
+const list = book.invoices
+  .filter((i) => filter === "all" || (filter === "overdue" ? isOverdue(i) : i.status === filter))
+  .sort((a, b) => (b.number > a.number ? 1 : -1));
+const total = list.filter((i) => i.status !== "void").reduce((s, i) => s + i.amountPence, 0);
+const ctx = (jobId: string) => {
+  const j = book.jobs.find((x) => x.id === jobId);
+  const c = j && book.clients.find((x) => x.id === j.clientId);
+  return j ? `${c?.name ?? "Unknown client"} · ${TYPE_LABEL[j.type]}: ${j.title}` : "";
+};
+const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
+---
+<AppLayout title="Invoices">
+  <PageHeader title="Invoices" subtitle="Every invoice belongs to a job, so each job knows what it has earned. Stripe comes next; for now, mark them sent and paid by hand." />
+  <nav aria-label="Invoice status" class="mb-6 flex flex-wrap gap-2">
+    {filters.map((f) => (
+      <a href={f === "all" ? "/invoices" : `/invoices?status=${f}`} aria-current={f === filter ? "page" : undefined}
+        class:list={["inline-flex min-h-10 items-center rounded-full border px-4 text-sm", f === filter ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"]}>{label(f)}</a>
+    ))}
+  </nav>
+  <Panel>
+    {list.length === 0 ? <Empty message="No invoices here." /> : (
+      <>
+        <ul class="divide-y divide-border">{list.map((i) => <InvoiceRow invoice={i} today={t} context={ctx(i.jobId)} contextHref={`/jobs/${i.jobId}`} />)}</ul>
+        <p class="mt-4 text-sm text-muted-foreground">{list.length} invoices · <span class="num font-medium text-foreground">{money(total)}</span> excluding voided</p>
+      </>
+    )}
+  </Panel>
+</AppLayout>

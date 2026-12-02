@@ -1,0 +1,85 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import TypeChip from "@/components/app/TypeChip.astro";
+import Empty from "@/components/app/Empty.astro";
+import { Button } from "@/components/ui/button";
+import { pipelineFor, type JobType } from "@/core";
+import { loadAll, revenueOf, type Job } from "@/lib/data";
+import { KIND_DOT, longDate, money, today, TYPE_PLURAL } from "@/lib/format";
+
+const types: JobType[] = ["wedding", "contract", "event", "order"];
+const raw = Astro.url.searchParams.get("type");
+const type = types.includes(raw as JobType) ? (raw as JobType) : null;
+const book = await loadAll();
+const t = today();
+const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
+const list = book.jobs.filter((j) => !type || j.type === type);
+const pipeline = type ? pipelineFor(type) : null;
+const when = (j: Job) => j.date ?? j.startDate ?? "";
+const status = (j: Job) => j.stage ?? (j.date && j.date < t ? "Done" : "Upcoming");
+const valueText = (j: Job) => (j.type === "contract" ? `${money(j.perVisitPence)} / visit` : money(j.valuePence, true));
+const tabs: [JobType | null, string][] = [[null, "All"], ...types.map((k) => [k, TYPE_PLURAL[k]] as [JobType, string])];
+---
+<AppLayout title="Jobs">
+  <PageHeader title="Jobs" subtitle="Every wedding, contract, event and one-off order, with what each has earned.">
+    <Button asChild><a href={type ? `/jobs/new?type=${type}` : "/jobs/new"}>New job</a></Button>
+  </PageHeader>
+
+  <nav aria-label="Job type" class="mb-6 flex flex-wrap gap-2">
+    {tabs.map(([k, label]) => (
+      <a
+        href={k ? `/jobs?type=${k}` : "/jobs"}
+        aria-current={k === type ? "page" : undefined}
+        class:list={[
+          "inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm",
+          k === type ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted",
+        ]}
+      >
+        {k && <span class:list={["size-2 rounded-full", KIND_DOT[k]]}></span>}{label}
+      </a>
+    ))}
+  </nav>
+
+  {list.length === 0 ? <Panel><Empty message="No jobs here yet." /></Panel> : pipeline ? (
+    <div class="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0">
+      <div class="grid gap-3" style={`grid-template-columns: repeat(${pipeline.length}, minmax(15rem, 1fr))`}>
+        {pipeline.map((stage) => {
+          const js = list.filter((j) => j.stage === stage);
+          return (
+            <section class="rounded-xl bg-muted/70 p-3">
+              <h2 class="mb-3 flex justify-between font-sans text-sm font-semibold"><span>{stage}</span><span class="text-muted-foreground">{js.length}</span></h2>
+              <div class="space-y-2">
+                {js.length === 0 && <p class="text-xs text-muted-foreground">None</p>}
+                {js.map((j) => (
+                  <a href={`/jobs/${j.id}`} class="block rounded-lg border border-border bg-card p-3 shadow-xs hover:border-primary/40">
+                    <div class="font-medium text-sm">{clientName(j.clientId)}</div>
+                    <div class="mt-0.5 text-xs text-muted-foreground">{j.venue ?? j.title} · {longDate(when(j))}</div>
+                    <div class="mt-2 flex justify-between text-xs"><span class="num">{valueText(j)}</span><span class="num text-kind-contract">{money(revenueOf(book, j.id).paidPence, true)} paid</span></div>
+                  </a>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  ) : (
+    <Panel>
+      {type && <p class="mb-3 text-sm text-muted-foreground">{TYPE_PLURAL[type]} have no pipeline: status follows the date.</p>}
+      <ul class="divide-y divide-border">
+        {list.sort((a, b) => when(b).localeCompare(when(a))).map((j) => (
+          <li>
+            <a href={`/jobs/${j.id}`} class="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_8rem_9rem_7rem] items-center gap-3 py-3 px-2 -mx-2 rounded-md hover:bg-muted/60">
+              <span><span class="font-medium">{j.title}</span><span class="block text-sm text-muted-foreground">{clientName(j.clientId)}</span></span>
+              <span class="hidden sm:block"><TypeChip kind={j.type} /></span>
+              <span class="hidden sm:block text-sm"><span>{status(j)}</span><span class="block text-muted-foreground num">{j.type === "contract" ? `From ${longDate(j.startDate)}` : longDate(j.date)}</span></span>
+              <span class="text-right text-sm num"><span class="font-medium">{money(revenueOf(book, j.id).paidPence, true)}</span><span class="block text-xs text-muted-foreground">of {valueText(j)}</span></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  )}
+</AppLayout>

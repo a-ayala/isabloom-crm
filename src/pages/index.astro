@@ -1,37 +1,147 @@
 ---
-import { count, eq } from "drizzle-orm";
 import AppLayout from "@/layouts/AppLayout.astro";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { db } from "@/lib/db";
-import { invoices, jobs, clients } from "@/db/schema";
-import { jobRevenue } from "@/core";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import Stat from "@/components/app/Stat.astro";
+import StatusBadge from "@/components/app/StatusBadge.astro";
+import Empty from "@/components/app/Empty.astro";
+import { Button } from "@/components/ui/button";
+import { addDays, calendarEntries, pipelineFor, type JobType } from "@/core";
+import { loadAll } from "@/lib/data";
+import { KIND_DOT, money, shortDate, TYPE_LABEL } from "@/lib/format";
+import { today as getToday } from "@/lib/format";
 
-const d = db();
-const [[clientCount], [jobCount], allInvoices] = await Promise.all([
-  d.select({ n: count() }).from(clients),
-  d.select({ n: count() }).from(jobs),
-  d.select().from(invoices).where(eq(invoices.status, "paid")),
-]);
-const paid = jobRevenue(allInvoices.map((i) => ({ kind: i.kind, status: i.status, amountPence: i.amountPence })));
-const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
-const stats = [
-  ["Clients", String(clientCount?.n ?? 0)],
-  ["Jobs", String(jobCount?.n ?? 0)],
-  ["Paid to date", gbp.format(paid.paidPence / 100)],
-] as const;
+const today = getToday();
+const book = await loadAll();
+const jobById = new Map(book.jobs.map((j) => [j.id, j]));
+const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
+
+const paid30 = book.invoices
+  .filter((i) => i.status === "paid" && i.paidAt && i.paidAt >= addDays(today, -30))
+  .reduce((s, i) => s + i.amountPence, 0);
+const awaiting = book.invoices.filter((i) => i.status === "sent");
+const booked = book.jobs.filter((j) => j.type === "wedding" && j.stage === "Deposit taken & booked");
+const upcoming = calendarEntries(
+  {
+    jobs: book.jobs,
+    consultations: book.consultations.map((c) => ({ ...c, title: `${c.title}, ${clientName(c.clientId)}` })),
+  },
+  { from: today, to: addDays(today, 13) },
+);
+
+const types: JobType[] = ["wedding", "contract", "event", "order"];
+const months: string[] = [];
+for (let i = 5; i >= 0; i--) {
+  const d = new Date(`${today.slice(0, 7)}-15T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() - i);
+  months.push(d.toISOString().slice(0, 7));
+}
+const byMonth = months.map((m) => {
+  const by = Object.fromEntries(
+    types.map((t) => [
+      t,
+      book.invoices
+        .filter((i) => i.status === "paid" && i.paidAt?.startsWith(m) && jobById.get(i.jobId)?.type === t)
+        .reduce((s, i) => s + i.amountPence, 0),
+    ]),
+  ) as Record<JobType, number>;
+  return { m, by, total: types.reduce((s, t) => s + by[t], 0) };
+});
+const max = Math.max(1, ...byMonth.map((r) => r.total));
+const monthShort = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+const weddingStages = pipelineFor("wedding") ?? [];
+const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 ---
 <AppLayout title="Dashboard">
-  <h1 class="text-3xl font-bold tracking-tight mb-1">Dashboard</h1>
-  <p class="text-muted-foreground mb-6">{Astro.locals.openAccess ? "Open access: no sign-in" : `Signed in as ${Astro.locals.user.email}`}</p>
-  <div class="grid gap-4 sm:grid-cols-3">
-    {stats.map(([label, value]) => (
-      <Card>
-        <CardHeader>
-          <CardDescription>{label}</CardDescription>
-          <CardTitle className="text-2xl tabular-nums">{value}</CardTitle>
-        </CardHeader>
-        <CardContent />
-      </Card>
-    ))}
-  </div>
+  <PageHeader title={greeting} subtitle="What's coming up, and where the money is.">
+    <Button asChild><a href="/jobs/new">New job</a></Button>
+  </PageHeader>
+
+  {book.clients.length === 0 ? (
+    <Panel>
+      <Empty message="Nothing here yet. Add your first client and job, or load sample data to try things out." />
+      <div class="mt-4 flex flex-wrap justify-center gap-2">
+        <Button asChild><a href="/jobs/new">Add a job</a></Button>
+        <Button asChild variant="outline"><a href="/settings#sample-data">Load sample data</a></Button>
+      </div>
+    </Panel>
+  ) : (
+    <>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        <Stat label="Paid, last 30 days" value={money(paid30, true)} note="across every job type" />
+        <Stat label="Awaiting payment" value={money(awaiting.reduce((s, i) => s + i.amountPence, 0), true)} note={`${awaiting.length} invoices sent`} />
+        <Stat label="Booked weddings" value={money(booked.reduce((s, j) => s + (j.valuePence ?? 0), 0), true)} note={`${booked.length} with deposit taken`} />
+        <Stat label="Next 14 days" value={String(upcoming.filter((e) => e.kind !== "buy").length)} note="jobs, visits and consultations" />
+      </div>
+
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <Panel title="Revenue paid by job type">
+          <div class="space-y-2">
+            {byMonth.map((r) => (
+              <div class="grid grid-cols-[3rem_minmax(0,1fr)_5.5rem] items-center gap-3">
+                <span class="text-sm text-muted-foreground">{monthShort(r.m)}</span>
+                <div class="flex h-7 overflow-hidden rounded-md bg-muted">
+                  {types.map((t) => r.by[t] > 0 && (
+                    <div class:list={[KIND_DOT[t]]} style={`width:${(r.by[t] / max) * 100}%`} title={`${TYPE_LABEL[t]}: ${money(r.by[t], true)}`}></div>
+                  ))}
+                </div>
+                <span class="text-right text-sm font-medium num">{money(r.total, true)}</span>
+              </div>
+            ))}
+          </div>
+          <div class="mt-4 flex flex-wrap gap-4">
+            {types.map((t) => (
+              <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class:list={["size-2.5 rounded-sm", KIND_DOT[t]]}></span>{TYPE_LABEL[t]}</span>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel title="Next 14 days">
+          <a slot="action" href="/calendar" class="text-sm text-muted-foreground hover:text-foreground">Calendar →</a>
+          {upcoming.length === 0 ? <Empty message="Nothing booked in the next two weeks." /> : (
+            <ul class="divide-y divide-border">
+              {upcoming.map((e) => (
+                <li>
+                  <a href={e.jobId ? `/jobs/${e.jobId}` : "/calendar"} class="flex gap-3 py-2.5 hover:bg-muted/60 rounded-md px-1">
+                    <span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span>
+                    <span class:list={["mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span>
+                    <span class="text-sm">{e.title}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Wedding pipeline">
+          <a slot="action" href="/jobs?type=wedding" class="text-sm text-muted-foreground hover:text-foreground">Board →</a>
+          <ul class="divide-y divide-border">
+            {weddingStages.map((s) => {
+              const js = book.jobs.filter((j) => j.type === "wedding" && j.stage === s);
+              return (
+                <li class="flex justify-between py-2 text-sm">
+                  <span>{s}</span>
+                  <span class="text-muted-foreground num">{js.length} · {money(js.reduce((a, j) => a + (j.valuePence ?? 0), 0), true)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+
+        <Panel title="Awaiting payment">
+          <a slot="action" href="/invoices?status=sent" class="text-sm text-muted-foreground hover:text-foreground">Invoices →</a>
+          {awaiting.length === 0 ? <Empty message="Nothing outstanding." /> : (
+            <ul class="divide-y divide-border">
+              {awaiting.map((i) => (
+                <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <a href={`/jobs/${i.jobId}`} class="hover:underline">{clientName(jobById.get(i.jobId)?.clientId ?? "")} <span class="text-muted-foreground">{i.number}</span></a>
+                  <span class="flex items-center gap-2"><span class="num">{money(i.amountPence)}</span><StatusBadge status={i.status} overdue={!!i.dueOn && i.dueOn < today} /></span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+    </>
+  )}
 </AppLayout>

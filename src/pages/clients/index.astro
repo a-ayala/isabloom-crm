@@ -1,0 +1,63 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import TypeChip from "@/components/app/TypeChip.astro";
+import Empty from "@/components/app/Empty.astro";
+import ClientFields from "@/components/app/ClientFields.astro";
+import { Button } from "@/components/ui/button";
+import { createClient, loadAll, revenueOf } from "@/lib/data";
+import { CLIENT_KIND_LABEL, money } from "@/lib/format";
+import { oneOf, optional, str } from "@/lib/forms";
+import { fail, handlePost } from "@/lib/page";
+
+const res = await handlePost(Astro, async (f) => {
+  const name = str(f, "name") || fail("Give the client a name.");
+  const kind = oneOf(f, "kind", ["individual", "couple", "business"] as const) ?? "couple";
+  const c = await createClient({ name, kind, email: optional(f, "email"), phone: optional(f, "phone"), notes: optional(f, "notes") });
+  return { to: `/clients/${c.id}`, notice: "Client added." };
+});
+if (res) return res;
+
+const book = await loadAll();
+const q = (Astro.url.searchParams.get("q") ?? "").toLowerCase();
+const rows = book.clients
+  .filter((c) => !q || c.name.toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q))
+  .map((c) => {
+    const jobs = book.jobs.filter((j) => j.clientId === c.id);
+    return { c, jobs, paid: jobs.reduce((s, j) => s + revenueOf(book, j.id).paidPence, 0) };
+  })
+  .sort((a, b) => b.paid - a.paid || a.c.name.localeCompare(b.c.name));
+---
+<AppLayout title="Clients">
+  <PageHeader title="Clients" subtitle="People and businesses, with every job they've booked." />
+  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <Panel>
+      <form method="get" class="mb-4"><label class="sr-only" for="q">Search clients</label><input class="field" id="q" name="q" type="search" value={q} placeholder="Search by name or email" /></form>
+      {rows.length === 0 ? <Empty message={q ? "No clients match that search." : "No clients yet."} /> : (
+        <ul class="divide-y divide-border">
+          {rows.map(({ c, jobs, paid }) => (
+            <li>
+              <a href={`/clients/${c.id}`} class="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-muted/60 rounded-md px-2 -mx-2">
+                <span>
+                  <span class="font-medium">{c.name}</span>
+                  <span class="block text-sm text-muted-foreground">{CLIENT_KIND_LABEL[c.kind]}{c.email && ` · ${c.email}`}</span>
+                </span>
+                <span class="flex items-center gap-3">
+                  <span class="hidden sm:flex flex-wrap gap-1">{[...new Set(jobs.map((j) => j.type))].map((t) => <TypeChip kind={t} />)}</span>
+                  <span class="text-right text-sm num"><span class="font-medium">{money(paid, true)}</span><span class="block text-xs text-muted-foreground">paid to date</span></span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+    <Panel title="Add a client">
+      <form method="post" class="space-y-4">
+        <ClientFields prefix="new-" />
+        <Button type="submit">Add client</Button>
+      </form>
+    </Panel>
+  </div>
+</AppLayout>

@@ -1,0 +1,36 @@
+---
+import StatusBadge from "@/components/app/StatusBadge.astro";
+import { Button } from "@/components/ui/button";
+import type { Invoice } from "@/lib/data";
+import { INVOICE_KIND_LABEL, longDate, money } from "@/lib/format";
+interface Props {
+  invoice: Invoice;
+  today: string;
+  context?: string | undefined;
+  contextHref?: string | undefined;
+}
+const { invoice: i, today, context, contextHref } = Astro.props;
+const overdue = i.status === "sent" && !!i.dueOn && i.dueOn < today;
+---
+<li class="flex flex-wrap items-center justify-between gap-3 py-3">
+  <div class="min-w-0">
+    <div class="font-medium">{i.number} <span class="font-normal text-muted-foreground">· {INVOICE_KIND_LABEL[i.kind]}</span></div>
+    <div class="text-sm text-muted-foreground">{i.description}</div>
+    {context && <a href={contextHref} class="text-sm hover:underline">{context}</a>}
+  </div>
+  <div class="flex flex-wrap items-center gap-3">
+    <div class="text-right text-sm">
+      <div class="font-medium num">{money(i.amountPence)}</div>
+      <div class="text-xs text-muted-foreground num">{i.status === "paid" ? `Paid ${longDate(i.paidAt)}` : i.dueOn ? `Due ${longDate(i.dueOn)}` : "Not sent"}</div>
+    </div>
+    <StatusBadge status={i.status} overdue={overdue} />
+    {(i.status === "draft" || i.status === "sent") && (
+      <form method="post" class="flex gap-1">
+        <input type="hidden" name="invoiceId" value={i.id} />
+        {i.status === "draft" && <Button type="submit" name="intent" value="invoice-sent" size="sm" variant="outline">Mark sent</Button>}
+        {i.status === "sent" && <Button type="submit" name="intent" value="invoice-paid" size="sm" variant="outline">Mark paid</Button>}
+        <Button type="submit" name="intent" value="invoice-void" size="sm" variant="ghost">Void</Button>
+      </form>
+    )}
+  </div>
+</li>

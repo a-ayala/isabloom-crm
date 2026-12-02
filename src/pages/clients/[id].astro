@@ -1,0 +1,108 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import TypeChip from "@/components/app/TypeChip.astro";
+import Empty from "@/components/app/Empty.astro";
+import ClientFields from "@/components/app/ClientFields.astro";
+import { Button } from "@/components/ui/button";
+import { createConsultation, deleteConsultation, loadAll, revenueOf, updateClient } from "@/lib/data";
+import { CLIENT_KIND_LABEL, longDate, money, today } from "@/lib/format";
+import { isoDate, oneOf, optional, str } from "@/lib/forms";
+import { fail, handlePost } from "@/lib/page";
+
+const id = Astro.params.id!;
+const res = await handlePost(Astro, async (f) => {
+  const intent = str(f, "intent");
+  if (intent === "edit") {
+    await updateClient(id, {
+      name: str(f, "name") || fail("Give the client a name."),
+      kind: oneOf(f, "kind", ["individual", "couple", "business"] as const) ?? "couple",
+      email: optional(f, "email"),
+      phone: optional(f, "phone"),
+      notes: optional(f, "notes"),
+    });
+    return { notice: "Client saved." };
+  }
+  if (intent === "consultation") {
+    await createConsultation({
+      clientId: id,
+      jobId: optional(f, "jobId"),
+      date: isoDate(f, "date") ?? fail("Pick a date."),
+      time: optional(f, "time"),
+      title: str(f, "title") || "Consultation",
+      notes: optional(f, "notes"),
+    });
+    return { notice: "Consultation added to the calendar." };
+  }
+  if (intent === "delete-consultation") {
+    await deleteConsultation(str(f, "consultationId"));
+    return { notice: "Consultation removed." };
+  }
+  return;
+});
+if (res) return res;
+
+const book = await loadAll();
+const client = book.clients.find((c) => c.id === id);
+if (!client) return Astro.redirect("/clients?error=That+client+no+longer+exists.", 303);
+const jobs = book.jobs.filter((j) => j.clientId === id);
+const consultations = book.consultations.filter((c) => c.clientId === id);
+const paid = jobs.reduce((s, j) => s + revenueOf(book, j.id).paidPence, 0);
+const t = today();
+---
+<AppLayout title={client.name}>
+  <PageHeader title={client.name} subtitle={`${CLIENT_KIND_LABEL[client.kind]} · ${money(paid)} paid to date`} back={{ href: "/clients", label: "Clients" }}>
+    <Button asChild><a href={`/jobs/new?client=${client.id}`}>New job for this client</a></Button>
+  </PageHeader>
+  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div class="space-y-4">
+      <Panel title="Jobs">
+        {jobs.length === 0 ? <Empty message="No jobs yet." /> : (
+          <ul class="divide-y divide-border">
+            {jobs.map((j) => {
+              const r = revenueOf(book, j.id);
+              return (
+                <li>
+                  <a href={`/jobs/${j.id}`} class="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-muted/60 rounded-md px-2 -mx-2">
+                    <span class="flex items-center gap-3"><TypeChip kind={j.type} /><span><span class="font-medium">{j.title}</span><span class="block text-sm text-muted-foreground">{j.stage ?? (j.date && j.date < t ? "Done" : "Upcoming")} · {longDate(j.date ?? j.startDate)}</span></span></span>
+                    <span class="text-sm num">{money(r.paidPence)} paid</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
+      <Panel title="Consultations">
+        {consultations.length === 0 ? <Empty message="None booked." /> : (
+          <ul class="divide-y divide-border mb-4">
+            {consultations.map((c) => (
+              <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span><span class="font-medium">{c.title}</span><span class="block text-muted-foreground">{longDate(c.date)}{c.time && ` at ${c.time}`}</span></span>
+                <form method="post"><input type="hidden" name="intent" value="delete-consultation" /><input type="hidden" name="consultationId" value={c.id} /><Button type="submit" variant="ghost" size="sm">Remove</Button></form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form method="post" class="mt-4 grid gap-3 sm:grid-cols-2 rounded-lg bg-muted/60 p-3">
+          <input type="hidden" name="intent" value="consultation" />
+          <div class="sm:col-span-2"><label class="label" for="c-title">What</label><input class="field" id="c-title" name="title" value="Wedding consultation" /></div>
+          <div><label class="label" for="c-date">Date</label><input class="field" id="c-date" name="date" type="date" required /></div>
+          <div><label class="label" for="c-time">Time</label><input class="field" id="c-time" name="time" type="time" /></div>
+          {jobs.length > 0 && (
+            <div class="sm:col-span-2"><label class="label" for="c-job">For job</label><select class="field" id="c-job" name="jobId"><option value="">None</option>{jobs.map((j) => <option value={j.id}>{j.title}</option>)}</select></div>
+          )}
+          <div class="sm:col-span-2"><Button type="submit" variant="outline">Add consultation</Button></div>
+        </form>
+      </Panel>
+    </div>
+    <Panel title="Details">
+      <form method="post" class="space-y-4">
+        <input type="hidden" name="intent" value="edit" />
+        <ClientFields client={client} />
+        <Button type="submit">Save</Button>
+      </form>
+    </Panel>
+  </div>
+</AppLayout>
