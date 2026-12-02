@@ -3,7 +3,10 @@ export { addDays, addMonths } from "./dates";
 export { visitDates, isPausedOn, isScheduled, type Schedule, type DateRange, type Pause, type VisitMove } from "./schedule";
 export {
   finalBalancePence,
+  billsVisits,
   readyToInvoice,
+  suggestInvoice,
+  type InvoiceSuggestion,
   type ContractTerms,
   type InvoiceKind,
   type InvoiceStatus,
@@ -15,11 +18,13 @@ export {
   initialStage,
   isBooked,
   isLost,
+  jobState,
   markLost,
   moveStage,
   pipelineFor,
   reopen,
   LOST_REASONS,
+  type JobState,
   type JobType,
   type LostReason,
   type PipelineJob,
@@ -44,3 +49,15 @@ export {
   type ProposalSection,
   type ProposalTotals,
 } from "./proposal";
+export {
+  changeInvoiceStatus,
+  invoiceActions,
+  invoiceState,
+  inInvoiceView,
+  INVOICE_VIEWS,
+  liveTotalPence,
+  type InvoiceState,
+  type InvoiceStatusChange,
+  type InvoiceView,
+} from "./invoice";
+export { businessSummary, type BusinessSummary, type SummaryInvoice, type SummaryJob } from "./summary";

@@ -1,14 +1,14 @@
 ---
+/** Shows a state the business logic worked out, such as an InvoiceState or a Proposal status. */
 interface Props {
   status: string;
-  overdue?: boolean;
 }
-const { status, overdue = false } = Astro.props;
-// A sent Invoice is waiting to be paid, so it reads as Unpaid.
-const label = overdue ? "Overdue" : status === "sent" ? "Unpaid" : status.charAt(0).toUpperCase() + status.slice(1);
+const { status } = Astro.props;
+const label = status.charAt(0).toUpperCase() + status.slice(1);
 const tone: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
   sent: "bg-secondary text-kind-order",
+  unpaid: "bg-secondary text-kind-order",
   paid: "bg-secondary text-kind-contract",
   void: "bg-muted text-muted-foreground line-through",
   generated: "bg-secondary text-kind-consultation",
@@ -17,4 +17,4 @@ const tone: Record<string, string> = {
   overdue: "bg-accent text-destructive",
 };
 ---
-<span class:list={["inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", tone[overdue ? "overdue" : status] ?? tone.draft]}>{label}</span>
+<span class:list={["inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", tone[status] ?? tone.draft]}>{label}</span>

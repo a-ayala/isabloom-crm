@@ -1,4 +1,4 @@
-import { isLost, LOST_REASONS, type EntryKind, type IsoDate, type JobType, type LostReason } from "@/core";
+import { jobState, LOST_REASONS, type EntryKind, type InvoiceState, type IsoDate, type JobType, type LostReason } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -52,11 +52,20 @@ export const KIND_TEXT: Record<EntryKind, string> = {
   buy: "text-kind-buy",
 };
 
-/** A Job's status in a line: its Stage, "Lost at …", or for One-off orders, by date. */
+/** A Job's state from the business logic, in a line. */
 export function jobStatus(j: { type: JobType; stage: string | null; lostReason?: LostReason | null; date?: IsoDate | null }, on: IsoDate) {
-  if (isLost(j)) return `Lost at ${j.stage} (${LOST_REASONS[j.lostReason!].toLowerCase()})`;
-  return j.stage ?? (j.date && j.date < on ? "Done" : "Upcoming");
+  const s = jobState(j, on);
+  if (s.kind === "lost") return `Lost at ${s.stage} (${LOST_REASONS[s.reason].toLowerCase()})`;
+  return s.kind === "stage" ? s.stage : s.kind === "done" ? "Done" : "Upcoming";
 }
+
+export const INVOICE_STATE_LABEL: Record<InvoiceState, string> = {
+  draft: "Draft",
+  unpaid: "Unpaid",
+  overdue: "Overdue",
+  paid: "Paid",
+  void: "Void",
+};
 
 export const CONSULTATION_MODE_LABEL = { in_person: "In person", video: "Video call", email: "Over email" } as const;
 

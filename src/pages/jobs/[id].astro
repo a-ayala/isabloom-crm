@@ -8,7 +8,7 @@ import Stat from "@/components/app/Stat.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, finalBalancePence, isLost, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
+import { addDays, billsVisits, isLost, suggestInvoice, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
 import {
   addPause,
   createInvoice,
@@ -23,7 +23,6 @@ import {
   setStage,
   toggleSkippedVisit,
   updateJob,
-  type InvoiceKind,
 } from "@/lib/data";
 import { CONSULTATION_MODE_LABEL, INVOICE_KIND_LABEL, jobStatus, longDate, money, shortDate, today, weekday } from "@/lib/format";
 import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
@@ -136,22 +135,17 @@ const allVisits = schedule ? visitDates({ ...schedule, pauses: [] }, { from: sch
 const nextIndex = Math.max(0, allVisits.findIndex((d) => d >= t));
 const shownVisits = allVisits.slice(Math.max(0, nextIndex - 3), Math.max(0, nextIndex - 3) + 9);
 const ready =
-  schedule && job.perVisitPence && job.billing && (job.stage === "Active" || job.stage === "Ended")
+  schedule && job.perVisitPence && job.billing && billsVisits(job.stage)
     ? readyToInvoice({ schedule, skipped: job.skipped, perVisitPence: job.perVisitPence, billing: job.billing }, invoices, t)
     : [];
 
-// Weddings
-const hasDeposit = invoices.some((i) => i.kind === "deposit" && i.status !== "void");
-const hasFinal = invoices.some((i) => i.kind === "final" && i.status !== "void");
-const finalBalance = job.type === "wedding" && job.valuePence != null ? finalBalancePence(job.valuePence, invoices) : null;
-
-const kinds: InvoiceKind[] =
-  job.type === "wedding" ? ["deposit", "final"] : isContract ? ["monthly", "visit"] : ["one_off"];
-const defaultKind: InvoiceKind = job.type === "wedding" ? (hasDeposit ? "final" : "deposit") : isContract ? (job.billing === "per_visit" ? "visit" : "monthly") : "one_off";
-const defaultAmount =
-  defaultKind === "final" && finalBalance != null ? (finalBalance / 100).toFixed(2)
-  : defaultKind === "one_off" && job.valuePence ? (job.valuePence / 100).toFixed(2)
-  : "";
+// The suggested next invoice comes from the business logic; the page only shows it.
+const suggestion = suggestInvoice(job, invoices);
+const kinds = suggestion.kinds;
+const defaultKind = suggestion.kind;
+const finalBalance = suggestion.finalBalancePence;
+const hasFinal = suggestion.hasFinal;
+const defaultAmount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
 const statusText = jobStatus(job, t);
 const lost = isLost(job);
 const consultations = book.consultations.filter((c) => c.jobId === id);
