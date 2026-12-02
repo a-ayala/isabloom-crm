@@ -22,7 +22,10 @@ npm run db:migrate:local
 npm run dev
 npm test
 npm run check
+npm run e2e        # end-to-end specs in e2e/features (Given/When/Then)
 ```
+
+The end-to-end specs start their own dev server on port 4322 with a separate local database in `.wrangler/e2e`, so they don't touch your dev data. Run one feature with `npx bddgen && npx playwright test weddings`.
 
 ## Deploying
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialStage, isBooked, markLost, moveStage, pipelineFor, reopen } from "./index";
+import { initialStage, inJobFilter, isBooked, jobFilters, markLost, moveStage, pipelineFor, reopen } from "./index";
 
 describe("pipelines", () => {
   it("takes a wedding from enquiry through consultation, proposal and final details to done", () => {
@@ -53,5 +53,24 @@ describe("booked", () => {
     expect(isBooked({ type: "event", stage: "Booked" })).toBe(true);
     expect(isBooked({ type: "contract", stage: "Ended" })).toBe(false);
     expect(isBooked({ type: "order", stage: null })).toBe(true);
+  });
+});
+
+describe("jobs list filters", () => {
+  it("offers open, each stage and lost for a job type with a pipeline, and upcoming or done for one-off orders", () => {
+    expect(jobFilters("event")).toEqual(["all", "open", "Enquiry", "Quoted", "Booked", "Done", "lost"]);
+    expect(jobFilters("order")).toEqual(["all", "upcoming", "done"]);
+    expect(jobFilters(null)).toEqual(["all", "open", "lost"]);
+  });
+
+  it("counts a job as open until it is lost or reaches its last stage", () => {
+    const t = "2026-12-02";
+    expect(inJobFilter({ type: "wedding", stage: "Proposal" }, "open", t)).toBe(true);
+    expect(inJobFilter({ type: "wedding", stage: "Done" }, "open", t)).toBe(false);
+    expect(inJobFilter({ type: "wedding", stage: "Proposal", lostReason: "budget" }, "open", t)).toBe(false);
+    expect(inJobFilter({ type: "wedding", stage: "Proposal", lostReason: "budget" }, "Proposal", t)).toBe(false);
+    expect(inJobFilter({ type: "wedding", stage: "Proposal", lostReason: "budget" }, "lost", t)).toBe(true);
+    expect(inJobFilter({ type: "order", stage: null, date: "2026-12-05" }, "open", t)).toBe(true);
+    expect(inJobFilter({ type: "order", stage: null, date: "2026-12-01" }, "done", t)).toBe(true);
   });
 });

@@ -1,12 +1,14 @@
 import { addDays, addMonths, type IsoDate } from "./dates";
 import { isBooked, isLost, type JobType, type LostReason } from "./pipeline";
-import { visitDates, type DateRange, type Pause } from "./schedule";
+import { visitDates, type DateRange, type Pause, type VisitMove } from "./schedule";
 
 export type EntryKind = JobType | "consultation" | "checkin" | "buy";
 
 export interface CalendarEntry {
   date: IsoDate;
   time?: string;
+  /** The time is only a rough guide. */
+  rough?: true;
   kind: EntryKind;
   title: string;
   jobId: string | null;
@@ -27,6 +29,9 @@ export interface CalendarJob {
   everyDays?: number | null;
   skipped?: readonly IsoDate[];
   pauses?: readonly Pause[];
+  moves?: readonly VisitMove[];
+  time?: string | null;
+  timeRough?: boolean | null;
 }
 
 export interface CalendarConsultation {
@@ -60,23 +65,24 @@ export function calendarEntries(
   for (const j of input.jobs) {
     if (isLost(j)) continue;
     const where = j.venue || j.title;
+    const at = j.time ? { time: j.time, ...(j.timeRough ? { rough: true as const } : {}) } : {};
     if (j.type === "contract") {
       if (j.stage !== "Active" || !j.startDate || !j.everyDays) continue;
       const lead = BUY_LEAD_DAYS.contract ?? 1;
       const visits = visitDates(
-        { startDate: j.startDate, everyDays: j.everyDays, endDate: j.endDate ?? null, pauses: j.pauses ?? [] },
+        { startDate: j.startDate, everyDays: j.everyDays, endDate: j.endDate ?? null, pauses: j.pauses ?? [], moves: j.moves ?? [] },
         { from: range.from, to: addDays(range.to, lead) },
         j.skipped ?? [],
       );
       for (const d of visits) {
-        add({ date: d, kind: "contract", title: `${where} visit`, jobId: j.id });
+        add({ date: d, ...at, kind: "contract", title: `${where} visit`, jobId: j.id });
         add({ date: addDays(d, -lead), kind: "buy", title: `Order flowers: ${where}`, jobId: j.id });
       }
       continue;
     }
     if (!j.date) continue;
     const booked = isBooked(j);
-    add({ date: j.date, kind: j.type, title: j.title, jobId: j.id, ...(booked ? {} : { tentative: true as const }) });
+    add({ date: j.date, ...at, kind: j.type, title: j.title, jobId: j.id, ...(booked ? {} : { tentative: true as const }) });
     if (!booked) continue;
     if (j.type === "wedding") {
       add({ date: addMonths(j.date, -CHECKIN_MONTHS_BEFORE), kind: "checkin", title: `Pre-wedding check-in: ${j.title}`, jobId: j.id });

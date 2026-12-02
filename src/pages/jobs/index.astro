@@ -5,7 +5,7 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
-import { isLost, LOST_REASONS, pipelineFor, type JobType } from "@/core";
+import { arrivalLabel, inJobFilter, jobFilters, type JobType } from "@/core";
 import { loadAll, revenueOf, type Job } from "@/lib/data";
 import { jobStatus, KIND_DOT, longDate, money, today, TYPE_PLURAL } from "@/lib/format";
 
@@ -15,11 +15,15 @@ const type = types.includes(raw as JobType) ? (raw as JobType) : null;
 const book = await loadAll();
 const t = today();
 const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
-const list = book.jobs.filter((j) => !type || j.type === type);
-const pipeline = type ? pipelineFor(type) : null;
+const filters = jobFilters(type);
+const rawShow = Astro.url.searchParams.get("show") ?? "all";
+const show = filters.includes(rawShow) ? rawShow : "all";
+// Which jobs to list is decided by the business logic; the page only lays them out.
+const list = book.jobs.filter((j) => (!type || j.type === type) && inJobFilter(j, show, t));
+const FILTER_LABEL: Record<string, string> = { all: "All", open: "Open", lost: "Lost", upcoming: "Upcoming", done: "Done" };
+const filterHref = (f: string) => `/jobs?${new URLSearchParams({ ...(type ? { type } : {}), ...(f === "all" ? {} : { show: f }) })}`;
 const when = (j: Job) => j.date ?? j.startDate ?? "";
 const status = (j: Job) => jobStatus(j, t);
-const columns = pipeline ? [...pipeline, "Lost"] : [];
 const valueText = (j: Job) => (j.type === "contract" ? `${money(j.perVisitPence)} / visit` : money(j.valuePence, true));
 const tabs: [JobType | null, string][] = [[null, "All"], ...types.map((k) => [k, TYPE_PLURAL[k]] as [JobType, string])];
 ---
@@ -43,40 +47,22 @@ const tabs: [JobType | null, string][] = [[null, "All"], ...types.map((k) => [k,
     ))}
   </nav>
 
-  {list.length === 0 ? <Panel><Empty message="No jobs here yet." /></Panel> : pipeline ? (
-    <div class="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0">
-      <div class="grid gap-3" style={`grid-template-columns: repeat(${columns.length}, minmax(15rem, 1fr))`}>
-        {columns.map((stage) => {
-          const js = stage === "Lost" ? list.filter(isLost) : list.filter((j) => j.stage === stage && !isLost(j));
-          return (
-            <section class="rounded-xl bg-muted/70 p-3">
-              <h2 class="mb-3 flex justify-between font-sans text-sm font-semibold"><span>{stage}</span><span class="text-muted-foreground">{js.length}</span></h2>
-              <div class="space-y-2">
-                {js.length === 0 && <p class="text-xs text-muted-foreground">None</p>}
-                {js.map((j) => (
-                  <a href={`/jobs/${j.id}`} class="block rounded-lg border border-border bg-card p-3 shadow-xs hover:border-primary/40">
-                    <div class="font-medium text-sm">{clientName(j.clientId)}</div>
-                    <div class="mt-0.5 text-xs text-muted-foreground">{j.venue ?? j.title} · {longDate(when(j))}</div>
-                    {isLost(j) && <div class="mt-1 text-xs text-muted-foreground">At {j.stage} · {LOST_REASONS[j.lostReason!]}</div>}
-                    <div class="mt-2 flex justify-between text-xs"><span class="num">{valueText(j)}</span><span class="num text-kind-contract">{money(revenueOf(book, j.id).paidPence, true)} paid</span></div>
-                  </a>
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-    </div>
-  ) : (
+  <nav aria-label="Show" class="mb-4 flex flex-wrap gap-2">
+    {filters.map((f) => (
+      <a href={filterHref(f)} aria-current={f === show ? "page" : undefined}
+        class:list={["inline-flex min-h-9 items-center rounded-full px-3 text-sm", f === show ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:bg-muted"]}>{FILTER_LABEL[f] ?? f}</a>
+    ))}
+  </nav>
+
+  {list.length === 0 ? <Panel><Empty message="No jobs here." /></Panel> : (
     <Panel>
-      {type && <p class="mb-3 text-sm text-muted-foreground">{TYPE_PLURAL[type]} have no pipeline: status follows the date.</p>}
       <ul class="divide-y divide-border">
         {list.sort((a, b) => when(b).localeCompare(when(a))).map((j) => (
           <li>
             <a href={`/jobs/${j.id}`} class="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_8rem_9rem_7rem] items-center gap-3 py-3 px-2 -mx-2 rounded-md hover:bg-muted/60">
               <span><span class="font-medium">{j.title}</span><span class="block text-sm text-muted-foreground">{clientName(j.clientId)}</span></span>
               <span class="hidden sm:block"><TypeChip kind={j.type} /></span>
-              <span class="hidden sm:block text-sm"><span>{status(j)}</span><span class="block text-muted-foreground num">{j.type === "contract" ? `From ${longDate(j.startDate)}` : longDate(j.date)}</span></span>
+              <span class="hidden sm:block text-sm"><span>{status(j)}</span><span class="block text-muted-foreground num">{j.type === "contract" ? `From ${longDate(j.startDate)}` : longDate(j.date)}{arrivalLabel(j) && `, ${arrivalLabel(j)}`}</span></span>
               <span class="text-right text-sm num"><span class="font-medium">{money(revenueOf(book, j.id).paidPence, true)}</span><span class="block text-xs text-muted-foreground">of {valueText(j)}</span></span>
             </a>
           </li>

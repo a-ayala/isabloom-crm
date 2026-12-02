@@ -5,10 +5,11 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import Stat from "@/components/app/Stat.astro";
+import ArrivalFields from "@/components/app/ArrivalFields.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, finalBalancePence, isLost, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
+import { addDays, arrivalLabel, billsVisits, isLost, suggestInvoice, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
 import {
   addPause,
   createInvoice,
@@ -23,10 +24,9 @@ import {
   setStage,
   toggleSkippedVisit,
   updateJob,
-  type InvoiceKind,
 } from "@/lib/data";
 import { CONSULTATION_MODE_LABEL, INVOICE_KIND_LABEL, jobStatus, longDate, money, shortDate, today, weekday } from "@/lib/format";
-import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
+import { arrival, isoDate, oneOf, optional, pence, str } from "@/lib/forms";
 import { defaultDue, invoiceStatusAction } from "@/lib/invoice-actions";
 import { fail, handlePost } from "@/lib/page";
 
@@ -101,7 +101,11 @@ const res = await handlePost(Astro, async (f) => {
     return { to: `/proposals/${p.id}`, notice: "Proposal started." };
   }
   if (intent === "edit") {
-    const values: Parameters<typeof updateJob>[1] = { title: str(f, "title") || fail("Give the job a title."), venue: optional(f, "venue") };
+    const values: Parameters<typeof updateJob>[1] = {
+      title: str(f, "title") || fail("Give the job a title."),
+      venue: optional(f, "venue"),
+      ...(arrival(f) ?? fail("Enter the arrival time as HH:MM, or leave it blank.")),
+    };
     if (str(f, "isContract") === "1") {
       values.startDate = isoDate(f, "startDate") ?? fail("Pick a start date.");
       values.endDate = isoDate(f, "endDate");
@@ -132,31 +136,28 @@ const isContract = job.type === "contract";
 // Contracts
 const schedule = isContract && job.startDate && job.everyDays ? { startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate, pauses: job.pauses, moves: job.moves } : null;
 // Visits shown here include paused ones, so they can be seen greyed out.
-const allVisits = schedule ? visitDates({ ...schedule, pauses: [] }, { from: schedule.startDate, to: addDays(t, 120) }) : [];
+// A Contract that starts later shows its first Visits.
+const from = schedule && schedule.startDate > t ? schedule.startDate : t;
+const allVisits = schedule ? visitDates({ ...schedule, pauses: [] }, { from: schedule.startDate, to: addDays(from, 120) }) : [];
 const nextIndex = Math.max(0, allVisits.findIndex((d) => d >= t));
 const shownVisits = allVisits.slice(Math.max(0, nextIndex - 3), Math.max(0, nextIndex - 3) + 9);
 const ready =
-  schedule && job.perVisitPence && job.billing && (job.stage === "Active" || job.stage === "Ended")
+  schedule && job.perVisitPence && job.billing && billsVisits(job.stage)
     ? readyToInvoice({ schedule, skipped: job.skipped, perVisitPence: job.perVisitPence, billing: job.billing }, invoices, t)
     : [];
 
-// Weddings
-const hasDeposit = invoices.some((i) => i.kind === "deposit" && i.status !== "void");
-const hasFinal = invoices.some((i) => i.kind === "final" && i.status !== "void");
-const finalBalance = job.type === "wedding" && job.valuePence != null ? finalBalancePence(job.valuePence, invoices) : null;
-
-const kinds: InvoiceKind[] =
-  job.type === "wedding" ? ["deposit", "final"] : isContract ? ["monthly", "visit"] : ["one_off"];
-const defaultKind: InvoiceKind = job.type === "wedding" ? (hasDeposit ? "final" : "deposit") : isContract ? (job.billing === "per_visit" ? "visit" : "monthly") : "one_off";
-const defaultAmount =
-  defaultKind === "final" && finalBalance != null ? (finalBalance / 100).toFixed(2)
-  : defaultKind === "one_off" && job.valuePence ? (job.valuePence / 100).toFixed(2)
-  : "";
+// The suggested next invoice comes from the business logic; the page only shows it.
+const suggestion = suggestInvoice(job, invoices);
+const kinds = suggestion.kinds;
+const defaultKind = suggestion.kind;
+const finalBalance = suggestion.finalBalancePence;
+const hasFinal = suggestion.hasFinal;
+const defaultAmount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
 const statusText = jobStatus(job, t);
 const lost = isLost(job);
 const consultations = book.consultations.filter((c) => c.jobId === id);
 const movedTo = new Map(job.moves.map((m) => [m.to, m.from]));
-const scheduledUpcoming = schedule ? visitDates({ ...schedule, pauses: [], moves: [] }, { from: t, to: addDays(t, 120) }, job.skipped).filter((d) => !job.moves.some((m) => m.from === d)) : [];
+const scheduledUpcoming = schedule ? visitDates({ ...schedule, pauses: [], moves: [] }, { from, to: addDays(from, 120) }, job.skipped).filter((d) => !job.moves.some((m) => m.from === d)) : [];
 const hasDay = job.type === "wedding" || job.type === "event";
 const plan = book.dayPlans.find((p) => p.jobId === id);
 const PLAN_FIELDS = [
@@ -178,6 +179,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
       {client && <a href={`/clients/${client.id}`} class="hover:text-foreground hover:underline">{client.name}</a>}
       {job.venue && <span>{job.venue}</span>}
       {job.date && <span>{longDate(job.date)}</span>}
+      {arrivalLabel(job) && <span data-arrival>{isContract ? "Visits at" : "Arrive"} {arrivalLabel(job)}</span>}
     </div>
     {pipeline && lost ? (
       <form method="post" class="flex items-center gap-3">
@@ -365,6 +367,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
           <input type="hidden" name="isContract" value={isContract ? "1" : "0"} />
           <div><label class="label" for="e-title">Title</label><input class="field" id="e-title" name="title" value={job.title} required /></div>
           <div><label class="label" for="e-venue">Venue or site</label><input class="field" id="e-venue" name="venue" value={job.venue ?? ""} /></div>
+          <ArrivalFields id="e-time" label={isContract ? "Visit time" : "Arrive at"} time={job.time} rough={job.timeRough} />
           {isContract ? (
             <>
               <div class="grid grid-cols-2 gap-3">

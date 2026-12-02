@@ -7,7 +7,11 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   output: "server",
   // Images live in Canva, so no Cloudflare Images binding is needed.
-  adapter: cloudflare({ imageService: "passthrough" }),
+  // The end-to-end tests keep their own local database (E2E_STATE), apart from the one used in development.
+  adapter: cloudflare({
+    imageService: "passthrough",
+    ...(process.env.E2E_STATE ? { persistState: { path: process.env.E2E_STATE } } : {}),
+  }),
   integrations: [react()],
   // Cloudflare Access handles sign-in, so Astro sessions (and their KV binding) are not needed.
   session: false,

@@ -87,3 +87,47 @@ export function isBooked(job: PipelineJob): boolean {
   const at = pipeline.indexOf(job.stage ?? "");
   return at >= pipeline.indexOf(from);
 }
+
+/** Where a Job stands today, for display. One-off orders have no Stage, so they go by their date. */
+export type JobState =
+  | { kind: "stage"; stage: string }
+  | { kind: "lost"; stage: string; reason: LostReason }
+  | { kind: "upcoming" }
+  | { kind: "done" };
+
+export function jobState(job: PipelineJob & { date?: IsoDate | null }, today: IsoDate): JobState {
+  if (job.lostReason != null) return { kind: "lost", stage: job.stage ?? "", reason: job.lostReason };
+  if (job.stage != null) return { kind: "stage", stage: job.stage };
+  return job.date && job.date < today ? { kind: "done" } : { kind: "upcoming" };
+}
+
+/**
+ * The filters the Jobs list offers for a Job type (or for every type, when null):
+ * open work, each Stage of its Pipeline, and Lost; or Upcoming and Done for One-off orders.
+ */
+export function jobFilters(type: JobType | null): string[] {
+  if (type === "order") return ["all", "upcoming", "done"];
+  const pipeline = type ? PIPELINES[type] : null;
+  return ["all", "open", ...(pipeline ?? []), "lost"];
+}
+
+/** Whether a Job belongs in a filter from `jobFilters`. Open means not lost and not finished. */
+export function inJobFilter(job: PipelineJob & { date?: IsoDate | null }, filter: string, today: IsoDate): boolean {
+  const state = jobState(job, today);
+  switch (filter) {
+    case "all":
+      return true;
+    case "lost":
+      return state.kind === "lost";
+    case "upcoming":
+    case "done":
+      return state.kind === filter;
+    case "open": {
+      if (state.kind === "lost" || state.kind === "done") return false;
+      if (state.kind === "upcoming") return true;
+      return state.stage !== PIPELINES[job.type]?.at(-1);
+    }
+    default:
+      return state.kind === "stage" && state.stage === filter;
+  }
+}
