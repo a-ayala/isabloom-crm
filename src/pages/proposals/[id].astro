@@ -16,7 +16,8 @@ import { readProposalForm } from "@/lib/proposal-form";
 const STATUSES = ["draft", "generated", "sent", "accepted", "declined"] as const;
 
 const id = Astro.params.id!;
-const res = await handlePost(Astro, async (f) => {
+/** Saves the editor's fields. The business logic checks them and works out every figure. */
+async function save(f: FormData) {
   const status = oneOf(f, "status", STATUSES) ?? "draft";
   const canva = str(f, "canvaUrl");
   if (canva && !/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(canva)) fail("The design link should be a canva.com link.");
@@ -36,7 +37,31 @@ const res = await handlePost(Astro, async (f) => {
     sections,
     fees,
   });
-  return { notice: status === "accepted" && existing?.status !== "accepted" ? "Proposal accepted. The job's value is now its total." : "Proposal saved." };
+  return { accepted: status === "accepted" && existing?.status !== "accepted", sections, fees, deposit };
+}
+
+// Autosave: the page posts the form as you type and shows the figures the server sends back.
+if (Astro.request.method === "POST" && Astro.request.headers.get("x-autosave") === "1") {
+  const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  try {
+    const r = await save(await Astro.request.formData());
+    const t = proposalTotals({ sections: r.sections, fees: r.fees, depositPercent: r.deposit });
+    return json({
+      ok: true,
+      totals: { sections: money(t.sectionsPence), fees: money(t.feesPence), total: money(t.totalPence), deposit: money(t.depositPence) },
+      depositLabel: `Deposit (${r.deposit}%)`,
+      undecided: t.undecided.length ? `Not in the total until an option is chosen: ${t.undecided.join(", ")}.` : "",
+      sectionPrices: r.sections.map((s) => { const p = sectionPrice(s); return p == null ? "Choose an option" : p ? money(p) : "No price"; }),
+      accepted: r.accepted,
+    });
+  } catch (e) {
+    return json({ ok: false, error: e instanceof Error ? e.message : "Not saved." });
+  }
+}
+
+const res = await handlePost(Astro, async (f) => {
+  const r = await save(f);
+  return { notice: r.accepted ? "Proposal accepted. The job's value is now its total." : "Proposal saved." };
 });
 if (res) return res;
 
@@ -56,7 +81,7 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
   <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${job?.title ?? ""}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} back={{ href: job ? `/jobs/${job.id}` : "/proposals", label: job ? "Job" : "Proposals" }}>
     <StatusBadge status={proposal.status} />
   </PageHeader>
-  <form method="post" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <form method="post" id="proposal-form" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="space-y-4">
       <Panel title="Headline">
         <p class="mb-3 text-sm text-muted-foreground">Taken from the job when the proposal was started. Change it here if the Canva version differs.</p>
@@ -78,12 +103,13 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
     <div class="space-y-4">
       <Panel title="Totals">
         <dl class="space-y-1 text-sm">
-          <div class="flex justify-between"><dt>Sections</dt><dd class="num">{money(totals.sectionsPence)}</dd></div>
-          <div class="flex justify-between"><dt>Fees</dt><dd class="num">{money(totals.feesPence)}</dd></div>
-          <div class="flex justify-between border-t border-border pt-1 font-semibold"><dt>Total</dt><dd class="num">{money(totals.totalPence)}</dd></div>
-          <div class="flex justify-between"><dt>Deposit ({proposal.depositPercent}%)</dt><dd class="num">{money(totals.depositPence)}</dd></div>
+          <div class="flex justify-between"><dt>Sections</dt><dd class="num" data-total="sections">{money(totals.sectionsPence)}</dd></div>
+          <div class="flex justify-between"><dt>Fees</dt><dd class="num" data-total="fees">{money(totals.feesPence)}</dd></div>
+          <div class="flex justify-between border-t border-border pt-1 font-semibold"><dt>Total</dt><dd class="num" data-total="total">{money(totals.totalPence)}</dd></div>
+          <div class="flex justify-between"><dt data-deposit-label>Deposit ({proposal.depositPercent}%)</dt><dd class="num" data-total="deposit">{money(totals.depositPence)}</dd></div>
         </dl>
-        {totals.undecided.length > 0 && <p class="mt-2 text-xs text-muted-foreground">Not in the total until an option is chosen: {totals.undecided.join(", ")}.</p>}
+        <p class="mt-2 text-xs text-muted-foreground" data-undecided>{totals.undecided.length > 0 && `Not in the total until an option is chosen: ${totals.undecided.join(", ")}.`}</p>
+        <p class="mt-2 text-xs text-muted-foreground" id="save-state" role="status" aria-live="polite"></p>
         <div class="mt-4 space-y-2">
           <h3 class="font-sans text-sm font-semibold">Fees</h3>
           {fees.map((fee, i) => (
@@ -135,6 +161,32 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         rows.append(row);
         row.querySelector('input[type="text"], input:not([type])')?.focus();
       });
+
+      // Autosave: post the form a moment after typing stops, then show the server's figures.
+      const form = document.getElementById("proposal-form");
+      const state = document.getElementById("save-state");
+      let timer, pending = Promise.resolve();
+      const autosave = () => {
+        pending = pending.then(async () => {
+          state.textContent = "Saving…";
+          try {
+            const res = await fetch(location.pathname, { method: "POST", body: new FormData(form), headers: { "x-autosave": "1" } });
+            const r = await res.json();
+            if (!r.ok) { state.textContent = `Not saved yet: ${r.error}`; return; }
+            for (const [k, v] of Object.entries(r.totals)) document.querySelector(`[data-total="${k}"]`).textContent = v;
+            document.querySelector("[data-deposit-label]").textContent = r.depositLabel;
+            document.querySelector("[data-undecided]").textContent = r.undecided;
+            const live = [...list.querySelectorAll("[data-section]")].filter((el) => !el.querySelector('input[name$="_remove"]:checked') && (el.querySelector('input[name$="_title"]').value.trim() || el.querySelector('textarea[name$="_desc"]').value.trim()));
+            live.forEach((el, i) => { const p = el.closest("section")?.querySelector("[data-price]"); if (p && r.sectionPrices[i]) p.textContent = r.sectionPrices[i]; });
+            state.textContent = r.accepted ? "Saved. Accepted: the job's value is now this total." : "All changes saved.";
+          } catch {
+            state.textContent = "Couldn't save. Check your connection; your changes are still on the page.";
+          }
+        });
+      };
+      const schedule = () => { clearTimeout(timer); state.textContent = "Unsaved changes…"; timer = setTimeout(autosave, 800); };
+      form.addEventListener("input", schedule);
+      form.addEventListener("change", schedule);
     })();
   </script>
 </AppLayout>
