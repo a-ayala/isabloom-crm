@@ -7,7 +7,7 @@ import Empty from "@/components/app/Empty.astro";
 import ClientFields from "@/components/app/ClientFields.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createConsultation, deleteConsultation, loadAll, revenueOf, updateClient } from "@/lib/data";
-import { CLIENT_KIND_LABEL, longDate, money, today } from "@/lib/format";
+import { CLIENT_KIND_LABEL, longDate, money, today, jobStatus } from "@/lib/format";
 import { isoDate, oneOf, optional, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 
@@ -65,7 +65,7 @@ const t = today();
               return (
                 <li>
                   <a href={`/jobs/${j.id}`} class="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-muted/60 rounded-md px-2 -mx-2">
-                    <span class="flex items-center gap-3"><TypeChip kind={j.type} /><span><span class="font-medium">{j.title}</span><span class="block text-sm text-muted-foreground">{j.stage ?? (j.date && j.date < t ? "Done" : "Upcoming")} · {longDate(j.date ?? j.startDate)}</span></span></span>
+                    <span class="flex items-center gap-3"><TypeChip kind={j.type} /><span><span class="font-medium">{j.title}</span><span class="block text-sm text-muted-foreground">{jobStatus(j, t)} · {longDate(j.date ?? j.startDate)}</span></span></span>
                     <span class="text-sm num">{money(r.paidPence)} paid</span>
                   </a>
                 </li>

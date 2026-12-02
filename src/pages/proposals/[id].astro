@@ -4,18 +4,13 @@ import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_DEPOSIT_PERCENT, proposalTotals, readSections, sectionPrice, type ProposalSection } from "@/core";
 import { loadAll, updateProposal } from "@/lib/data";
 import { longDate, money, today } from "@/lib/format";
-import { oneOf, str } from "@/lib/forms";
+import { isoDate, oneOf, optional, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
+import { readProposalForm } from "@/lib/proposal-form";
 
-const SECTIONS = [
-  ["palette", "Colour palette and style", "e.g. Deep plum, blush and copper; loose, garden style"],
-  ["ceremony", "Ceremony flowers", "e.g. Arch installation, two pedestals, aisle meadow"],
-  ["reception", "Reception flowers", "e.g. 16 tall and low mixed centres, top table garland"],
-  ["personal", "Personal flowers", "e.g. Bridal bouquet, 3 bridesmaids, 8 buttonholes"],
-  ["notes", "Notes and terms", "Anything else the client should know"],
-] as const;
 const STATUSES = ["draft", "generated", "sent", "accepted", "declined"] as const;
 
 const id = Astro.params.id!;
@@ -23,15 +18,23 @@ const res = await handlePost(Astro, async (f) => {
   const status = oneOf(f, "status", STATUSES) ?? "draft";
   const canva = str(f, "canvaUrl");
   if (canva && !/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(canva)) fail("The design link should be a canva.com link.");
+  const deposit = Number(str(f, "depositPercent") || DEFAULT_DEPOSIT_PERCENT);
+  if (!Number.isInteger(deposit) || deposit < 0 || deposit > 100) fail("The deposit should be a whole percentage from 0 to 100.");
+  const { sections, fees } = readProposalForm(f);
   const book = await loadAll();
   const existing = book.proposals.find((p) => p.id === id);
   await updateProposal(id, {
     status,
     canvaUrl: canva || null,
     sentOn: status === "sent" && !existing?.sentOn ? today() : existing?.sentOn ?? null,
-    sections: Object.fromEntries(SECTIONS.map(([k]) => [k, str(f, k)])),
+    names: optional(f, "names"),
+    date: isoDate(f, "date"),
+    venue: optional(f, "venue"),
+    depositPercent: deposit,
+    sections,
+    fees,
   });
-  return { notice: "Proposal saved." };
+  return { notice: status === "accepted" && existing?.status !== "accepted" ? "Proposal accepted. The job's value is now its total." : "Proposal saved." };
 });
 if (res) return res;
 
@@ -40,23 +43,78 @@ const proposal = book.proposals.find((p) => p.id === id);
 if (!proposal) return Astro.redirect("/proposals?error=That+proposal+no+longer+exists.", 303);
 const job = book.jobs.find((j) => j.id === proposal.jobId);
 const client = job && book.clients.find((c) => c.id === job.clientId);
-const sections = proposal.sections ?? {};
-const value = job?.type === "contract" ? `${money(job.perVisitPence)} per visit` : money(job?.valuePence);
+const sections: ProposalSection[] = [...readSections(proposal.sections), { title: "", description: "", options: [], chosen: null }];
+const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }, { label: "", pricePence: 0 }];
+const totals = proposalTotals({ sections: readSections(proposal.sections), fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
+const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
 <AppLayout title={`Proposal: ${client?.name ?? ""}`}>
-  <PageHeader title={client?.name ?? "Proposal"} subtitle={`${job?.title ?? ""}${job?.venue ? ` · ${job.venue}` : ""}${job?.date ? ` · ${longDate(job.date)}` : ""} · ${value}`} back={{ href: job ? `/jobs/${job.id}` : "/proposals", label: job ? "Job" : "Proposals" }}>
+  <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${job?.title ?? ""}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} back={{ href: job ? `/jobs/${job.id}` : "/proposals", label: job ? "Job" : "Proposals" }}>
     <StatusBadge status={proposal.status} />
   </PageHeader>
-  <form method="post" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-    <Panel title="Proposal">
-      <p class="mb-4 text-sm text-muted-foreground">The same sections every time. They map onto the boxes in the Canva template.</p>
-      <div class="space-y-4">
-        {SECTIONS.map(([key, label, hint]) => (
-          <div><label class="label" for={key}>{label}</label><textarea class="field" id={key} name={key} rows="3" placeholder={hint}>{sections[key] ?? ""}</textarea></div>
-        ))}
-      </div>
-    </Panel>
+  <form method="post" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="space-y-4">
+      <Panel title="Headline">
+        <p class="mb-3 text-sm text-muted-foreground">Taken from the job when the proposal was started. Change it here if the Canva version differs.</p>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div><label class="label" for="names">Names</label><input class="field" id="names" name="names" value={proposal.names ?? ""} placeholder="e.g. Priya & Tom" /></div>
+          <div><label class="label" for="date">Wedding or event date</label><input class="field" id="date" name="date" type="date" value={proposal.date ?? ""} /></div>
+          <div><label class="label" for="venue">Venue</label><input class="field" id="venue" name="venue" value={proposal.venue ?? ""} /></div>
+        </div>
+      </Panel>
+
+      {sections.map((s, i) => {
+        const blank = !s.title && !s.description;
+        const options = [...s.options, { label: "", description: "", pricePence: 0 }];
+        const price = sectionPrice(s);
+        return (
+          <Panel title={blank ? "Add a section" : s.title}>
+            {!blank && <span slot="action" class="text-sm text-muted-foreground num">{price == null ? "Choose an option" : price ? money(price) : "No price"}</span>}
+            <div class="space-y-3">
+              <div class="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                <div><label class="label" for={`s${i}_title`}>Section title</label><input class="field" id={`s${i}_title`} name={`s${i}_title`} value={s.title} placeholder="e.g. Bridal bouquet" /></div>
+                <div><label class="label" for={`s${i}_desc`}>Description</label><textarea class="field" id={`s${i}_desc`} name={`s${i}_desc`} rows="2">{s.description}</textarea></div>
+              </div>
+              <fieldset>
+                <legend class="label">Options and prices. Leave the price off a section that only describes, such as the palette. With several options, pick the one the client chose.</legend>
+                <div class="space-y-2">
+                  {options.map((o, j) => (
+                    <div class="grid items-end gap-2 sm:grid-cols-[2rem_12rem_minmax(0,1fr)_7rem]">
+                      <label class="flex h-10 items-center justify-center" title="Chosen option"><input type="radio" name={`s${i}_chosen`} value={j} checked={s.chosen === j} aria-label={`Choose option ${j + 1}`} /></label>
+                      <div><label class="sr-only" for={`s${i}_o${j}_label`}>Option name</label><input class="field" id={`s${i}_o${j}_label`} name={`s${i}_o${j}_label`} value={o.label} placeholder={j === s.options.length ? "Add an option" : ""} /></div>
+                      <div><label class="sr-only" for={`s${i}_o${j}_desc`}>Option description</label><input class="field" id={`s${i}_o${j}_desc`} name={`s${i}_o${j}_desc`} value={o.description} placeholder="Description" /></div>
+                      <div><label class="sr-only" for={`s${i}_o${j}_price`}>Price (£)</label><input class="field num" id={`s${i}_o${j}_price`} name={`s${i}_o${j}_price`} inputmode="decimal" value={pounds(o.pricePence)} placeholder="£" /></div>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+              {!blank && <label class="inline-flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" name={`s${i}_remove`} value="1" />Remove this section</label>}
+            </div>
+          </Panel>
+        );
+      })}
+    </div>
+
+    <div class="space-y-4">
+      <Panel title="Totals">
+        <dl class="space-y-1 text-sm">
+          <div class="flex justify-between"><dt>Sections</dt><dd class="num">{money(totals.sectionsPence)}</dd></div>
+          <div class="flex justify-between"><dt>Fees</dt><dd class="num">{money(totals.feesPence)}</dd></div>
+          <div class="flex justify-between border-t border-border pt-1 font-semibold"><dt>Total</dt><dd class="num">{money(totals.totalPence)}</dd></div>
+          <div class="flex justify-between"><dt>Deposit ({proposal.depositPercent}%)</dt><dd class="num">{money(totals.depositPence)}</dd></div>
+        </dl>
+        {totals.undecided.length > 0 && <p class="mt-2 text-xs text-muted-foreground">Not in the total until an option is chosen: {totals.undecided.join(", ")}.</p>}
+        <div class="mt-4 space-y-2">
+          <h3 class="font-sans text-sm font-semibold">Fees</h3>
+          {fees.map((fee, i) => (
+            <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+              <div><label class="sr-only" for={`f${i}_label`}>Fee</label><input class="field" id={`f${i}_label`} name={`f${i}_label`} value={fee.label} placeholder={i === 0 ? "e.g. Travel" : i === 1 ? "e.g. Set-up and breakdown" : "Add a fee"} /></div>
+              <div><label class="sr-only" for={`f${i}_price`}>Amount (£)</label><input class="field num" id={`f${i}_price`} name={`f${i}_price`} inputmode="decimal" value={pounds(fee.pricePence)} placeholder="£" /></div>
+            </div>
+          ))}
+          <div><label class="label" for="depositPercent">Deposit (%)</label><input class="field" id="depositPercent" name="depositPercent" inputmode="numeric" value={proposal.depositPercent} /></div>
+        </div>
+      </Panel>
       <Panel title="Status and design">
         <div class="space-y-4">
           <div><label class="label" for="status">Status</label><select class="field" id="status" name="status">{STATUSES.map((s) => <option value={s} selected={s === proposal.status}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}</select></div>
@@ -66,10 +124,10 @@ const value = job?.type === "contract" ? `${money(job.perVisitPence)} per visit`
             {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm text-accent-foreground hover:underline">Open in Canva ↗</a>}
           </div>
           {proposal.sentOn && <p class="text-sm text-muted-foreground">Sent {longDate(proposal.sentOn)}</p>}
+          <p class="text-xs text-muted-foreground">Accepting sets the job's value to the total. The Canva design may be edited after; if its price changes, update it here too.</p>
           <Button type="submit" className="w-full">Save proposal</Button>
         </div>
       </Panel>
-      <p class="px-1 text-xs text-muted-foreground">Coming later: fill the Canva template from these sections automatically, and export the PDF.</p>
     </div>
   </form>
 </AppLayout>

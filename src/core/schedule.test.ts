@@ -30,3 +30,15 @@ describe("contract schedule exceptions", () => {
     ]);
   });
 });
+
+describe("contract pauses", () => {
+  it("leaves out visits inside a pause and picks up again after it", () => {
+    const schedule = { startDate: "2026-09-03", everyDays: 14, pauses: [{ from: "2026-09-10", to: "2026-10-05" }] };
+    expect(visitDates(schedule, { from: "2026-09-01", to: "2026-10-31" })).toEqual(["2026-09-03", "2026-10-15", "2026-10-29"]);
+  });
+
+  it("treats a pause with no end as paused until further notice", () => {
+    const schedule = { startDate: "2026-09-03", everyDays: 14, pauses: [{ from: "2026-09-10" }] };
+    expect(visitDates(schedule, { from: "2026-09-01", to: "2026-12-31" })).toEqual(["2026-09-03"]);
+  });
+});

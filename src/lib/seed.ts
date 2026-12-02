@@ -10,6 +10,7 @@ export async function clearAll() {
     d.delete(t.proposals),
     d.delete(t.consultations),
     d.delete(t.skippedVisits),
+    d.delete(t.contractPauses),
     d.delete(t.jobs),
     d.delete(t.clients),
   ]);
@@ -51,15 +52,15 @@ export async function loadSampleData(today: IsoDate) {
   const jobs: (typeof t.jobs.$inferInsert)[] = [
     { id: j.hart, clientId: c.hart, type: "wedding", title: "Hart wedding", venue: "The Old Rectory, Bath", stage: "Deposit taken & booked", date: on(192), valuePence: 480000 },
     { id: j.nair, clientId: c.nair, type: "wedding", title: "Nair & Ellis wedding", venue: "Hampton Barn", stage: "Proposal", date: on(262), valuePence: 620000 },
-    { id: j.ward, clientId: c.ward, type: "wedding", title: "Ward wedding", venue: "St Mary's, Frome", stage: "Enquiry", date: on(150), valuePence: 350000 },
+    { id: j.ward, clientId: c.ward, type: "wedding", title: "Ward wedding", venue: "St Mary's, Frome", stage: "Consultation", date: on(150), valuePence: 350000 },
     { id: j.doyle, clientId: c.doyle, type: "wedding", title: "Doyle wedding", venue: "Longmead Farm", stage: "Done", date: on(-46), valuePence: 390000 },
-    { id: j.brooks, clientId: c.brooks, type: "wedding", title: "Brooks wedding", venue: "Riverside Hall", stage: "Lost", date: on(129), valuePence: 280000 },
+    { id: j.brooks, clientId: c.brooks, type: "wedding", title: "Brooks wedding", venue: "Riverside Hall", stage: "Proposal", lostReason: "budget", lostOn: on(-20), date: on(129), valuePence: 280000 },
     { id: j.grove, clientId: c.grove, type: "contract", title: "Lobby and restaurant flowers", venue: "The Grove Hotel", stage: "Active", startDate: groveStart, everyDays: 14, perVisitPence: 18000, billing: "monthly" },
     { id: j.larkfield, clientId: c.larkfield, type: "contract", title: "Reception arrangement", venue: "Larkfield Dental", stage: "Active", startDate: larkStart, everyDays: 14, perVisitPence: 9500, billing: "per_visit" },
     { id: j.marlow, clientId: c.marlow, type: "contract", title: "Office flowers", venue: "Marlow & Finch, High St", stage: "Proposal", startDate: on(40), everyDays: 14, perVisitPence: 14000, billing: "monthly" },
-    { id: j.kettle, clientId: c.kettle, type: "event", title: "Christmas wreath workshop", venue: "The Copper Kettle", date: on(8), valuePence: 72000 },
-    { id: j.northbank, clientId: c.northbank, type: "event", title: "Studio launch party", venue: "Northbank Studio", date: on(16), valuePence: 115000 },
-    { id: j.saltway, clientId: c.saltway, type: "event", title: "Autumn tasting night", venue: "Saltway Brewery", date: on(-26), valuePence: 64000 },
+    { id: j.kettle, clientId: c.kettle, type: "event", title: "Christmas wreath workshop", venue: "The Copper Kettle", stage: "Booked", date: on(8), valuePence: 72000 },
+    { id: j.northbank, clientId: c.northbank, type: "event", title: "Studio launch party", venue: "Northbank Studio", stage: "Quoted", date: on(16), valuePence: 115000 },
+    { id: j.saltway, clientId: c.saltway, type: "event", title: "Autumn tasting night", venue: "Saltway Brewery", stage: "Done", date: on(-26), valuePence: 64000 },
     { id: j.patel, clientId: c.patel, type: "order", title: "Sympathy wreath", venue: "Delivered to Hillside Chapel", date: on(-12), valuePence: 8500 },
     { id: j.carter, clientId: c.carter, type: "order", title: "Anniversary bouquet", venue: "Collection from studio", date: on(2), valuePence: 6500 },
   ];
@@ -95,14 +96,25 @@ export async function loadSampleData(today: IsoDate) {
   const proposals: (typeof t.proposals.$inferInsert)[] = [
     { jobId: j.doyle, status: "accepted", sentOn: on(-280), canvaUrl: "https://www.canva.com/", sections: { palette: "Peach, cream and dusty sage" } },
     { jobId: j.hart, status: "accepted", sentOn: on(-170), canvaUrl: "https://www.canva.com/", sections: { palette: "White and soft green, garden style", ceremony: "Arch installation, two pedestals, aisle meadow", reception: "12 low table centres, top table garland", personal: "Bridal bouquet, 4 bridesmaids, 10 buttonholes" } },
-    { jobId: j.nair, status: "sent", sentOn: on(-5), canvaUrl: "https://www.canva.com/", sections: { palette: "Deep plum, blush and copper", ceremony: "Hanging installation over the barn floor", reception: "16 tall and low mixed centres", personal: "Bridal bouquet, 3 bridesmaids, 8 buttonholes, 2 corsages" } },
+    {
+      jobId: j.nair, status: "sent", sentOn: on(-5), canvaUrl: "https://www.canva.com/",
+      names: "Priya & Tom", date: on(262), venue: "Hampton Barn", depositPercent: 10,
+      sections: [
+        { title: "Colour palette", description: "Deep plum, blush and copper", options: [], chosen: null },
+        { title: "Ceremony installation", description: "Hanging installation over the barn floor", options: [{ label: "Hanging cloud", description: "Dried and fresh blooms on a suspended frame", pricePence: 180000 }], chosen: null },
+        { title: "Bridal bouquet", description: "Loose and trailing", options: [{ label: "Large", description: "Garden roses, dahlias and ribbon", pricePence: 15000 }, { label: "Extra large", description: "As large, with trailing amaranthus", pricePence: 20000 }], chosen: null },
+        { title: "Reception centres", description: "16 tables", options: [{ label: "Tall and low mix", description: "8 tall, 8 low", pricePence: 288000 }], chosen: null },
+      ],
+      fees: [{ label: "Travel", pricePence: 4500 }, { label: "Set-up and breakdown", pricePence: 25000 }],
+    },
     { jobId: j.marlow, status: "sent", sentOn: on(-8), sections: { notes: "Reception arrangement and two meeting-room vases, fortnightly" } },
   ];
 
   const consultations: (typeof t.consultations.$inferInsert)[] = [
-    { clientId: c.nair, jobId: j.nair, date: on(2), time: "15:30", title: "Proposal follow-up call" },
-    { clientId: c.marlow, jobId: j.marlow, date: on(5), time: "10:00", title: "Site visit" },
-    { clientId: c.ward, jobId: j.ward, date: on(6), time: "11:00", title: "Wedding consultation" },
+    { clientId: c.nair, jobId: j.nair, mode: "video", date: on(2), time: "15:30", title: "Proposal follow-up call" },
+    { clientId: c.marlow, jobId: j.marlow, mode: "in_person", date: on(5), time: "10:00", title: "Site visit" },
+    { clientId: c.ward, jobId: j.ward, mode: "video", date: on(6), time: "11:00", title: "Wedding consultation" },
+    { clientId: c.ward, jobId: j.ward, mode: "email", date: null, title: "Flower ideas over email", notes: "Sent mood board; they love peonies, no lilies." },
   ];
 
   // D1 allows at most 100 bound values per statement, so insert a few rows at a time.

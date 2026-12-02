@@ -1,29 +1,57 @@
 import { describe, expect, it } from "vitest";
-import { initialStage, moveStage, pipelineFor } from "./index";
+import { initialStage, isBooked, markLost, moveStage, pipelineFor, reopen } from "./index";
 
 describe("pipelines", () => {
-  it("gives weddings their own stages, ending in done or lost", () => {
-    expect(pipelineFor("wedding")).toEqual(["Enquiry", "Proposal", "Deposit taken & booked", "Done", "Lost"]);
+  it("takes a wedding from enquiry through consultation, proposal and final details to done", () => {
+    expect(pipelineFor("wedding")).toEqual(["Enquiry", "Consultation", "Proposal", "Deposit taken & booked", "Final details", "Done"]);
   });
 
-  it("gives events and one-off orders no pipeline", () => {
-    expect(pipelineFor("event")).toBeNull();
+  it("gives events a light pipeline and one-off orders none", () => {
+    expect(pipelineFor("event")).toEqual(["Enquiry", "Quoted", "Booked", "Done"]);
     expect(initialStage("order")).toBeNull();
   });
 
-  it("starts a new contract at the first stage of its pipeline", () => {
-    expect(initialStage("contract")).toBe("Proposal");
+  it("starts a new contract at enquiry", () => {
+    expect(initialStage("contract")).toBe("Enquiry");
+    expect(pipelineFor("contract")).toEqual(["Enquiry", "Proposal", "Active", "Ended"]);
   });
 
-  it("moves a job to any stage in its own pipeline", () => {
-    expect(moveStage({ type: "wedding", stage: "Enquiry" }, "Deposit taken & booked")).toEqual({
-      type: "wedding",
-      stage: "Deposit taken & booked",
-    });
+  it("moves a job to any stage in its own pipeline, including back to consultation to refine a proposal", () => {
+    expect(moveStage({ type: "wedding", stage: "Proposal" }, "Consultation")).toEqual({ type: "wedding", stage: "Consultation" });
   });
 
   it("refuses a stage from another pipeline, or any stage for a job type without one", () => {
     expect(() => moveStage({ type: "wedding", stage: "Enquiry" }, "Active")).toThrow(/not a wedding stage/);
-    expect(() => moveStage({ type: "event", stage: null }, "Done")).toThrow(/no pipeline/);
+    expect(() => moveStage({ type: "order", stage: null }, "Done")).toThrow(/no pipeline/);
+  });
+});
+
+describe("lost jobs", () => {
+  it("is an outcome from any open stage, keeping the stage it was lost at", () => {
+    const lost = markLost({ type: "wedding" as const, stage: "Proposal" }, "budget", "2026-12-02");
+    expect(lost).toEqual({ type: "wedding", stage: "Proposal", lostReason: "budget", lostOn: "2026-12-02" });
+  });
+
+  it("can't lose a finished job or move a lost one until it is reopened", () => {
+    expect(() => markLost({ type: "wedding", stage: "Done" }, "other", "2026-12-02")).toThrow(/finished/);
+    const lost = markLost({ type: "event" as const, stage: "Quoted" }, "no_reply", "2026-12-02");
+    expect(() => moveStage(lost, "Booked")).toThrow(/Reopen/);
+    expect(moveStage(reopen(lost), "Booked").stage).toBe("Booked");
+  });
+});
+
+describe("booked", () => {
+  it("counts a wedding as booked from the deposit stage on, and never once lost", () => {
+    expect(isBooked({ type: "wedding", stage: "Proposal" })).toBe(false);
+    expect(isBooked({ type: "wedding", stage: "Deposit taken & booked" })).toBe(true);
+    expect(isBooked({ type: "wedding", stage: "Final details" })).toBe(true);
+    expect(isBooked({ type: "wedding", stage: "Final details", lostReason: "other" })).toBe(false);
+  });
+
+  it("counts events from booked, active contracts, and one-off orders always", () => {
+    expect(isBooked({ type: "event", stage: "Quoted" })).toBe(false);
+    expect(isBooked({ type: "event", stage: "Booked" })).toBe(true);
+    expect(isBooked({ type: "contract", stage: "Ended" })).toBe(false);
+    expect(isBooked({ type: "order", stage: null })).toBe(true);
   });
 });

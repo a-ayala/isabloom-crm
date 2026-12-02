@@ -4,20 +4,25 @@ import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, calendarEntries, type EntryKind } from "@/core";
+import { addDays, calendarEntries, isLost, type EntryKind } from "@/core";
 import { createConsultation, loadAll } from "@/lib/data";
-import { KIND_DOT, KIND_LABEL, monthLabel, shortDate, today } from "@/lib/format";
-import { isoDate, optional, str } from "@/lib/forms";
+import { CONSULTATION_MODE_LABEL, KIND_DOT, KIND_LABEL, monthLabel, shortDate, today } from "@/lib/format";
+import { isoDate, oneOf, optional, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 
 const res = await handlePost(Astro, async (f) => {
   const clientId = str(f, "clientId") || fail("Choose a client.");
+  const mode = oneOf(f, "mode", ["in_person", "video", "email"] as const) ?? "video";
+  const date = isoDate(f, "date");
+  if (!date && mode !== "email") fail("Pick a date, or choose email for a consultation held in writing.");
   await createConsultation({
     clientId,
     jobId: optional(f, "jobId"),
-    date: isoDate(f, "date") ?? fail("Pick a date."),
-    time: optional(f, "time"),
+    mode,
+    date,
+    time: date ? optional(f, "time") : null,
     title: str(f, "title") || "Consultation",
+    notes: optional(f, "notes"),
   });
   return { notice: "Consultation added." };
 });
@@ -41,7 +46,7 @@ const entries = calendarEntries(
   { from: days[0]!, to: days[41]! },
 );
 const monthEntries = entries.filter((e) => e.date.startsWith(m));
-const kinds: EntryKind[] = ["wedding", "contract", "event", "order", "consultation", "buy"];
+const kinds: EntryKind[] = ["wedding", "contract", "event", "order", "consultation", "checkin", "buy"];
 const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/calendar");
 ---
 <AppLayout title="Calendar">
@@ -53,6 +58,7 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
 
   <div class="mb-4 flex flex-wrap gap-4">
     {kinds.map((k) => <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class:list={["size-2.5 rounded-full", KIND_DOT[k]]}></span>{KIND_LABEL[k]}</span>)}
+    <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class="size-2.5 rounded-full border border-kind-wedding"></span>Not booked yet</span>
   </div>
 
   <div class="hidden md:block overflow-hidden rounded-xl border border-border bg-card">
@@ -68,7 +74,7 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
             <div class:list={["mb-1 text-xs", d === t && "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"]}>{Number(d.slice(8))}</div>
             {de.slice(0, 4).map((e) => (
               <a href={href(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={e.title}>
-                <span class:list={["size-1.5 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span><span class="truncate">{e.time && `${e.time} `}{e.title}</span>
+                <span class:list={["size-1.5 shrink-0 rounded-full", e.tentative ? "border border-kind-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["truncate", e.tentative && "italic text-muted-foreground"]}>{e.time && `${e.time} `}{e.title}{e.tentative && " (not booked)"}</span>
               </a>
             ))}
             {de.length > 4 && <div class="px-0.5 text-xs text-muted-foreground">+{de.length - 4} more</div>}
@@ -83,7 +89,7 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
       {monthEntries.length === 0 ? <Empty message="Nothing this month." /> : (
         <ul class="divide-y divide-border">
           {monthEntries.map((e) => (
-            <li><a href={href(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span><span class="text-sm">{e.title}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span></a></li>
+            <li><a href={href(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", e.tentative ? "border border-kind-wedding" : KIND_DOT[e.kind]]}></span><span class="text-sm">{e.title}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span></a></li>
           ))}
         </ul>
       )}
@@ -94,10 +100,12 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
     {book.clients.length === 0 ? <Empty message="Add a client first." /> : (
       <form method="post" class="grid gap-3 sm:grid-cols-2">
         <div><label class="label" for="clientId">Client</label><select class="field" id="clientId" name="clientId" required><option value="">Choose…</option>{book.clients.map((c) => <option value={c.id}>{c.name}</option>)}</select></div>
-        <div><label class="label" for="jobId">Job (optional)</label><select class="field" id="jobId" name="jobId"><option value="">None</option>{book.jobs.filter((j) => j.stage !== "Lost" && j.stage !== "Done").map((j) => <option value={j.id}>{clientName(j.clientId)}: {j.title}</option>)}</select></div>
-        <div><label class="label" for="date">Date</label><input class="field" id="date" name="date" type="date" required value={addDays(t, 7)} /></div>
+        <div><label class="label" for="jobId">Job (optional)</label><select class="field" id="jobId" name="jobId"><option value="">None</option>{book.jobs.filter((j) => !isLost(j) && j.stage !== "Done" && j.stage !== "Ended").map((j) => <option value={j.id}>{clientName(j.clientId)}: {j.title}</option>)}</select></div>
+        <div><label class="label" for="mode">How</label><select class="field" id="mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
+        <div><label class="label" for="date">Date (leave blank for email)</label><input class="field" id="date" name="date" type="date" value={addDays(t, 7)} /></div>
         <div><label class="label" for="time">Time</label><input class="field" id="time" name="time" type="time" value="10:00" /></div>
         <div class="sm:col-span-2"><label class="label" for="title">What</label><input class="field" id="title" name="title" value="Wedding consultation" /></div>
+        <div class="sm:col-span-2"><label class="label" for="notes">Notes</label><textarea class="field" id="notes" name="notes" rows="3" placeholder="Palette, flowers they love or dislike, must-haves, venue rules"></textarea></div>
         <div class="sm:col-span-2"><Button type="submit">Add to calendar</Button></div>
       </form>
     )}

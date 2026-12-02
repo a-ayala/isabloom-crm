@@ -5,9 +5,9 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
-import { pipelineFor, type JobType } from "@/core";
+import { isLost, LOST_REASONS, pipelineFor, type JobType } from "@/core";
 import { loadAll, revenueOf, type Job } from "@/lib/data";
-import { KIND_DOT, longDate, money, today, TYPE_PLURAL } from "@/lib/format";
+import { jobStatus, KIND_DOT, longDate, money, today, TYPE_PLURAL } from "@/lib/format";
 
 const types: JobType[] = ["wedding", "contract", "event", "order"];
 const raw = Astro.url.searchParams.get("type");
@@ -18,7 +18,8 @@ const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?
 const list = book.jobs.filter((j) => !type || j.type === type);
 const pipeline = type ? pipelineFor(type) : null;
 const when = (j: Job) => j.date ?? j.startDate ?? "";
-const status = (j: Job) => j.stage ?? (j.date && j.date < t ? "Done" : "Upcoming");
+const status = (j: Job) => jobStatus(j, t);
+const columns = pipeline ? [...pipeline, "Lost"] : [];
 const valueText = (j: Job) => (j.type === "contract" ? `${money(j.perVisitPence)} / visit` : money(j.valuePence, true));
 const tabs: [JobType | null, string][] = [[null, "All"], ...types.map((k) => [k, TYPE_PLURAL[k]] as [JobType, string])];
 ---
@@ -44,9 +45,9 @@ const tabs: [JobType | null, string][] = [[null, "All"], ...types.map((k) => [k,
 
   {list.length === 0 ? <Panel><Empty message="No jobs here yet." /></Panel> : pipeline ? (
     <div class="overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0">
-      <div class="grid gap-3" style={`grid-template-columns: repeat(${pipeline.length}, minmax(15rem, 1fr))`}>
-        {pipeline.map((stage) => {
-          const js = list.filter((j) => j.stage === stage);
+      <div class="grid gap-3" style={`grid-template-columns: repeat(${columns.length}, minmax(15rem, 1fr))`}>
+        {columns.map((stage) => {
+          const js = stage === "Lost" ? list.filter(isLost) : list.filter((j) => j.stage === stage && !isLost(j));
           return (
             <section class="rounded-xl bg-muted/70 p-3">
               <h2 class="mb-3 flex justify-between font-sans text-sm font-semibold"><span>{stage}</span><span class="text-muted-foreground">{js.length}</span></h2>
@@ -56,6 +57,7 @@ const tabs: [JobType | null, string][] = [[null, "All"], ...types.map((k) => [k,
                   <a href={`/jobs/${j.id}`} class="block rounded-lg border border-border bg-card p-3 shadow-xs hover:border-primary/40">
                     <div class="font-medium text-sm">{clientName(j.clientId)}</div>
                     <div class="mt-0.5 text-xs text-muted-foreground">{j.venue ?? j.title} · {longDate(when(j))}</div>
+                    {isLost(j) && <div class="mt-1 text-xs text-muted-foreground">At {j.stage} · {LOST_REASONS[j.lostReason!]}</div>}
                     <div class="mt-2 flex justify-between text-xs"><span class="num">{valueText(j)}</span><span class="num text-kind-contract">{money(revenueOf(book, j.id).paidPence, true)} paid</span></div>
                   </a>
                 ))}

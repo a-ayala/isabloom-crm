@@ -1,4 +1,4 @@
-import type { EntryKind, IsoDate, JobType } from "@/core";
+import { isLost, LOST_REASONS, type EntryKind, type IsoDate, type JobType, type LostReason } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -32,13 +32,14 @@ export const TYPE_PLURAL: Record<JobType, string> = {
   event: "Events",
   order: "One-off orders",
 };
-export const KIND_LABEL: Record<EntryKind, string> = { ...TYPE_LABEL, consultation: "Consultation", buy: "Order flowers" };
+export const KIND_LABEL: Record<EntryKind, string> = { ...TYPE_LABEL, consultation: "Consultation", checkin: "Pre-wedding check-in", buy: "Order flowers" };
 export const KIND_DOT: Record<EntryKind, string> = {
   wedding: "bg-kind-wedding",
   contract: "bg-kind-contract",
   event: "bg-kind-event",
   order: "bg-kind-order",
   consultation: "bg-kind-consultation",
+  checkin: "bg-kind-wedding/50",
   buy: "bg-kind-buy",
 };
 export const KIND_TEXT: Record<EntryKind, string> = {
@@ -47,8 +48,17 @@ export const KIND_TEXT: Record<EntryKind, string> = {
   event: "text-kind-event",
   order: "text-kind-order",
   consultation: "text-kind-consultation",
+  checkin: "text-kind-wedding",
   buy: "text-kind-buy",
 };
+
+/** A Job's status in a line: its Stage, "Lost at …", or for One-off orders, by date. */
+export function jobStatus(j: { type: JobType; stage: string | null; lostReason?: LostReason | null; date?: IsoDate | null }, on: IsoDate) {
+  if (isLost(j)) return `Lost at ${j.stage} (${LOST_REASONS[j.lostReason!].toLowerCase()})`;
+  return j.stage ?? (j.date && j.date < on ? "Done" : "Upcoming");
+}
+
+export const CONSULTATION_MODE_LABEL = { in_person: "In person", video: "Video call", email: "Over email" } as const;
 
 export const INVOICE_KIND_LABEL = {
   deposit: "Deposit",
