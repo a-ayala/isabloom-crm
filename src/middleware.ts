@@ -20,12 +20,20 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Local development only: `import.meta.env.DEV` is false in every production build.
   const devEmail = import.meta.env.DEV ? vars["ACCESS_DEV_BYPASS_EMAIL"] : undefined;
-  const identity = devEmail ? { email: devEmail } : await verify(context.request);
+  // AUTH_MODE=open turns sign-in off entirely, for early testing with sample data only.
+  // Anything else (including unset) keeps the Access check on.
+  const open = vars["AUTH_MODE"] === "open";
+  const identity = devEmail
+    ? { email: devEmail }
+    : open
+      ? { email: "open-access" }
+      : await verify(context.request);
 
   if (!identity) {
     return new Response("Forbidden", { status: 403, headers: { "cache-control": "no-store" } });
   }
   context.locals.user = identity;
+  context.locals.openAccess = open;
   const response = await next();
   response.headers.set("cache-control", "private, no-store");
   response.headers.set("x-frame-options", "DENY");

@@ -33,6 +33,8 @@ Cloudflare Workers Builds deploys `main` on every push.
 
 The deploy command applies any new D1 migrations before deploying. Its build token needs D1 Edit access. Without it, apply migrations by hand: paste the migration SQL into **D1 > isabloom-crm > Console**, then record it with `INSERT INTO d1_migrations (name) VALUES ('<file name>');`.
 
+Open mode (early testing only): set `AUTH_MODE` to `open` under the Worker's Variables and Secrets. Sign-in is skipped and every page shows a red warning banner. Remove the variable to turn sign-in back on.
+
 Sign-in setup (once):
 
 1. Put the Worker behind a Zero Trust Access application that allows only the owner's email.
