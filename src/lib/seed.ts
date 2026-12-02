@@ -11,6 +11,8 @@ export async function clearAll() {
     d.delete(t.consultations),
     d.delete(t.skippedVisits),
     d.delete(t.contractPauses),
+    d.delete(t.visitMoves),
+    d.delete(t.dayPlans),
     d.delete(t.jobs),
     d.delete(t.clients),
   ]);
@@ -57,7 +59,7 @@ export async function loadSampleData(today: IsoDate) {
     { id: j.brooks, clientId: c.brooks, type: "wedding", title: "Brooks wedding", venue: "Riverside Hall", stage: "Proposal", lostReason: "budget", lostOn: on(-20), date: on(129), valuePence: 280000 },
     { id: j.grove, clientId: c.grove, type: "contract", title: "Lobby and restaurant flowers", venue: "The Grove Hotel", stage: "Active", startDate: groveStart, everyDays: 14, perVisitPence: 18000, billing: "monthly" },
     { id: j.larkfield, clientId: c.larkfield, type: "contract", title: "Reception arrangement", venue: "Larkfield Dental", stage: "Active", startDate: larkStart, everyDays: 14, perVisitPence: 9500, billing: "per_visit" },
-    { id: j.marlow, clientId: c.marlow, type: "contract", title: "Office flowers", venue: "Marlow & Finch, High St", stage: "Proposal", startDate: on(40), everyDays: 14, perVisitPence: 14000, billing: "monthly" },
+    { id: j.marlow, clientId: c.marlow, type: "contract", title: "Office flowers", venue: "Marlow & Finch, High St", stage: "Quoted", startDate: on(40), everyDays: 14, perVisitPence: 14000, billing: "monthly" },
     { id: j.kettle, clientId: c.kettle, type: "event", title: "Christmas wreath workshop", venue: "The Copper Kettle", stage: "Booked", date: on(8), valuePence: 72000 },
     { id: j.northbank, clientId: c.northbank, type: "event", title: "Studio launch party", venue: "Northbank Studio", stage: "Quoted", date: on(16), valuePence: 115000 },
     { id: j.saltway, clientId: c.saltway, type: "event", title: "Autumn tasting night", venue: "Saltway Brewery", stage: "Done", date: on(-26), valuePence: 64000 },
@@ -126,6 +128,11 @@ export async function loadSampleData(today: IsoDate) {
     ...chunks(invoices, 5).map((r) => d.insert(t.invoices).values(r)),
     ...chunks(proposals, 10).map((r) => d.insert(t.proposals).values(r)),
     ...chunks(consultations, 10).map((r) => d.insert(t.consultations).values(r)),
+    d.insert(t.dayPlans).values({
+      jobId: j.hart, deliveryTime: "08:00", setupTime: "08:30 to 11:30", breakdownTime: "23:30",
+      onSiteContact: "Mel, venue coordinator", access: "Side gate on Church Lane; van can park by the barn",
+      hireItems: "Arch frame, 12 gold candlesticks, 6 bud vases", freelancers: "Jo helping with set-up, 08:00 to 12:00",
+    }),
   ];
   await d.batch(statements as [(typeof statements)[number], ...(typeof statements)[number][]]);
 }

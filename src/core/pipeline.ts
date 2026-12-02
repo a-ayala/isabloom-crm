@@ -4,7 +4,7 @@ export type JobType = "wedding" | "contract" | "event" | "order";
 
 const PIPELINES: Record<JobType, readonly string[] | null> = {
   wedding: ["Enquiry", "Consultation", "Proposal", "Deposit taken & booked", "Final details", "Done"],
-  contract: ["Enquiry", "Proposal", "Active", "Ended"],
+  contract: ["Enquiry", "Quoted", "Active", "Ended"],
   event: ["Enquiry", "Quoted", "Booked", "Done"],
   order: null,
 };

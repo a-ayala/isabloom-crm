@@ -29,7 +29,7 @@ _Avoid_: Subscription, retainer
 The rule that sets a Contract's Visit dates: a start date, an interval and an optional end date.
 
 **Visit**:
-One dated occurrence of a Contract's Schedule. A Visit can be skipped without changing the Schedule.
+One dated occurrence of a Contract's Schedule. A Visit can be skipped, or moved to another date (for example while the Florist is on holiday), without changing the Schedule. A moved Visit is still invoiced, in the month it moves to.
 _Avoid_: Occurrence, delivery, drop
 
 **Pause**:
@@ -47,7 +47,7 @@ _Avoid_: Order (on its own), sale
 **Pipeline**:
 The ordered list of Stages a type of Job moves through. Each Job type has its own Pipeline or none. A Job can move back a Stage, such as from Proposal to Consultation when a Proposal needs refining.
 Wedding: Enquiry, Consultation, Proposal, Deposit taken & booked, Final details, Done.
-Contract: Enquiry, Proposal, Active, Ended.
+Contract: Enquiry, Quoted, Active, Ended.
 Event: Enquiry, Quoted, Booked, Done.
 One-off orders have none.
 _Avoid_: Funnel, workflow
@@ -67,6 +67,10 @@ _Avoid_: Confirmed, secured
 **Final details**:
 The Wedding Stage in the weeks before the day when final numbers are agreed and the Final balance is invoiced. It starts with the Pre-wedding check-in.
 
+**Day plan**:
+The practical plan for a Wedding or Event day: delivery, set-up and breakdown times, the on-site contact, access, hire items going out, and any freelancers helping.
+_Avoid_: Run sheet, schedule (which belongs to Contracts)
+
 **Pre-wedding check-in**:
 A calendar entry one month before a Booked Wedding to confirm its final details. A Booked Wedding has two calendar entries: the check-in and the day itself.
 _Avoid_: Final meeting
@@ -76,7 +80,7 @@ A conversation with a Client, usually before a Proposal, held in person, by vide
 _Avoid_: Meeting, call, appointment
 
 **Proposal**:
-A designed document sent to a Client describing the flowers and price for a Job. It opens with a headline (names, date, venue), then custom Sections, then Fees, the total and the suggested Deposit. Accepting it sets the Job's value to its total. The Canva design may be edited afterwards, so the two can differ.
+A designed document sent to a Client describing the flowers and price for a Job. A Job has one Proposal, revised in place until it is accepted. It opens with a headline (names, date, venue), then custom Sections, then Fees, the total and the suggested Deposit. Accepting it sets the Job's value to its total so far, as a rough guide. The Canva design may be edited afterwards, so the two can differ.
 _Avoid_: Quote, estimate
 
 **Section**:
@@ -94,7 +98,7 @@ _Avoid_: Extra, surcharge
 ## Money
 
 **Invoice**:
-A request for payment for one Job, sent and paid through Stripe.
+A request for payment for one Job, sent through Stripe and marked paid by the Florist. A Job can have several Invoices as it changes over time. The CRM's money figures are a rough guide; Stripe holds the exact record.
 _Avoid_: Bill
 
 **Deposit**:

@@ -24,7 +24,7 @@ describe("calendar", () => {
 
   it("leaves out contracts that are not active, visits in a pause, and weddings that were lost", () => {
     const jobs = [
-      { ...grove, stage: "Proposal" },
+      { ...grove, stage: "Quoted" },
       { ...grove, id: "c2", pauses: [{ from: "2026-12-01", to: null }] },
       { id: "w1", type: "wedding" as const, title: "Brooks wedding", stage: "Proposal", lostReason: "budget" as const, date: "2026-12-12" },
     ];

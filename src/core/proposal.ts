@@ -64,13 +64,11 @@ export function proposalTotals(p: {
 }
 
 /**
- * The Job value an accepted Proposal sets. Every section with several options must have
- * one chosen, so the value is the whole price.
+ * The Job value an accepted Proposal sets: its total so far. It is a rough guide, not an
+ * account: undecided sections are left out, and Stripe holds what was really invoiced.
  */
 export function acceptedValue(p: Parameters<typeof proposalTotals>[0]): number {
-  const totals = proposalTotals(p);
-  if (totals.undecided.length) throw new Error(`Choose an option for ${totals.undecided.join(", ")} before accepting.`);
-  return totals.totalPence;
+  return proposalTotals(p).totalPence;
 }
 
 const LEGACY_TITLES: Record<string, string> = {
