@@ -5,6 +5,7 @@ import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { loadAll } from "@/lib/data";
+import { inInvoiceView, INVOICE_VIEWS, liveTotalPence, type InvoiceView } from "@/core";
 import { money, today, TYPE_LABEL } from "@/lib/format";
 import { invoiceStatusAction } from "@/lib/invoice-actions";
 import { handlePost } from "@/lib/page";
@@ -16,16 +17,15 @@ const res = await handlePost(Astro, async (f) => {
 if (res) return res;
 
 const t = today();
-const filters = ["all", "unpaid", "overdue", "draft", "sent", "paid", "void"] as const;
-type Filter = (typeof filters)[number];
+const filters = INVOICE_VIEWS;
+type Filter = InvoiceView;
 const raw = Astro.url.searchParams.get("status") as Filter | null;
 const filter: Filter = raw && filters.includes(raw) ? raw : "all";
 const book = await loadAll();
-const isOverdue = (i: (typeof book.invoices)[number]) => i.status === "sent" && !!i.dueOn && i.dueOn < t;
 const list = book.invoices
-  .filter((i) => filter === "all" || (filter === "overdue" ? isOverdue(i) : filter === "unpaid" ? i.status === "sent" : i.status === filter))
+  .filter((i) => inInvoiceView(i, filter, t))
   .sort((a, b) => (b.number > a.number ? 1 : -1));
-const total = list.filter((i) => i.status !== "void").reduce((s, i) => s + i.amountPence, 0);
+const total = liveTotalPence(list);
 const ctx = (jobId: string) => {
   const j = book.jobs.find((x) => x.id === jobId);
   const c = j && book.clients.find((x) => x.id === j.clientId);
@@ -34,7 +34,7 @@ const ctx = (jobId: string) => {
 const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
 ---
 <AppLayout title="Invoices">
-  <PageHeader title="Invoices" subtitle="Every invoice belongs to a job, so each job knows what it has earned. Stripe comes next; for now, mark them sent and paid by hand." />
+  <PageHeader title="Invoices" subtitle="Every invoice belongs to a job, so each job knows what it has earned. Send them through Stripe, then mark them paid here." />
   <nav aria-label="Invoice status" class="mb-6 flex flex-wrap gap-2">
     {filters.map((f) => (
       <a href={f === "all" ? "/invoices" : `/invoices?status=${f}`} aria-current={f === filter ? "page" : undefined}

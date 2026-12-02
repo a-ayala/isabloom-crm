@@ -6,3 +6,8 @@ dist/
 !.dev.vars.example
 .env*
 .DS_Store
+
+# End-to-end test output
+.features-gen/
+test-results/
+playwright-report/

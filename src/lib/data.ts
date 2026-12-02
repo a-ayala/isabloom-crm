@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { acceptedValue, initialStage, isScheduled, jobRevenue, markLost, moveStage, readSections, reopen, type JobType, type LostReason, type Pause, type VisitMove } from "@/core";
+import { acceptedValue, changeInvoiceStatus, initialStage, isScheduled, jobRevenue, markLost, moveStage, readSections, reopen, type JobType, type LostReason, type Pause, type VisitMove } from "@/core";
 import * as t from "@/db/schema";
 import { db } from "./db";
 
@@ -136,21 +136,10 @@ export async function createInvoice(values: Omit<typeof t.invoices.$inferInsert,
   return row!;
 }
 
-const NEXT: Record<InvoiceStatus, InvoiceStatus[]> = {
-  draft: ["sent", "void"],
-  sent: ["paid", "void"],
-  paid: [],
-  void: [],
-};
-
 export async function setInvoiceStatus(id: string, status: InvoiceStatus, on: string) {
   const [inv] = await db().select().from(t.invoices).where(eq(t.invoices.id, id));
   if (!inv) throw new Error("Invoice not found.");
-  if (!NEXT[inv.status].includes(status)) throw new Error(`A ${inv.status} invoice can't be marked ${status}.`);
-  const patch: Partial<Invoice> = { status };
-  if (status === "sent") patch.issuedOn = inv.issuedOn ?? on;
-  if (status === "paid") patch.paidAt = on;
-  await db().update(t.invoices).set(patch).where(eq(t.invoices.id, id));
+  await db().update(t.invoices).set(changeInvoiceStatus(inv, status, on)).where(eq(t.invoices.id, id));
 }
 
 // Proposals

@@ -33,6 +33,9 @@ export const jobs = sqliteTable(
     // Weddings, events and one-off orders.
     date: text("date"),
     valuePence: integer("value_pence"),
+    // When the Florist arrives (HH:MM). For Contracts, the time of every Visit. Rough means "about".
+    time: text("time"),
+    timeRough: integer("time_rough", { mode: "boolean" }).notNull().default(false),
     // Contracts.
     startDate: text("start_date"),
     endDate: text("end_date"),

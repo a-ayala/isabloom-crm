@@ -52,19 +52,19 @@ export async function loadSampleData(today: IsoDate) {
   const groveStart = on(-89);
   const larkStart = on(-84);
   const jobs: (typeof t.jobs.$inferInsert)[] = [
-    { id: j.hart, clientId: c.hart, type: "wedding", title: "Hart wedding", venue: "The Old Rectory, Bath", stage: "Deposit taken & booked", date: on(192), valuePence: 480000 },
+    { id: j.hart, clientId: c.hart, type: "wedding", title: "Hart wedding", venue: "The Old Rectory, Bath", stage: "Deposit taken & booked", date: on(192), time: "09:00", valuePence: 480000 },
     { id: j.nair, clientId: c.nair, type: "wedding", title: "Nair & Ellis wedding", venue: "Hampton Barn", stage: "Proposal", date: on(262), valuePence: 620000 },
     { id: j.ward, clientId: c.ward, type: "wedding", title: "Ward wedding", venue: "St Mary's, Frome", stage: "Consultation", date: on(150), valuePence: 350000 },
     { id: j.doyle, clientId: c.doyle, type: "wedding", title: "Doyle wedding", venue: "Longmead Farm", stage: "Done", date: on(-46), valuePence: 390000 },
     { id: j.brooks, clientId: c.brooks, type: "wedding", title: "Brooks wedding", venue: "Riverside Hall", stage: "Proposal", lostReason: "budget", lostOn: on(-20), date: on(129), valuePence: 280000 },
-    { id: j.grove, clientId: c.grove, type: "contract", title: "Lobby and restaurant flowers", venue: "The Grove Hotel", stage: "Active", startDate: groveStart, everyDays: 14, perVisitPence: 18000, billing: "monthly" },
+    { id: j.grove, clientId: c.grove, type: "contract", title: "Lobby and restaurant flowers", venue: "The Grove Hotel", stage: "Active", startDate: groveStart, everyDays: 14, time: "07:00", perVisitPence: 18000, billing: "monthly" },
     { id: j.larkfield, clientId: c.larkfield, type: "contract", title: "Reception arrangement", venue: "Larkfield Dental", stage: "Active", startDate: larkStart, everyDays: 14, perVisitPence: 9500, billing: "per_visit" },
     { id: j.marlow, clientId: c.marlow, type: "contract", title: "Office flowers", venue: "Marlow & Finch, High St", stage: "Quoted", startDate: on(40), everyDays: 14, perVisitPence: 14000, billing: "monthly" },
-    { id: j.kettle, clientId: c.kettle, type: "event", title: "Christmas wreath workshop", venue: "The Copper Kettle", stage: "Booked", date: on(8), valuePence: 72000 },
+    { id: j.kettle, clientId: c.kettle, type: "event", title: "Christmas wreath workshop", venue: "The Copper Kettle", stage: "Booked", date: on(8), time: "17:30", valuePence: 72000 },
     { id: j.northbank, clientId: c.northbank, type: "event", title: "Studio launch party", venue: "Northbank Studio", stage: "Quoted", date: on(16), valuePence: 115000 },
     { id: j.saltway, clientId: c.saltway, type: "event", title: "Autumn tasting night", venue: "Saltway Brewery", stage: "Done", date: on(-26), valuePence: 64000 },
     { id: j.patel, clientId: c.patel, type: "order", title: "Sympathy wreath", venue: "Delivered to Hillside Chapel", date: on(-12), valuePence: 8500 },
-    { id: j.carter, clientId: c.carter, type: "order", title: "Anniversary bouquet", venue: "Collection from studio", date: on(2), valuePence: 6500 },
+    { id: j.carter, clientId: c.carter, type: "order", title: "Anniversary bouquet", venue: "Collection from studio", date: on(2), time: "11:00", timeRough: true, valuePence: 6500 },
   ];
 
   let n = 1001;

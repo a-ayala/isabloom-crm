@@ -71,6 +71,10 @@ The Wedding Stage in the weeks before the day when final numbers are agreed and 
 The practical plan for a Wedding or Event day: delivery, set-up and breakdown times, the on-site contact, access, hire items going out, and any freelancers helping.
 _Avoid_: Run sheet, schedule (which belongs to Contracts)
 
+**Arrival time**:
+When the Florist is due at a Job, shown beside its date in the calendar and lists. It can be exact or rough ("about 14:00"). For a Contract it is the time of every Visit. The Day plan holds the detailed times for the day itself.
+_Avoid_: Start time, slot
+
 **Pre-wedding check-in**:
 A calendar entry one month before a Booked Wedding to confirm its final details. A Booked Wedding has two calendar entries: the check-in and the day itself.
 _Avoid_: Final meeting

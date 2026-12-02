@@ -1,0 +1,136 @@
+import { expect, expectNoError, Given, openJob, Then, When } from "./fixtures";
+
+Given("the studio book is empty", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByLabel("I understand this replaces every record").check();
+  await page.getByRole("button", { name: "Delete everything" }).click();
+  await expectNoError(page);
+});
+
+async function newJob(
+  page: import("@playwright/test").Page,
+  type: string,
+  fields: { title: string; client: string; date: string; venue?: string; amount: string },
+) {
+  await page.goto(`/jobs/new?type=${type}`);
+  await page.locator("#newClient").fill(fields.client);
+  await page.locator("#title").fill(fields.title);
+  await page.locator("#date").fill(fields.date);
+  if (fields.venue) await page.locator("#venue").fill(fields.venue);
+  await page.locator("#amount").fill(fields.amount);
+}
+
+Given(
+  "a wedding enquiry {string} for {string} on {string} at {string} worth {string}",
+  async ({ page, world }, title: string, client: string, date: string, venue: string, amount: string) => {
+    await newJob(page, "wedding", { title, client, date, venue, amount });
+    await page.getByRole("button", { name: "Create job" }).click();
+    await expectNoError(page);
+    Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
+  },
+);
+
+Given(
+  "an event {string} for {string} on {string} worth {string}",
+  async ({ page, world }, title: string, client: string, date: string, amount: string) => {
+    await newJob(page, "event", { title, client, date, amount });
+    await page.getByRole("button", { name: "Create job" }).click();
+    await expectNoError(page);
+    Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
+  },
+);
+
+Given(
+  "a contract {string} for {string} starting {string} every {string} at {string} per visit",
+  async ({ page, world }, title: string, client: string, start: string, every: string, perVisit: string) => {
+    await newJob(page, "contract", { title, client, date: start, amount: perVisit });
+    await page.locator("#everyWeeks").selectOption({ label: every.replace(/^1 /, "") });
+    await page.getByRole("button", { name: "Create job" }).click();
+    await expectNoError(page);
+    Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
+  },
+);
+
+When("I open the job", async ({ page, world }) => openJob(page, world));
+When("I reload the page", async ({ page }) => {
+  await page.reload();
+});
+
+Given("I move the job to {string}", async ({ page, world }, stage: string) => {
+  await openJob(page, world);
+  await page.locator("#stage").selectOption(stage);
+  await page.locator("form:has(#stage)").getByRole("button", { name: "Move" }).click();
+  await expectNoError(page);
+});
+
+Then("the job is at the {string} stage", async ({ page, world }, stage: string) => {
+  await openJob(page, world);
+  await expect(page.locator("#stage")).toHaveValue(stage);
+});
+
+Then("the job's stages are {string}", async ({ page, world }, stages: string) => {
+  await openJob(page, world);
+  await expect(page.locator("#stage option")).toHaveText(stages.split(", "));
+});
+
+When("I mark the job lost because {string}", async ({ page, world }, reason: string) => {
+  await openJob(page, world);
+  await page.locator("#reason").selectOption({ label: reason });
+  await page.getByRole("button", { name: "Mark lost" }).click();
+  await expectNoError(page);
+});
+
+When("I reopen the job", async ({ page, world }) => {
+  await openJob(page, world);
+  await page.getByRole("button", { name: "Reopen" }).click();
+  await expectNoError(page);
+});
+
+Then("the job shows {string}", async ({ page, world }, text: string) => {
+  await openJob(page, world);
+  await expect(page.locator("main")).toContainText(text);
+});
+
+async function jobsList(page: import("@playwright/test").Page, type: string, filter: string) {
+  await page.goto(`/jobs?type=${type}`);
+  await page.getByRole("link", { name: filter, exact: true }).click();
+  await expectNoError(page);
+  return page.locator("main ul");
+}
+
+Then("the {string} jobs filtered by {string} include {string}", async ({ page }, type: string, filter: string, client: string) => {
+  await expect(await jobsList(page, type, filter)).toContainText(client);
+});
+
+Then("the {string} jobs filtered by {string} don't include {string}", async ({ page }, type: string, filter: string, client: string) => {
+  await jobsList(page, type, filter);
+  await expect(page.locator("main")).not.toContainText(client);
+});
+
+Then("the job's {string} is {string}", async ({ page, world }, label: string, value: string) => {
+  await openJob(page, world);
+  await expect(page.locator(`[data-stat="${label}"]`)).toContainText(value);
+});
+
+When("I save the day plan with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
+  await openJob(page, world);
+  for (const row of table.hashes()) await page.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
+  await page.getByRole("button", { name: "Save day plan" }).click();
+  await expectNoError(page);
+});
+
+Then("the day plan shows {string} for {string}", async ({ page }, value: string, field: string) => {
+  await expect(page.getByLabel(field, { exact: true })).toHaveValue(value);
+});
+
+async function setArrival(page: import("@playwright/test").Page, world: Parameters<typeof openJob>[1], time: string, rough: boolean) {
+  await openJob(page, world);
+  const details = page.locator("form").filter({ has: page.locator('input[name="intent"][value="edit"]') });
+  await details.locator('input[name="time"]').fill(time);
+  await details.getByLabel("Rough").setChecked(rough);
+  await details.getByRole("button", { name: "Save details" }).click();
+  await expectNoError(page);
+}
+
+When("I set the arrival time to {string}", async ({ page, world }, time: string) => setArrival(page, world, time, false));
+When("I set a rough arrival time of {string}", async ({ page, world }, time: string) => setArrival(page, world, time, true));

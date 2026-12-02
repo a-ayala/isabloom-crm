@@ -1,0 +1,18 @@
+---
+/** One priced option row in the Proposal editor. `s` and `o` may be "__S__"/"__O__" inside a template. */
+interface Props {
+  s: number | string;
+  o: number | string;
+  label?: string;
+  description?: string;
+  price?: string;
+  chosen?: boolean;
+}
+const { s, o, label = "", description = "", price = "", chosen = false } = Astro.props;
+---
+<div class="grid items-end gap-2 sm:grid-cols-[2rem_12rem_minmax(0,1fr)_7rem]" data-option>
+  <label class="flex h-10 items-center justify-center" title="Chosen option"><input type="radio" name={`s${s}_chosen`} value={o} checked={chosen} aria-label="Chosen option" /></label>
+  <div><label class="sr-only" for={`s${s}_o${o}_label`}>Option name</label><input class="field" id={`s${s}_o${o}_label`} name={`s${s}_o${o}_label`} value={label} placeholder="Option, e.g. Large" /></div>
+  <div><label class="sr-only" for={`s${s}_o${o}_desc`}>Option description</label><input class="field" id={`s${s}_o${o}_desc`} name={`s${s}_o${o}_desc`} value={description} placeholder="Description" /></div>
+  <div><label class="sr-only" for={`s${s}_o${o}_price`}>Price (£)</label><input class="field num" id={`s${s}_o${o}_price`} name={`s${s}_o${o}_price`} inputmode="decimal" value={price} placeholder="£" /></div>
+</div>
