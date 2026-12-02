@@ -22,7 +22,7 @@ const stats = [
 ---
 <AppLayout title="Dashboard">
   <h1 class="text-3xl font-bold tracking-tight mb-1">Dashboard</h1>
-  <p class="text-muted-foreground mb-6">Signed in as {Astro.locals.user.email}</p>
+  <p class="text-muted-foreground mb-6">{Astro.locals.openAccess ? "Open access: no sign-in" : `Signed in as ${Astro.locals.user.email}`}</p>
   <div class="grid gap-4 sm:grid-cols-3">
     {stats.map(([label, value]) => (
       <Card>

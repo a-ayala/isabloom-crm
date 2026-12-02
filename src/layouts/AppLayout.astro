@@ -24,7 +24,13 @@ const path = Astro.url.pathname;
     <meta name="robots" content="noindex" />
     <title>{title} · Isabloom CRM</title>
   </head>
-  <body class="min-h-screen md:flex">
+  <body class="min-h-screen">
+    {Astro.locals.openAccess && (
+      <div role="alert" class="bg-destructive text-white text-sm px-4 py-2 text-center">
+        Sign-in is off: anyone with this link can see and change everything. Use sample data only.
+      </div>
+    )}
+    <div class="md:flex min-h-screen">
     <aside class="bg-sidebar border-b md:border-b-0 md:border-r md:w-56 md:shrink-0">
       <div class="px-5 pt-5 pb-3 font-bold text-primary text-lg">Isabloom</div>
       <nav class="flex md:flex-col gap-1 px-3 pb-3 overflow-x-auto">
@@ -44,5 +50,6 @@ const path = Astro.url.pathname;
     <main class="flex-1 px-4 py-6 md:px-8 md:py-8">
       <div class="max-w-6xl"><slot /></div>
     </main>
+  </div>
   </body>
 </html>

@@ -6,6 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
   "observability": { "enabled": true },
+  // AUTH_MODE=open turns sign-in off (sample data only). Otherwise
   // ACCESS_TEAM_DOMAIN, ACCESS_AUD and ALLOWED_EMAILS are set in the Cloudflare dashboard
   // (Worker > Settings > Variables and Secrets). keep_vars stops deploys from wiping them.
   "keep_vars": true,
