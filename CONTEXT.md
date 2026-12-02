@@ -101,6 +101,10 @@ _Avoid_: Extra, surcharge
 A request for payment for one Job, sent through Stripe and marked paid by the Florist. A Job can have several Invoices as it changes over time. The CRM's money figures are a rough guide; Stripe holds the exact record.
 _Avoid_: Bill
 
+**Unpaid**:
+An Invoice that has been sent and not yet marked paid. It is Overdue once its due date has passed.
+_Avoid_: Outstanding (used for the amount, not the Invoice), pending
+
 **Deposit**:
 An Invoice for part of a Wedding's value, taken to book the date. A Proposal suggests 10% of its total, which the Florist can change, and the Florist types the amount invoiced.
 
