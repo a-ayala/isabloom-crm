@@ -13,7 +13,7 @@ describe("pipelines", () => {
 
   it("starts a new contract at enquiry", () => {
     expect(initialStage("contract")).toBe("Enquiry");
-    expect(pipelineFor("contract")).toEqual(["Enquiry", "Proposal", "Active", "Ended"]);
+    expect(pipelineFor("contract")).toEqual(["Enquiry", "Quoted", "Active", "Ended"]);
   });
 
   it("moves a job to any stage in its own pipeline, including back to consultation to refine a proposal", () => {

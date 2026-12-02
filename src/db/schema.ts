@@ -53,6 +53,30 @@ export const skippedVisits = sqliteTable(
   (t) => [primaryKey({ columns: [t.jobId, t.date] })],
 );
 
+// A Contract Visit moved off its scheduled date. It is still invoiced, in the month it moved to.
+export const visitMoves = sqliteTable(
+  "visit_moves",
+  {
+    jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    from: text("from_date").notNull(),
+    to: text("to_date").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.jobId, t.from] })],
+);
+
+// The plan for a Wedding or Event day. One per Job; free text, as every day differs.
+export const dayPlans = sqliteTable("day_plans", {
+  jobId: text("job_id").primaryKey().references(() => jobs.id, { onDelete: "cascade" }),
+  deliveryTime: text("delivery_time"),
+  setupTime: text("setup_time"),
+  breakdownTime: text("breakdown_time"),
+  onSiteContact: text("on_site_contact"),
+  access: text("access"),
+  hireItems: text("hire_items"),
+  freelancers: text("freelancers"),
+  notes: text("notes"),
+});
+
 // A Contract on hold. No end date means paused until further notice.
 export const contractPauses = sqliteTable(
   "contract_pauses",

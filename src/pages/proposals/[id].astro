@@ -124,7 +124,7 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
             {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm text-accent-foreground hover:underline">Open in Canva ↗</a>}
           </div>
           {proposal.sentOn && <p class="text-sm text-muted-foreground">Sent {longDate(proposal.sentOn)}</p>}
-          <p class="text-xs text-muted-foreground">Accepting sets the job's value to the total. The Canva design may be edited after; if its price changes, update it here too.</p>
+          <p class="text-xs text-muted-foreground">There is one proposal per job: revise it here. Accepting sets the job's value to the total so far, as a rough guide. The Canva design may change after.</p>
           <Button type="submit" className="w-full">Save proposal</Button>
         </div>
       </Panel>

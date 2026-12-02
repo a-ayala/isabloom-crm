@@ -1,6 +1,6 @@
 export type { IsoDate } from "./dates";
 export { addDays, addMonths } from "./dates";
-export { visitDates, isPausedOn, type Schedule, type DateRange, type Pause } from "./schedule";
+export { visitDates, isPausedOn, isScheduled, type Schedule, type DateRange, type Pause, type VisitMove } from "./schedule";
 export {
   finalBalancePence,
   readyToInvoice,

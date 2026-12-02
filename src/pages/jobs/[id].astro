@@ -15,6 +15,8 @@ import {
   createProposal,
   deletePause,
   loadAll,
+  moveVisit,
+  saveDayPlan,
   loseJob,
   reopenJob,
   revenueOf,
@@ -51,6 +53,25 @@ const res = await handlePost(Astro, async (f) => {
   if (intent === "pause") {
     await addPause(id, isoDate(f, "from") ?? fail("Pick the first day of the pause."), isoDate(f, "to"));
     return { notice: "Pause added. Visits in it are left off the calendar and invoices." };
+  }
+  if (intent === "move") {
+    const from = isoDate(f, "from") ?? fail("Choose the visit to move.");
+    const to = isoDate(f, "to");
+    await moveVisit(id, from, to);
+    return { notice: to ? `Visit moved to ${to}.` : "Visit back on its usual date." };
+  }
+  if (intent === "dayplan") {
+    await saveDayPlan(id, {
+      deliveryTime: optional(f, "deliveryTime"),
+      setupTime: optional(f, "setupTime"),
+      breakdownTime: optional(f, "breakdownTime"),
+      onSiteContact: optional(f, "onSiteContact"),
+      access: optional(f, "access"),
+      hireItems: optional(f, "hireItems"),
+      freelancers: optional(f, "freelancers"),
+      notes: optional(f, "notes"),
+    });
+    return { notice: "Day plan saved." };
   }
   if (intent === "unpause") {
     await deletePause(id, str(f, "pauseId"));
@@ -109,7 +130,7 @@ const proposal = book.proposals.find((p) => p.jobId === id);
 const isContract = job.type === "contract";
 
 // Contracts
-const schedule = isContract && job.startDate && job.everyDays ? { startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate, pauses: job.pauses } : null;
+const schedule = isContract && job.startDate && job.everyDays ? { startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate, pauses: job.pauses, moves: job.moves } : null;
 // Visits shown here include paused ones, so they can be seen greyed out.
 const allVisits = schedule ? visitDates({ ...schedule, pauses: [] }, { from: schedule.startDate, to: addDays(t, 120) }) : [];
 const nextIndex = Math.max(0, allVisits.findIndex((d) => d >= t));
@@ -134,6 +155,20 @@ const defaultAmount =
 const statusText = jobStatus(job, t);
 const lost = isLost(job);
 const consultations = book.consultations.filter((c) => c.jobId === id);
+const movedTo = new Map(job.moves.map((m) => [m.to, m.from]));
+const scheduledUpcoming = schedule ? visitDates({ ...schedule, pauses: [], moves: [] }, { from: t, to: addDays(t, 120) }, job.skipped).filter((d) => !job.moves.some((m) => m.from === d)) : [];
+const hasDay = job.type === "wedding" || job.type === "event";
+const plan = book.dayPlans.find((p) => p.jobId === id);
+const PLAN_FIELDS = [
+  ["deliveryTime", "Delivery", "e.g. 08:00", false],
+  ["setupTime", "Set-up", "e.g. 08:30 to 11:30", false],
+  ["breakdownTime", "Breakdown or collection", "e.g. 23:30", false],
+  ["onSiteContact", "On-site contact", "Name and phone", false],
+  ["access", "Access and parking", "", true],
+  ["hireItems", "Hire items out", "Arches, vases, candlesticks…", true],
+  ["freelancers", "Freelancers", "Who is helping, when, and what they are paid", true],
+  ["notes", "Other notes", "", true],
+] as const;
 const everyWeeks = (job.everyDays ?? 14) / 7;
 ---
 <AppLayout title={job.title}>
@@ -184,6 +219,13 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
           <p class="mb-3 text-sm text-muted-foreground">Every {everyWeeks === 1 ? "week" : `${everyWeeks} weeks`} on {weekday(schedule.startDate)} from {longDate(schedule.startDate)}{schedule.endDate && ` to ${longDate(schedule.endDate)}`} · billed {job.billing === "per_visit" ? "per visit" : "monthly"}</p>
           <div class="flex flex-wrap gap-2">
             {shownVisits.map((d) => {
+              const from = movedTo.get(d);
+              if (from) return (
+                <form method="post">
+                  <input type="hidden" name="intent" value="move" /><input type="hidden" name="from" value={from} />
+                  <button type="submit" title={`Moved from ${shortDate(from)}. Tap to put it back.`} class="min-h-10 rounded-full border border-kind-contract px-3 text-sm italic text-kind-contract bg-card">{shortDate(d)} (moved){d < t && " ✓"}</button>
+                </form>
+              );
               const skipped = job.skipped.includes(d) || isPausedOn(job, d);
               const past = d < t;
               return (
@@ -202,6 +244,13 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
             })}
           </div>
           <p class="mt-2 text-xs text-muted-foreground">Tap a visit to skip it or bring it back. Ticked visits have happened. Visits in a pause are struck through.</p>
+          <form method="post" class="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 border-t border-border pt-3">
+            <input type="hidden" name="intent" value="move" />
+            <div><label class="label" for="m-from">Move the visit on</label><select class="field" id="m-from" name="from">{scheduledUpcoming.map((d) => <option value={d}>{shortDate(d)}</option>)}</select></div>
+            <div><label class="label" for="m-to">To</label><input class="field" id="m-to" name="to" type="date" required /></div>
+            <Button type="submit" variant="outline">Move</Button>
+          </form>
+          <p class="mt-1 text-xs text-muted-foreground">A moved visit is still invoiced, in the month it moves to.</p>
           <div class="mt-4 border-t border-border pt-3">
             <h3 class="mb-2 font-sans text-sm font-semibold">Pauses</h3>
             {job.pauses.length === 0 ? <p class="text-sm text-muted-foreground">None.</p> : (
@@ -242,6 +291,23 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
               </ul>
             </div>
           )}
+        </Panel>
+      )}
+
+      {hasDay && (
+        <Panel title="Day plan">
+          <form method="post" class="grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="intent" value="dayplan" />
+            {PLAN_FIELDS.map(([key, label, hint, long]) => (
+              <div class:list={[long && "sm:col-span-2"]}>
+                <label class="label" for={`dp-${key}`}>{label}</label>
+                {long
+                  ? <textarea class="field" id={`dp-${key}`} name={key} rows="2" placeholder={hint}>{plan?.[key] ?? ""}</textarea>
+                  : <input class="field" id={`dp-${key}`} name={key} value={plan?.[key] ?? ""} placeholder={hint} />}
+              </div>
+            ))}
+            <div class="sm:col-span-2"><Button type="submit" variant="outline">Save day plan</Button></div>
+          </form>
         </Panel>
       )}
 
