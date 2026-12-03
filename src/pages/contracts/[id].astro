@@ -98,7 +98,7 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
     <StageControls actions={actions} stage={contract.stage} statusText={statusText} />
   </PageHeader>
 
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+  <div class="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:gap-3 lg:grid-cols-4">
     <Stat label="Per visit" value={money(contract.perVisitPence)} note={contract.perVisitPence == null ? "Type it, or accept a quote" : undefined} />
     <Stat label="Invoiced" value={money(revenue.invoicedPence)} />
     <Stat label="Paid" value={money(revenue.paidPence)} />
@@ -135,11 +135,11 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
         })}
       </div>
       <p class="mt-2 text-xs text-muted-foreground">Tap a visit to skip it or bring it back. Ticked visits have happened. Visits in a pause are struck through.</p>
-      <form method="post" class="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 border-t border-border pt-3">
+      <form method="post" class="mt-4 grid grid-cols-2 items-end gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <input type="hidden" name="intent" value="move" />
         <div><label class="label" for="m-from">Move the visit on</label><select class="field" id="m-from" name="from">{movable.map((v) => <option value={v.date}>{shortDate(v.date)}</option>)}</select></div>
         <div><label class="label" for="m-to">To</label><input class="field" id="m-to" name="to" type="date" required /></div>
-        <Button type="submit" variant="outline">Move</Button>
+        <Button type="submit" variant="outline" className="col-span-2 sm:col-span-1">Move</Button>
       </form>
       <p class="mt-1 text-xs text-muted-foreground">A moved visit is still invoiced, in the month it moves to.</p>
       <div class="mt-4 border-t border-border pt-3">
@@ -154,11 +154,11 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
             ))}
           </ul>
         )}
-        <form method="post" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+        <form method="post" class="grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <input type="hidden" name="intent" value="pause" />
           <div><label class="label" for="p-from">Pause from</label><input class="field" id="p-from" name="from" type="date" required value={t} /></div>
           <div><label class="label" for="p-to">Until (optional)</label><input class="field" id="p-to" name="to" type="date" /></div>
-          <Button type="submit" variant="outline">Pause</Button>
+          <Button type="submit" variant="outline" className="col-span-2 sm:col-span-1">Pause</Button>
         </form>
       </div>
       {ready.length > 0 && (
@@ -184,7 +184,7 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
       )}
     </Panel>
 
-    <Panel title="Jobs">
+    <Panel title="Jobs" note={jobs.length ? `${jobs.length}` : "None yet"}>
       <a slot="action" class={buttonVariants({ variant: "outline", size: "sm" })} href={`/jobs/new?contract=${id}`}>Add a job</a>
       {jobs.length === 0 ? <Empty message="No extra jobs yet, such as a Christmas display." /> : (
         <ul class="divide-y divide-border">
@@ -200,7 +200,7 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
       )}
     </Panel>
 
-    <Panel title="Terms">
+    <Panel title="Terms" mobileClosed note={`Every ${everyWeeks === 1 ? "week" : `${everyWeeks} weeks`} · ${contract.perVisitPence == null ? "not priced" : `${money(contract.perVisitPence)} a visit`}`}>
       <form method="post" class="grid gap-3 sm:grid-cols-2">
         <input type="hidden" name="intent" value="terms" />
         <div class="sm:col-span-2"><label class="label" for="k-title">Title</label><input class="field" id="k-title" name="title" value={contract.title} required /></div>
@@ -215,7 +215,7 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
       </form>
     </Panel>
 
-    <Panel title="Consultations">
+    <Panel title="Consultations" mobileClosed note={consultations.length ? `${consultations.length}` : "None yet"}>
       <Consultations consultations={consultations} title="Contract consultation" heading={false} />
     </Panel>
 

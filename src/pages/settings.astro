@@ -65,21 +65,21 @@ const insights = await insightsSummary();
     </Panel>
 
     <div class="space-y-4">
-      <Panel title="Connections">
+      <Panel title="Connections" mobileClosed>
         <ul class="divide-y divide-border text-sm">
           <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Stripe</span><br /><span class="text-muted-foreground">Invoices and card payments</span></span><span class="text-muted-foreground">Not connected yet</span></li>
           <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Canva</span><br /><span class="text-muted-foreground">Proposal designs and gallery</span></span><span class="text-muted-foreground">Links only for now</span></li>
         </ul>
       </Panel>
 
-      <Panel title="Insights">
+      <Panel title="Insights" mobileClosed>
         <p class="text-sm text-muted-foreground mb-3">Every Monday morning the app records facts about each booked wedding, such as the budget against what was proposed. They'll be turned into insights later.</p>
         <p class="text-sm mb-4" data-insights>{insights.snapshots === 0 ? "Nothing gathered yet." : `${insights.snapshots} snapshot${insights.snapshots === 1 ? "" : "s"} of ${insights.weddings} wedding${insights.weddings === 1 ? "" : "s"}, last on ${longDate(insights.lastTakenOn)}.`}</p>
         <form method="post"><input type="hidden" name="intent" value="insights" /><Button type="submit" variant="outline">Gather now</Button></form>
       </Panel>
 
       {sampleData && (
-      <Panel title="Sample data">
+      <Panel title="Sample data" mobileClosed>
         <div id="sample-data"></div>
         <p class="text-sm text-muted-foreground mb-4">Fill the app with believable clients, jobs and invoices dated around today, or wipe everything. Both replace every record.</p>
         <form method="post" class="space-y-3">

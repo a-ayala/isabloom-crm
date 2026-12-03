@@ -97,7 +97,7 @@ const planValue = (key: (typeof PLAN_FIELDS)[number][0]) => (key === "dayNotes" 
     <StageControls actions={actions} stage={job.stage} statusText={statusText} />
   </PageHeader>
 
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+  <div class="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:gap-3 lg:grid-cols-4">
     <Stat label="Value" value={money(job.valuePence)} note={[valueNote, job.budgetPence != null ? `Budget ${money(job.budgetPence)}` : undefined].filter(Boolean).join(" · ") || undefined} />
     <Stat label="Invoiced" value={money(revenue.invoicedPence)} />
     <Stat label="Paid" value={money(revenue.paidPence)} />
