@@ -27,11 +27,11 @@ const { title, class: cls, id, mobileClosed, note } = Astro.props;
         </span>
         <slot name="action" />
       </summary>
-      <div class="px-4 pb-4 pt-4 md:px-6 md:pb-6"><slot /></div>
+      <div class="@container px-4 pb-4 pt-4 md:px-6 md:pb-6"><slot /></div>
     </details>
   </section>
 ) : (
-  <section id={id} class:list={["rounded-xl border border-border bg-card p-4 md:p-6", cls]}>
+  <section id={id} class:list={["@container rounded-xl border border-border bg-card p-4 md:p-6", cls]}>
     <slot />
   </section>
 )}

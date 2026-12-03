@@ -30,12 +30,12 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
   <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${wedding.title}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} back={{ href: `/weddings/${wedding.id}`, label: wedding.title }}>
     <span slot="meta" class="mt-2 block text-sm text-muted-foreground">{proposal.sentOn ? `Sent ${longDate(proposal.sentOn)}` : "Not sent yet"}</span>
   </PageHeader>
-  <form method="post" action={actions.proposals.save} id="proposal-form" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <form method="post" action={actions.proposals.save} id="proposal-form" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <input type="hidden" name="proposalId" value={id} />
     <div class="space-y-4">
       <Panel title="Headline" mobileClosed>
         <p class="mb-3 text-sm text-muted-foreground">Taken from the wedding when the proposal was started. Change it here if the Canva version differs.</p>
-        <div class="grid gap-3 sm:grid-cols-3">
+        <div class="grid gap-3 @xl:grid-cols-3">
           <div><label class="label" for="names">Names</label><input class="field" id="names" name="names" value={proposal.names ?? ""} placeholder="e.g. Priya & Tom" /></div>
           <div><label class="label" for="date">Wedding date</label><input class="field" id="date" name="date" type="date" value={proposal.date ?? ""} /></div>
           <div><label class="label" for="venue">Venue</label><input class="field" id="venue" name="venue" value={proposal.venue ?? ""} /></div>

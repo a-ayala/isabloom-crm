@@ -15,4 +15,4 @@ const { prefix } = Astro.props;
     {LOST_REASONS.map((r) => <option value={r}>{LOST_REASON_LABEL[r]}</option>)}
   </select>
 </div>
-<div class="flex-1"><label class="label" for={`${prefix}-note`}>Note (optional)</label><input class="field" id={`${prefix}-note`} name="note" /></div>
+<div><label class="label" for={`${prefix}-note`}>Note (optional)</label><input class="field" id={`${prefix}-note`} name="note" /></div>

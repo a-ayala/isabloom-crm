@@ -127,11 +127,24 @@ aside { view-transition-name: sidebar; }
 }
 
 @layer components {
+  /* Every input, select and button on a line shares one height, so a row of them lines up:
+     2.5rem with a mouse, 2.75rem (a comfortable tap) on a touch screen. */
   .field {
-    @apply w-full rounded-lg border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 focus-visible:border-ring;
+    @apply h-10 min-w-0 w-full rounded-lg border border-input bg-card px-3 py-0 text-base shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 focus-visible:border-ring pointer-coarse:h-11;
+  }
+  /* A select draws like the other fields, with its own chevron, in every browser. */
+  select.field {
+    @apply appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237a826e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+  }
+  /* Date and time pickers keep their text on the field's centre line. */
+  input.field:is([type="date"], [type="time"])::-webkit-date-and-time-value {
+    text-align: left;
   }
   /* Text areas grow with what is typed (a script in AppLayout does this where field-sizing isn't supported). */
   textarea.field {
+    @apply h-auto py-2 pointer-coarse:h-auto;
     field-sizing: content;
     min-height: 4.75rem;
     line-height: 1.5;
