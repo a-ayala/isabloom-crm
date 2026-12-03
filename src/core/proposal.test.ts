@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { proposalStatusChange, proposalTotals, readDepositPercent, readSections, valueOnSave, type ProposalSection } from "./index";
+import { proposalTotals, readDepositPercent, weddingValue, type ProposalSection } from "./index";
 
 const bouquet: ProposalSection = {
   title: "Bridal bouquet",
@@ -37,9 +37,10 @@ describe("proposal totals", () => {
     });
   });
 
-  it("sets a job value from the total so far when accepted, leaving undecided sections out", () => {
-    expect(valueOnSave("sent", "accepted", { sections: [bouquet, arch], fees: [], depositPercent: 10 })).toBe(60000);
-    expect(valueOnSave("draft", "accepted", { sections: [{ ...bouquet, chosen: 0 }], fees, depositPercent: 10 })).toBe(31500);
+  it("is the wedding's value as it stands, leaving undecided sections out, and none before a proposal", () => {
+    expect(weddingValue({ sections: [bouquet, arch], fees: [], depositPercent: 10 })).toBe(60000);
+    expect(weddingValue({ sections: [{ ...bouquet, chosen: 0 }], fees, depositPercent: 10 })).toBe(31500);
+    expect(weddingValue(null)).toBeNull();
   });
 
   it("refuses a deposit outside 0 to 100%", () => {
@@ -53,45 +54,5 @@ describe("proposal totals", () => {
     expect(() => readDepositPercent("12.5")).toThrow("The deposit should be a whole percentage from 0 to 100.");
     expect(() => readDepositPercent("abc")).toThrow("The deposit should be a whole percentage from 0 to 100.");
     expect(() => readDepositPercent("101")).toThrow("The deposit should be a whole percentage from 0 to 100.");
-  });
-});
-
-describe("job value on saving a proposal", () => {
-  const p = { sections: [arch], fees: [], depositPercent: 10 };
-
-  it("sets the value only on the save that accepts it, so a later edit or a value typed by hand is kept", () => {
-    expect(valueOnSave("accepted", "accepted", p)).toBeNull();
-    expect(valueOnSave("sent", "sent", p)).toBeNull();
-  });
-
-  it("skips a total of nothing", () => {
-    expect(valueOnSave("sent", "accepted", { sections: [palette], fees: [], depositPercent: 10 })).toBeNull();
-  });
-});
-
-describe("proposal status", () => {
-  it("dates the proposal as sent when it first reaches the client, even if it goes straight to accepted", () => {
-    expect(proposalStatusChange({ status: "draft", sentOn: null }, "sent", "2026-12-02")).toEqual({ status: "sent", sentOn: "2026-12-02", accepted: false });
-    expect(proposalStatusChange({ status: "draft", sentOn: null }, "accepted", "2026-12-02")).toEqual({ status: "accepted", sentOn: "2026-12-02", accepted: true });
-    expect(proposalStatusChange({ status: "generated", sentOn: null }, "declined", "2026-12-02")).toEqual({ status: "declined", sentOn: "2026-12-02", accepted: false });
-  });
-
-  it("keeps the first sent date, and sets none while it is still being drafted", () => {
-    expect(proposalStatusChange({ status: "sent", sentOn: "2026-11-20" }, "accepted", "2026-12-02")).toEqual({ status: "accepted", sentOn: "2026-11-20", accepted: true });
-    expect(proposalStatusChange({ status: "draft", sentOn: null }, "generated", "2026-12-02")).toEqual({ status: "generated", sentOn: null, accepted: false });
-  });
-
-  it("says a save accepts it only on the change to accepted, not on every later save", () => {
-    expect(proposalStatusChange({ status: "accepted", sentOn: "2026-11-20" }, "accepted", "2026-12-02").accepted).toBe(false);
-  });
-});
-
-describe("stored sections", () => {
-  it("reads the first version's fixed text sections as descriptive sections", () => {
-    expect(readSections({ palette: "Peach", ceremony: "", notes: "Deposit on booking" })).toEqual([
-      { title: "Colour palette and style", description: "Peach", options: [], chosen: null },
-      { title: "Notes and terms", description: "Deposit on booking", options: [], chosen: null },
-    ]);
-    expect(readSections([arch])).toEqual([arch]);
   });
 });

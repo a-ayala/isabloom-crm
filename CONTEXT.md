@@ -120,7 +120,7 @@ _Avoid_: Outstanding (used for the amount), pending
 The Invoice that books the date. The Florist types its amount.
 
 **Final balance**:
-The Invoice for the Value less what has already been paid, worked out when the Florist creates it and editable before it is sent. It is contracted to be paid a month before the day; "Final balance due" shows from about six weeks out.
+The Invoice for the Value less everything already invoiced, worked out when the Florist creates it and editable before it is sent. It is contracted to be paid a month before the day; "Final balance due" shows from about six weeks out.
 _Avoid_: Balance due, remainder
 
 **Extra**:

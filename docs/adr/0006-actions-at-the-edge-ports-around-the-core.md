@@ -2,7 +2,7 @@
 
 The backend stays on Astro and Cloudflare Workers, and borrows two tried patterns instead of adding a framework.
 
-**Ports and adapters.** The use cases in `src/app` (create a Job, accept a Quote, archive a Client) read and write through one port, the `Store` in `src/app/store.ts`. A use case finds the rows it needs, asks `src/core` for the answer, then commits every change in one go, which D1 runs as a single batch. Two adapters fill the port: `src/adapters/d1.ts` (Drizzle on D1) for the app, and `src/adapters/memory.ts` for Vitest. The memory store reads the same Drizzle schema, so new rows get the same defaults and unique values are refused the same way. Use cases are now tested without a database.
+**Ports and adapters.** The use cases in `src/app` (convert an Enquiry, record a payment, archive a Client) read and write through one port, the `Store` in `src/app/store.ts`. A use case finds the rows it needs, asks `src/core` for the answer, then commits every change in one go, which D1 runs as a single batch. Two adapters fill the port: `src/adapters/d1.ts` (Drizzle on D1) for the app, and `src/adapters/memory.ts` for Vitest. The memory store reads the same Drizzle schema, so new rows get the same defaults and unique values are refused the same way. Use cases are now tested without a database.
 
 **Astro Actions.** Form posts go to Astro Actions (`src/actions`), which check the posted fields with a schema, call a use case, and turn a `Refusal` into the error the page shows. Middleware keeps post, then redirect, then get, with the notice or error in the address as before.
 

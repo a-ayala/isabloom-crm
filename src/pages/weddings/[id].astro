@@ -1,0 +1,159 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import Stat from "@/components/app/Stat.astro";
+import VenueField from "@/components/app/VenueField.astro";
+import LostFields from "@/components/app/LostFields.astro";
+import Meetings from "@/components/wedding/Meetings.astro";
+import Invoices from "@/components/wedding/Invoices.astro";
+import ArchivePanel from "@/components/work/ArchivePanel.astro";
+import { actions } from "astro:actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { loadBook, revenueOf } from "@/app";
+import { byInvoiceNumber, isLost, PROMPT_AFTER, STAGES, suggestInvoice, unbilled, type PromptAfter, type Stage } from "@/core";
+import { longDate, money, STAGE_LABEL, stageText } from "@/lib/format";
+import { payments } from "@/lib/payments";
+import { store } from "@/lib/store";
+
+const id = Astro.params.id!;
+const book = await loadBook(store());
+const w = book.weddings.find((x) => x.id === id);
+if (!w) return Astro.redirect("/weddings?error=That+wedding+is+archived+or+no+longer+exists.", 303);
+const client = book.clients.find((c) => c.id === w.clientId);
+const invoices = byInvoiceNumber(book.invoices.filter((i) => i.weddingId === id), "oldest first");
+const money_ = revenueOf(book, id);
+const gap = unbilled(w.valuePence, invoices);
+const proposal = book.proposals.find((p) => p.weddingId === id);
+const meetings = book.meetings.filter((m) => m.weddingId === id);
+const enquiry = w.enquiryId ? book.enquiries.find((e) => e.id === w.enquiryId) : undefined;
+const lost = isLost(w);
+const standIn = payments().standIn;
+
+// A "Move to …?" prompt after a key action, as the business logic suggested it.
+const askedTo = Astro.url.searchParams.get("prompt") as Stage | null;
+const askedAfter = Astro.url.searchParams.get("after") as PromptAfter | null;
+const prompt = askedTo && askedAfter && STAGES.includes(askedTo) && PROMPT_AFTER.includes(askedAfter) && !lost && w.stage !== askedTo ? { to: askedTo, after: askedAfter } : null;
+const PROMPT_BECAUSE: Record<PromptAfter, string> = { proposal_sent: "The proposal is sent.", deposit_paid: "The deposit is paid.", final_paid: "The final balance is paid and the day has passed." };
+
+const nextPurpose = meetings.some((m) => m.purpose === "initial_consultation") ? (w.stage === "booked" ? "check_in" : "follow_up") : "initial_consultation";
+const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
+// Custom details, with two blank rows to add more.
+const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", value: "" }];
+---
+<AppLayout title={w.title}>
+  <PageHeader title={w.title} back={{ href: "/weddings", label: "Weddings" }}>
+    <div slot="meta" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <span class="rounded-full bg-muted px-3 py-1 text-foreground" data-stage-text>{stageText(w)}</span>
+      {client && <a href={`/clients/${client.id}`} class="hover:text-foreground hover:underline">{client.name}</a>}
+      {w.venue && <span>{w.venue}</span>}
+      <span>{w.date ? longDate(w.date) : w.roughDate || "No date yet"}</span>
+      {enquiry && <a href={`/enquiries/${enquiry.id}`} class="hover:text-foreground hover:underline">From the enquiry</a>}
+    </div>
+    {lost ? (
+      <form method="post" action={actions.weddings.reopen}>
+        <input type="hidden" name="weddingId" value={id} />
+        <Button type="submit" variant="outline">Reopen</Button>
+      </form>
+    ) : (
+      <form method="post" action={actions.weddings.stage} class="flex w-full items-end gap-2 sm:w-auto">
+        <input type="hidden" name="weddingId" value={id} />
+        <div class="flex-1"><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{STAGES.map((s) => <option value={s} selected={s === w.stage}>{STAGE_LABEL[s]}</option>)}</select></div>
+        <Button type="submit" variant="outline">Move</Button>
+      </form>
+    )}
+  </PageHeader>
+
+  {prompt && (
+    <div role="region" aria-label="Move this wedding on?" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-secondary p-4" data-prompt>
+      <p class="text-sm">{PROMPT_BECAUSE[prompt.after]} <strong>Move to {STAGE_LABEL[prompt.to]}?</strong></p>
+      <form method="post" action={actions.weddings.answerPrompt} class="flex gap-2">
+        <input type="hidden" name="weddingId" value={id} /><input type="hidden" name="to" value={prompt.to} /><input type="hidden" name="after" value={prompt.after} />
+        <Button type="submit" name="answer" value="yes">Yes, move it</Button>
+        <Button type="submit" name="answer" value="no" variant="ghost">Not now</Button>
+      </form>
+    </div>
+  )}
+
+  <div class="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:gap-3 lg:grid-cols-4">
+    <Stat label="Value" value={w.valuePence == null ? "—" : money(w.valuePence)} note={[w.valuePence == null ? "Set by the proposal" : "The proposal total", w.budgetPence != null ? `Budget ${money(w.budgetPence)}` : undefined].filter(Boolean).join(" · ")} />
+    <Stat label="Invoiced" value={money(money_.invoicedPence)} />
+    <Stat label="Paid" value={money(money_.paidPence)} />
+    {gap ? <Stat label={gap > 0 ? "Unbilled" : "Over"} value={money(Math.abs(gap))} note={gap > 0 ? "The proposal grew after the final balance" : "The proposal shrank after the final balance"} /> : <Stat label="Outstanding" value={money(money_.outstandingPence)} />}
+  </div>
+
+  <div class="mx-auto max-w-4xl space-y-4">
+    <Panel title="Details">
+      <form method="post" action={actions.weddings.save} class="grid gap-3 sm:grid-cols-2" data-section="details">
+        <input type="hidden" name="weddingId" value={id} />
+        <div class="sm:col-span-2"><label class="label" for="w-title">Title</label><input class="field" id="w-title" name="title" value={w.title} required /></div>
+        <div><label class="label" for="w-date">Date</label><input class="field" id="w-date" name="date" type="date" value={w.date ?? ""} /></div>
+        <div><label class="label" for="w-roughDate">Or roughly</label><input class="field" id="w-roughDate" name="roughDate" value={w.roughDate ?? ""} placeholder="e.g. summer 2028" /></div>
+        <VenueField id="w-venue" venues={book.venues} value={w.venue} />
+        <div><label class="label" for="w-budget">Their budget (£)</label><input class="field" id="w-budget" name="budget" inputmode="decimal" value={pounds(w.budgetPence)} /></div>
+        <div class="sm:col-span-2"><label class="label" for="w-notes">Notes</label><textarea class="field" id="w-notes" name="notes" rows="3">{w.notes ?? ""}</textarea></div>
+        <div><Button type="submit" variant="outline">Save details</Button></div>
+      </form>
+    </Panel>
+
+    <Panel title="Meetings" note={meetings.length ? `${meetings.length}` : "None yet"}>
+      <Meetings weddingId={id} meetings={meetings} next={nextPurpose} />
+    </Panel>
+
+    <Panel title="Proposal">
+      {proposal ? (
+        <div class="flex flex-wrap items-center justify-between gap-3" data-section="proposal">
+          <span class="text-sm">
+            <span class="num font-medium">{money(w.valuePence)}</span>
+            <span class="text-muted-foreground"> · {proposal.sentOn ? `Sent ${longDate(proposal.sentOn)}` : "Not sent yet"}</span>
+            {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="ml-2 text-accent-foreground hover:underline">Canva design ↗</a>}
+          </span>
+          <span class="flex gap-2">
+            <form method="post" action={actions.proposals.markSent}><input type="hidden" name="proposalId" value={proposal.id} /><Button type="submit" variant="ghost" size="sm">{proposal.sentOn ? "Sent again" : "Mark sent"}</Button></form>
+            <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/proposals/${proposal.id}`}>Open</a>
+          </span>
+        </div>
+      ) : (
+        <form method="post" action={actions.weddings.startProposal}><input type="hidden" name="weddingId" value={id} /><p class="mb-3 text-sm text-muted-foreground">No proposal yet. Its total becomes the wedding's value, and it can change right up to the final balance.</p><Button type="submit" variant="outline">Start proposal</Button></form>
+      )}
+    </Panel>
+
+    <Panel title="The day">
+      <form method="post" action={actions.weddings.saveDay} class="grid gap-3 sm:grid-cols-2" data-section="day">
+        <input type="hidden" name="weddingId" value={id} />
+        <div><label class="label" for="d-ceremonyTime">Ceremony</label><input class="field" id="d-ceremonyTime" name="ceremonyTime" type="time" value={w.ceremonyTime ?? ""} /></div>
+        <div><label class="label" for="d-arrivalTime">Arrive or deliver</label><input class="field" id="d-arrivalTime" name="arrivalTime" type="time" value={w.arrivalTime ?? ""} /></div>
+        <div><label class="label" for="d-takedown">Takedown or collection</label><input class="field" id="d-takedown" name="takedown" value={w.takedown ?? ""} placeholder="e.g. Next morning, 10am" /></div>
+        <div><label class="label" for="d-venueContact">Venue contact</label><input class="field" id="d-venueContact" name="venueContact" value={w.venueContact ?? ""} placeholder="Name and phone" /></div>
+        <fieldset class="sm:col-span-2">
+          <legend class="label">Your own details</legend>
+          <div class="grid gap-2">
+            {customRows.map((r, i) => (
+              <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+                <input class="field" name={`cd${i}_label`} value={r.label} placeholder="Label, e.g. Florist access" aria-label={`Detail ${i + 1} label`} />
+                <input class="field" name={`cd${i}_value`} value={r.value} aria-label={`Detail ${i + 1} value`} />
+              </div>
+            ))}
+          </div>
+          <p class="mt-1 text-xs text-muted-foreground">Add anything this day needs. Save to get more rows.</p>
+        </fieldset>
+        <div class="sm:col-span-2"><label class="label" for="d-dayNotes">Day notes</label><textarea class="field" id="d-dayNotes" name="dayNotes" rows="3" placeholder="Parking, access, the planner, anything else">{w.dayNotes ?? ""}</textarea></div>
+        <div><Button type="submit" variant="outline">Save the day</Button></div>
+      </form>
+    </Panel>
+
+    <Invoices weddingId={id} invoices={invoices} suggestion={suggestInvoice(w.valuePence, invoices)} standIn={standIn} />
+
+    {!lost && w.stage !== "done" && (
+      <Panel title="Lost" mobileClosed>
+        <form method="post" action={actions.weddings.lose} class="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="weddingId" value={id} />
+          <LostFields prefix="lose" />
+          <Button type="submit" variant="ghost">Mark lost</Button>
+        </form>
+      </Panel>
+    )}
+
+    <ArchivePanel what="wedding" id={id} takes="its meetings and proposal" />
+  </div>
+</AppLayout>

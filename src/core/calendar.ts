@@ -1,48 +1,45 @@
 import { addDays, addMonths, type IsoDate } from "./dates";
-import { KINDS, type JobType, type WorkKind } from "./kinds";
-import { isBooked, isLost, type LostReason } from "./pipeline";
+import type { MeetingPurpose } from "./meeting";
+import type { MoneyInvoice } from "./money";
 import { refuse } from "./refusal";
-import { visitDates, type DateRange, type Pause, type VisitMove } from "./schedule";
+import { isBooked, isLost, type Stage } from "./wedding";
 
-export type EntryKind = WorkKind | "consultation" | "checkin" | "buy" | "off";
+export interface DateRange {
+  from: IsoDate;
+  to: IsoDate;
+}
+
+/** A wedding day, a Meeting, a reminder that a check-in or the Final balance is due, or Time off. */
+export type EntryKind = "wedding" | "meeting" | "check_in_due" | "final_due" | "off";
 
 export interface CalendarEntry {
   date: IsoDate;
   time?: string;
   kind: EntryKind;
+  /** The Wedding's title, or Time off's note. */
   title: string;
-  /** The Job or Contract it belongs to, if any. */
-  jobId: string | null;
-  contractId?: string;
-  /** A Wedding or Event day that is pencilled in but not yet booked. */
+  weddingId?: string;
+  purpose?: MeetingPurpose;
+  /** A wedding day pencilled in but not yet booked. */
   tentative?: true;
 }
 
-export interface CalendarJob {
-  id: string;
-  type: JobType;
-  title: string;
-  venue?: string | null;
-  stage: string | null;
-  lostReason?: LostReason | null;
-  date?: IsoDate | null;
-}
-
-export interface CalendarContract {
+export interface CalendarWedding {
   id: string;
   title: string;
-  venue?: string | null;
-  stage: string | null;
-  lostReason?: LostReason | null;
-  startDate: IsoDate | null;
-  endDate?: IsoDate | null;
-  everyDays: number | null;
-  skipped?: readonly IsoDate[];
-  pauses?: readonly Pause[];
-  moves?: readonly VisitMove[];
+  stage: Stage;
+  lostOn: IsoDate | null;
+  date: IsoDate | null;
 }
 
-/** Days blocked out, such as a holiday. Work can still be booked on them. */
+export interface CalendarMeeting {
+  weddingId: string;
+  purpose: MeetingPurpose;
+  date: IsoDate;
+  time: string | null;
+}
+
+/** Days blocked out, such as a holiday. A wedding can still be booked on them. */
 export interface TimeOff {
   id?: string;
   from: IsoDate;
@@ -55,68 +52,48 @@ export function checkTimeOff(t: { from: IsoDate; to: IsoDate }): void {
   if (t.to < t.from) refuse("Time off must end on or after its first day.");
 }
 
-export interface CalendarConsultation {
-  jobId: string | null;
-  contractId?: string | null;
-  date: IsoDate | null;
-  time?: string | null;
-  title: string;
+/** Months before a booked Wedding that the Pre-wedding check-in and the Final balance fall. */
+export const MONTHS_BEFORE = 1;
+
+export interface CalendarInput {
+  weddings: readonly CalendarWedding[];
+  meetings: readonly CalendarMeeting[];
+  invoices: readonly (MoneyInvoice & { weddingId: string })[];
+  timeOff?: readonly TimeOff[];
 }
 
-/** Months before a booked Wedding that the Pre-wedding check-in falls. */
-export const CHECKIN_MONTHS_BEFORE = 1;
-
 /**
- * Everything on the Florist's calendar in a range: Weddings, Events, One-off orders (a Contract's
- * own Jobs among them), active Contracts' Visits, Consultations, Pre-wedding check-ins, and the Buy-list day
- * before each piece of booked work. A Wedding or Event that is not booked yet still shows
- * on its day, marked tentative, so the date can be held. Time off shows on each day it covers,
- * beside any work booked then.
+ * Everything on the Florist's calendar in a range: wedding days (pencilled in until booked),
+ * Meetings, and Time off. A booked Wedding still to come also shows, a month before the day,
+ * that its Pre-wedding check-in is due (until one is booked) and that its Final balance is due
+ * (until one is invoiced). Lost Weddings are left out.
  */
-export function calendarEntries(
-  input: { jobs: readonly CalendarJob[]; contracts: readonly CalendarContract[]; consultations: readonly CalendarConsultation[]; timeOff?: readonly TimeOff[] },
-  range: DateRange,
-): CalendarEntry[] {
+export function calendarEntries(input: CalendarInput, range: DateRange): CalendarEntry[] {
   const out: CalendarEntry[] = [];
-  const inRange = (d: IsoDate) => d >= range.from && d <= range.to;
-  const add = (e: CalendarEntry) => inRange(e.date) && out.push(e);
+  const add = (e: CalendarEntry) => e.date >= range.from && e.date <= range.to && out.push(e);
+  const titles = new Map(input.weddings.map((w) => [w.id, w.title]));
 
   for (const off of input.timeOff ?? []) {
     for (let d = off.from > range.from ? off.from : range.from; d <= off.to && d <= range.to; d = addDays(d, 1)) {
-      add({ date: d, kind: "off", title: off.note || "Time off", jobId: null });
+      add({ date: d, kind: "off", title: off.note || "Time off" });
     }
   }
 
-  for (const k of input.contracts) {
-    if (k.lostReason != null || k.stage !== "Active" || !k.startDate || !k.everyDays) continue;
-    const where = k.venue || k.title;
-    const lead = KINDS.contract.buyLeadDays ?? 0;
-    const visits = visitDates(
-      { startDate: k.startDate, everyDays: k.everyDays, endDate: k.endDate ?? null, pauses: k.pauses ?? [], moves: k.moves ?? [] },
-      { from: range.from, to: addDays(range.to, lead) },
-      k.skipped ?? [],
-    );
-    for (const d of visits) {
-      add({ date: d, kind: "contract", title: `${where} visit`, jobId: null, contractId: k.id });
-      if (lead) add({ date: addDays(d, -lead), kind: "buy", title: `Order flowers: ${where}`, jobId: null, contractId: k.id });
+  for (const w of input.weddings) {
+    if (isLost(w) || !w.date) continue;
+    const booked = isBooked(w);
+    if (booked && w.stage !== "done") {
+      const before = addMonths(w.date, -MONTHS_BEFORE);
+      if (!input.meetings.some((m) => m.weddingId === w.id && m.purpose === "check_in")) add({ date: before, kind: "check_in_due", title: w.title, weddingId: w.id });
+      if (!input.invoices.some((i) => i.weddingId === w.id && i.kind === "final" && i.status !== "void")) add({ date: before, kind: "final_due", title: w.title, weddingId: w.id });
     }
+    add({ date: w.date, kind: "wedding", title: w.title, weddingId: w.id, ...(booked ? {} : { tentative: true as const }) });
   }
 
-  for (const j of input.jobs) {
-    if (isLost(j) || !j.date) continue;
-    const booked = isBooked(j);
-    add({ date: j.date, kind: j.type, title: j.title, jobId: j.id, ...(booked ? {} : { tentative: true as const }) });
-    if (!booked) continue;
-    if (j.type === "wedding") {
-      add({ date: addMonths(j.date, -CHECKIN_MONTHS_BEFORE), kind: "checkin", title: `Pre-wedding check-in: ${j.title}`, jobId: j.id });
-    }
-    const lead = KINDS[j.type].buyLeadDays;
-    if (lead) add({ date: addDays(j.date, -lead), kind: "buy", title: `Order flowers: ${j.title}`, jobId: j.id });
-  }
-
-  for (const c of input.consultations) {
-    if (!c.date) continue;
-    add({ date: c.date, ...(c.time ? { time: c.time } : {}), kind: "consultation", title: c.title, jobId: c.jobId, ...(c.contractId ? { contractId: c.contractId } : {}) });
+  for (const m of input.meetings) {
+    const title = titles.get(m.weddingId);
+    if (title == null) continue;
+    add({ date: m.date, ...(m.time ? { time: m.time } : {}), kind: "meeting", purpose: m.purpose, title, weddingId: m.weddingId });
   }
 
   return out
@@ -125,14 +102,10 @@ export function calendarEntries(
     .map(({ e }) => e);
 }
 
-/** The calendar for the next `days` days from today, and how much work is in it (flower-ordering days aside). */
-export function comingUp(
-  input: { jobs: readonly CalendarJob[]; contracts: readonly CalendarContract[]; consultations: readonly CalendarConsultation[]; timeOff?: readonly TimeOff[] },
-  today: IsoDate,
-  days: number,
-): { entries: CalendarEntry[]; count: number } {
+/** The calendar for the next `days` days from today, and how many weddings and meetings are in it. */
+export function comingUp(input: CalendarInput, today: IsoDate, days: number): { entries: CalendarEntry[]; count: number } {
   const entries = calendarEntries(input, { from: today, to: addDays(today, days - 1) });
-  return { entries, count: entries.filter((e) => e.kind !== "buy" && e.kind !== "off").length };
+  return { entries, count: entries.filter((e) => e.kind === "wedding" || e.kind === "meeting").length };
 }
 
 /** A month as YYYY-MM, with the month number checked. */

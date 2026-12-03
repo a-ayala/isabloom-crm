@@ -1,31 +1,23 @@
 Feature: Getting started
-  Most work starts as an enquiry about a date, so an empty book points the
-  Florist to a new job first. The job form creates the client too. A client
-  who hasn't booked anything yet can be added on their own.
+  Most weddings start as an enquiry, so an empty book points me to a new
+  enquiry first. A wedding I already have can be added straight away.
 
   Background:
     Given the studio book is empty
 
-  Scenario: An empty dashboard starts with a job
+  Scenario: An empty dashboard starts with an enquiry
     When I open the dashboard
-    Then the dashboard's first step is "Add a job"
-    And the dashboard also offers "Add a client"
+    Then the dashboard's first step is "Add an enquiry"
+    And the dashboard also offers "Add a wedding"
 
-  Scenario: A client can be added before they book
+  Scenario: A wedding I already have can be added from the dashboard
     When I open the dashboard
-    And I choose "Add a client" on the dashboard
-    Then I'm on the "Add a client" form
+    And I choose "Add a wedding" on the dashboard
+    Then I'm on the "Add a wedding" form
 
-  Scenario: A new job asks for the client's name only when the client is new
-    Given a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens"
-    When I start a new job
-    Then I'm asked for the new client's name
-    When I choose "Ada Lovelace" as the client
-    Then I'm not asked for a new client's name
-
-  Scenario: A new job's title starts with the client's name
-    When I start a new job
-    And I type "Ada Lovelace" as the new client's name
-    Then the job title says "Ada Lovelace wedding"
-    When I pick "Event" as the type
-    Then the job title says "Ada Lovelace event"
+  Scenario: The dashboard shows what's coming up and the pipeline
+    Given a wedding for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
+    And an enquiry from "Cy & Di"
+    When I open the dashboard
+    Then the dashboard's pipeline has 1 wedding at "Consultation"
+    And the dashboard needs attention for "Cy & Di"

@@ -1,74 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { calendarEntries, checkTimeOff, comingUp, monthGrid } from "./index";
+import { calendarEntries, checkTimeOff, comingUp, monthGrid, type CalendarWedding } from "./index";
 
-const grove = {
-  id: "c1",
-  title: "Lobby flowers",
-  venue: "The Grove Hotel",
-  stage: "Active",
-  startDate: "2026-12-03",
-  everyDays: 14,
-  skipped: ["2026-12-17"],
-};
+const w = (over: Partial<CalendarWedding> = {}): CalendarWedding => ({ id: "w1", title: "Hart wedding", stage: "booked", lostOn: null, date: "2030-06-15", ...over });
+const june = { from: "2030-05-01", to: "2030-06-30" };
 
 describe("calendar", () => {
-  it("shows active contract visits with a flower-ordering day before each, minus skipped visits", () => {
-    expect(calendarEntries({ jobs: [], contracts: [grove], consultations: [] }, { from: "2026-12-01", to: "2026-12-31" })).toEqual([
-      { date: "2026-12-02", kind: "buy", title: "Order flowers: The Grove Hotel", jobId: null, contractId: "c1" },
-      { date: "2026-12-03", kind: "contract", title: "The Grove Hotel visit", jobId: null, contractId: "c1" },
-      { date: "2026-12-30", kind: "buy", title: "Order flowers: The Grove Hotel", jobId: null, contractId: "c1" },
-      { date: "2026-12-31", kind: "contract", title: "The Grove Hotel visit", jobId: null, contractId: "c1" },
+  it("shows a booked wedding's day, with its check-in and final balance due a month before", () => {
+    expect(calendarEntries({ weddings: [w()], meetings: [], invoices: [] }, june)).toEqual([
+      { date: "2030-05-15", kind: "check_in_due", title: "Hart wedding", weddingId: "w1" },
+      { date: "2030-05-15", kind: "final_due", title: "Hart wedding", weddingId: "w1" },
+      { date: "2030-06-15", kind: "wedding", title: "Hart wedding", weddingId: "w1" },
     ]);
   });
 
-  it("leaves out contracts that are not active, visits in a pause, and weddings that were lost", () => {
-    const contracts = [
-      { ...grove, stage: "Quoted" },
-      { ...grove, id: "c2", pauses: [{ from: "2026-12-01", to: null }] },
-    ];
-    const jobs = [{ id: "w1", type: "wedding" as const, title: "Brooks wedding", stage: "Proposal", lostReason: "budget" as const, date: "2026-12-12" }];
-    expect(calendarEntries({ jobs, contracts, consultations: [] }, { from: "2026-12-01", to: "2026-12-31" })).toEqual([]);
-  });
-
-  it("pencils in a wedding that is not booked yet, with no check-in or flower order", () => {
-    const jobs = [{ id: "w1", type: "wedding" as const, title: "Ward wedding", stage: "Consultation", date: "2027-03-20" }];
-    expect(calendarEntries({ jobs, contracts: [], consultations: [] }, { from: "2027-02-01", to: "2027-03-31" })).toEqual([
-      { date: "2027-03-20", kind: "wedding", title: "Ward wedding", jobId: "w1", tentative: true },
-    ]);
-  });
-
-  it("adds a pre-wedding check-in a month before a booked wedding", () => {
-    const jobs = [{ id: "w1", type: "wedding" as const, title: "Hart wedding", stage: "Deposit taken & booked", date: "2027-03-20" }];
-    expect(calendarEntries({ jobs, contracts: [], consultations: [] }, { from: "2027-02-01", to: "2027-03-31" })).toEqual([
-      { date: "2027-02-20", kind: "checkin", title: "Pre-wedding check-in: Hart wedding", jobId: "w1" },
-      { date: "2027-03-17", kind: "buy", title: "Order flowers: Hart wedding", jobId: "w1" },
-      { date: "2027-03-20", kind: "wedding", title: "Hart wedding", jobId: "w1" },
-    ]);
-  });
-
-  it("shows a moved visit on its new date, with flowers ordered the day before", () => {
-    const moved = { ...grove, skipped: [], moves: [{ from: "2026-12-17", to: "2026-12-21" }] };
-    const entries = calendarEntries({ jobs: [], contracts: [moved], consultations: [] }, { from: "2026-12-15", to: "2026-12-22" });
+  it("drops the reminders once a check-in is booked and the final balance invoiced", () => {
+    const entries = calendarEntries(
+      {
+        weddings: [w()],
+        meetings: [{ weddingId: "w1", purpose: "check_in", date: "2030-05-18", time: "10:00" }],
+        invoices: [{ weddingId: "w1", kind: "final", status: "draft", amountPence: 1 }],
+      },
+      june,
+    );
     expect(entries).toEqual([
-      { date: "2026-12-20", kind: "buy", title: "Order flowers: The Grove Hotel", jobId: null, contractId: "c1" },
-      { date: "2026-12-21", kind: "contract", title: "The Grove Hotel visit", jobId: null, contractId: "c1" },
+      { date: "2030-05-18", time: "10:00", kind: "meeting", purpose: "check_in", title: "Hart wedding", weddingId: "w1" },
+      { date: "2030-06-15", kind: "wedding", title: "Hart wedding", weddingId: "w1" },
     ]);
   });
 
-  it("orders flowers 3 days before a booked wedding and the day before an event, and lists consultations by time", () => {
-    const jobs = [
-      { id: "w1", type: "wedding" as const, title: "Hart wedding", stage: "Deposit taken & booked", date: "2026-12-12" },
-      { id: "e1", type: "event" as const, title: "Wreath workshop", stage: "Booked", date: "2026-12-10" },
-      { id: "o1", type: "order" as const, title: "Anniversary bouquet", stage: null, date: "2026-12-09" },
+  it("pencils in a wedding not booked yet, with no reminders, and leaves lost weddings out", () => {
+    const weddings = [w({ stage: "proposal" }), w({ id: "w2", title: "Brooks wedding", lostOn: "2030-01-01" })];
+    expect(calendarEntries({ weddings, meetings: [], invoices: [] }, june)).toEqual([
+      { date: "2030-06-15", kind: "wedding", title: "Hart wedding", weddingId: "w1", tentative: true },
+    ]);
+  });
+
+  it("lists meetings by time, with the wedding they are for", () => {
+    const meetings = [
+      { weddingId: "w1", purpose: "follow_up" as const, date: "2030-05-02", time: "14:00" },
+      { weddingId: "w1", purpose: "initial_consultation" as const, date: "2030-05-02", time: "09:30" },
     ];
-    const consultations = [{ jobId: "w2", date: "2026-12-09", time: "11:00", title: "Consultation, Lucy Ward" }];
-    expect(calendarEntries({ jobs, contracts: [], consultations }, { from: "2026-12-08", to: "2026-12-12" })).toEqual([
-      { date: "2026-12-09", kind: "buy", title: "Order flowers: Hart wedding", jobId: "w1" },
-      { date: "2026-12-09", kind: "buy", title: "Order flowers: Wreath workshop", jobId: "e1" },
-      { date: "2026-12-09", kind: "order", title: "Anniversary bouquet", jobId: "o1" },
-      { date: "2026-12-09", time: "11:00", kind: "consultation", title: "Consultation, Lucy Ward", jobId: "w2" },
-      { date: "2026-12-10", kind: "event", title: "Wreath workshop", jobId: "e1" },
-      { date: "2026-12-12", kind: "wedding", title: "Hart wedding", jobId: "w1" },
+    expect(calendarEntries({ weddings: [w({ stage: "consultation" })], meetings, invoices: [] }, { from: "2030-05-01", to: "2030-05-03" })).toEqual([
+      { date: "2030-05-02", time: "09:30", kind: "meeting", purpose: "initial_consultation", title: "Hart wedding", weddingId: "w1" },
+      { date: "2030-05-02", time: "14:00", kind: "meeting", purpose: "follow_up", title: "Hart wedding", weddingId: "w1" },
     ]);
   });
 });
@@ -98,34 +72,32 @@ describe("month grid", () => {
 });
 
 describe("coming up", () => {
-  it("lists the next two weeks and counts the work in them, leaving flower-ordering days out of the count", () => {
-    const jobs = [{ id: "w1", type: "wedding" as const, title: "Hart wedding", stage: "Deposit taken & booked", date: "2026-12-12" }];
-    const consultations = [{ jobId: null, date: "2026-12-15", title: "First chat" }];
-    const later = [{ jobId: null, date: "2026-12-16", title: "Too late" }];
-    const c = comingUp({ jobs, contracts: [], consultations: [...consultations, ...later] }, "2026-12-02", 14);
-    expect(c.entries.map((e) => e.title)).toEqual(["Order flowers: Hart wedding", "Hart wedding", "First chat"]);
+  it("lists the next weeks and counts the weddings and meetings in them, reminders aside", () => {
+    const c = comingUp({ weddings: [w({ date: "2030-05-15" })], meetings: [{ weddingId: "w1", purpose: "check_in", date: "2030-05-10", time: null }], invoices: [] }, "2030-05-01", 21);
+    expect(c.entries.map((e) => e.kind)).toEqual(["meeting", "wedding"]);
     expect(c.count).toBe(2);
+    const reminders = comingUp({ weddings: [w()], meetings: [], invoices: [] }, "2030-05-10", 14);
+    expect(reminders.entries.map((e) => e.kind)).toEqual(["check_in_due", "final_due"]);
+    expect(reminders.count).toBe(0);
   });
 });
 
 describe("time off", () => {
-  const event = { id: "e1", type: "event" as const, title: "Launch party", stage: "Booked", date: "2026-08-04" };
-
-  it("shows on each day it covers within the range, beside work booked then", () => {
+  it("shows on each day it covers within the range, beside a wedding then", () => {
     const entries = calendarEntries(
-      { jobs: [event], contracts: [], consultations: [], timeOff: [{ from: "2026-08-01", to: "2026-08-14", note: "Cornwall" }] },
-      { from: "2026-08-03", to: "2026-08-05" },
+      { weddings: [w({ stage: "proposal", date: "2030-08-04" })], meetings: [], invoices: [], timeOff: [{ from: "2030-08-01", to: "2030-08-14", note: "Cornwall" }] },
+      { from: "2030-08-03", to: "2030-08-05" },
     );
-    expect(entries.filter((e) => e.kind === "off").map((e) => e.date)).toEqual(["2026-08-03", "2026-08-04", "2026-08-05"]);
-    expect(entries.find((e) => e.kind === "event")).toMatchObject({ date: "2026-08-04", title: "Launch party" });
+    expect(entries.filter((e) => e.kind === "off").map((e) => e.date)).toEqual(["2030-08-03", "2030-08-04", "2030-08-05"]);
+    expect(entries.find((e) => e.kind === "wedding")).toMatchObject({ date: "2030-08-04", title: "Hart wedding" });
   });
 
   it("isn't counted as work coming up", () => {
-    const c = comingUp({ jobs: [], contracts: [], consultations: [], timeOff: [{ from: "2026-08-01", to: "2026-08-02" }] }, "2026-08-01", 14);
+    const c = comingUp({ weddings: [], meetings: [], invoices: [], timeOff: [{ from: "2030-08-01", to: "2030-08-02" }] }, "2030-08-01", 14);
     expect(c.count).toBe(0);
   });
 
   it("must end on or after its first day", () => {
-    expect(() => checkTimeOff({ from: "2026-08-10", to: "2026-08-01" })).toThrow("Time off must end on or after its first day.");
+    expect(() => checkTimeOff({ from: "2030-08-10", to: "2030-08-01" })).toThrow("Time off must end on or after its first day.");
   });
 });

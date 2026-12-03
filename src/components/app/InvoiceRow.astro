@@ -1,29 +1,30 @@
 ---
 import StatusBadge from "@/components/app/StatusBadge.astro";
-import { actions as post } from "astro:actions";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import OwnerFields from "@/components/work/OwnerFields.astro";
-import type { Invoice, Owner } from "@/app";
+import type { Invoice } from "@/app";
 import { invoiceActions, invoiceState } from "@/core";
 import { INVOICE_KIND_LABEL, longDate, money } from "@/lib/format";
 interface Props {
   invoice: Invoice;
   today: string;
-  context?: string | undefined;
-  contextHref?: string | undefined;
-  /** On a Job's or Contract's page, only its own Invoices can change. */
-  owner?: Owner | undefined;
+  /** Shows the Wedding it is for, linked, on the Invoices page. */
+  showWedding?: boolean;
+  /** On a Wedding's page, only its own Invoices can change, and paying one asks whether to move it on. */
+  weddingPage?: boolean;
+  /** Whether Stripe is the stand-in, so a sent Invoice offers "Simulate payment". */
+  standIn: boolean;
 }
-const { invoice: i, today, context, contextHref, owner } = Astro.props;
+const { invoice: i, today, showWedding = false, weddingPage = false, standIn } = Astro.props;
 const state = invoiceState(i, today);
-const actions = invoiceActions(i.status);
-const ACTION_LABEL = { sent: "Mark sent", paid: "Mark paid", void: "Void" } as const;
+const can = invoiceActions(i.status);
 ---
-<li class="flex flex-wrap items-center justify-between gap-3 py-3">
+<li class="flex flex-wrap items-center justify-between gap-3 py-3" data-invoice={i.number}>
   <div class="min-w-0">
     <div class="font-medium">{i.number} <span class="font-normal text-muted-foreground">· {INVOICE_KIND_LABEL[i.kind]}</span></div>
     <div class="text-sm text-muted-foreground">{i.description}</div>
-    {context && <a href={contextHref} class="text-sm hover:underline">{context}</a>}
+    {showWedding && <a href={`/weddings/${i.weddingId}`} class="text-sm hover:underline">{i.label}</a>}
+    {i.stripeInvoiceId && <div class="text-xs text-muted-foreground">Stripe {i.stripeUrl ? <a class="underline" href={i.stripeUrl}>{i.stripeInvoiceId}</a> : i.stripeInvoiceId}{standIn && " (stand-in)"}</div>}
   </div>
   <div class="flex flex-wrap items-center gap-3">
     <div class="text-right text-sm">
@@ -31,11 +32,32 @@ const ACTION_LABEL = { sent: "Mark sent", paid: "Mark paid", void: "Void" } as c
       <div class="text-xs text-muted-foreground num">{i.status === "paid" ? `Paid ${longDate(i.paidAt)}` : i.dueOn ? `Due ${longDate(i.dueOn)}` : "Not sent"}</div>
     </div>
     <StatusBadge status={state} />
-    {actions.length > 0 && (
-      <form method="post" action={post.invoices.setStatus} class="flex gap-1">
-        <input type="hidden" name="invoiceId" value={i.id} />
-        {owner && <OwnerFields owner={owner} />}
-        {actions.map((to) => <Button type="submit" name="to" value={to} size="sm" variant={to === "void" ? "ghost" : "outline"}>{ACTION_LABEL[to]}</Button>)}
+    {can.includes("sent") && (
+      <form method="post" action={actions.invoices.send}>
+        <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
+        <Button type="submit" size="sm" variant="outline">Send</Button>
+      </form>
+    )}
+    {can.includes("paid") && standIn && (
+      <form method="post" action={actions.invoices.pay}>
+        <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
+        <Button type="submit" size="sm" variant="outline">Simulate payment</Button>
+      </form>
+    )}
+    {can.includes("paid") && (
+      <details class="relative">
+        <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Paid on…</summary>
+        <form method="post" action={actions.invoices.pay} class="mt-2 flex items-end gap-2">
+          <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
+          <div><label class="label" for={`paid-${i.id}`}>Paid on</label><input class="field" id={`paid-${i.id}`} name="paidOn" type="date" value={today} /></div>
+          <Button type="submit" size="sm" variant="outline">Mark paid</Button>
+        </form>
+      </details>
+    )}
+    {can.includes("void") && (
+      <form method="post" action={actions.invoices.void}>
+        <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
+        <Button type="submit" size="sm" variant="ghost">Void</Button>
       </form>
     )}
   </div>

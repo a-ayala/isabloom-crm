@@ -3,9 +3,10 @@ import type { EntryKind } from "@/core";
 import { KIND_DOT, KIND_LABEL } from "@/lib/format";
 interface Props {
   kind: EntryKind;
+  label?: string;
 }
-const { kind } = Astro.props;
+const { kind, label } = Astro.props;
 ---
 <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2 py-0.5 text-xs font-medium whitespace-nowrap">
-  <span class:list={["size-2 rounded-full", KIND_DOT[kind]]}></span>{KIND_LABEL[kind]}
+  <span class:list={["size-2 rounded-full", KIND_DOT[kind]]}></span>{label ?? KIND_LABEL[kind]}
 </span>

@@ -5,35 +5,25 @@ import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import { actions } from "astro:actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { loadBook } from "@/app";
-import { addDays, calendarEntries, inJobFilter, monthGrid, type CalendarEntry, type EntryKind } from "@/core";
-import { CONSULTATION_MODE_LABEL, KIND_DOT, KIND_LABEL, longDate, monthLabel, shortDate, today } from "@/lib/format";
+import { calendarInput, loadBook } from "@/app";
+import { calendarEntries, monthGrid, type CalendarEntry, type EntryKind } from "@/core";
+import { KIND_DOT, KIND_LABEL, longDate, monthLabel, PURPOSE_LABEL, shortDate, today } from "@/lib/format";
 import { store } from "@/lib/store";
 
 const t = today();
 const { month: m, days, prev, next } = monthGrid(Astro.url.searchParams.get("m"), t);
 const book = await loadBook(store());
-const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "";
-const entries = calendarEntries(
-  {
-    jobs: book.jobs,
-    contracts: book.contracts,
-    consultations: book.consultations.map((c) => ({ ...c, title: `${c.title}, ${clientName(c.clientId)}` })),
-    timeOff: book.timeOff,
-  },
-  { from: days[0]!, to: days[41]! },
-);
+const entries = calendarEntries(calendarInput(book), { from: days[0]!, to: days[41]! });
 const upcomingOff = book.timeOff.filter((o) => o.to >= t);
 const monthEntries = entries.filter((e) => e.date.startsWith(m));
-const kinds: EntryKind[] = ["wedding", "event", "order", "contract", "consultation", "checkin", "buy", "off"];
-const href = (e: CalendarEntry) => (e.jobId ? `/jobs/${e.jobId}` : e.contractId ? `/contracts/${e.contractId}` : "#time-off");
-const openWork = [
-  ...book.jobs.filter((j) => inJobFilter(j, "open", t)).map((j) => ({ value: `job:${j.id}`, label: `${clientName(j.clientId)}: ${j.title}` })),
-  ...book.contracts.filter((k) => inJobFilter(k, "open", t)).map((k) => ({ value: `contract:${k.id}`, label: `${clientName(k.clientId)}: ${k.title}` })),
-];
+const kinds: EntryKind[] = ["wedding", "meeting", "check_in_due", "final_due", "off"];
+const href = (e: CalendarEntry) => (e.weddingId ? `/weddings/${e.weddingId}` : "#time-off");
+/** What an entry says on the calendar. */
+const text = (e: CalendarEntry) =>
+  e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "check_in_due" ? `Check-in due: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title;
 ---
 <AppLayout title="Calendar">
-  <PageHeader title={monthLabel(m)} subtitle="Jobs, contract visits, consultations, flower-ordering days and time off.">
+  <PageHeader title={monthLabel(m)} subtitle="Wedding days, meetings, what falls due, and time off.">
     <a class={buttonVariants({ variant: "outline" })} href={`/calendar?m=${prev}`} aria-label="Previous month">←</a>
     <a class={buttonVariants({ variant: "outline" })} href="/calendar">Today</a>
     <a class={buttonVariants({ variant: "outline" })} href={`/calendar?m=${next}`} aria-label="Next month">→</a>
@@ -41,7 +31,7 @@ const openWork = [
 
   <div class="mb-4 flex flex-wrap gap-4">
     {kinds.map((k) => <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class:list={["size-2.5 rounded-full", KIND_DOT[k]]}></span>{KIND_LABEL[k]}</span>)}
-    <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class="size-2.5 rounded-full border border-kind-wedding"></span>Not booked yet</span>
+    <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class="size-2.5 rounded-full border border-entry-wedding"></span>Not booked yet</span>
   </div>
 
   <div class="hidden md:block overflow-hidden rounded-xl border border-border bg-card">
@@ -57,8 +47,8 @@ const openWork = [
           <div data-date={d} data-off={off ? "" : undefined} class:list={["min-h-28 border-border p-1.5", i % 7 !== 0 && "border-l", i >= 7 && "border-t", out && "bg-muted/40 text-muted-foreground", off && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-muted)_6px_8px)]"]}>
             <div class:list={["mb-1 text-xs", d === t && "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"]}>{Number(d.slice(8))}</div>
             {de.slice(0, 4).map((e) => (
-              <a href={href(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={e.title}>
-                <span class:list={["size-1.5 shrink-0 rounded-full", e.tentative ? "border border-kind-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["truncate", e.tentative && "italic text-muted-foreground"]}>{e.time && `${e.time} `}{e.title}{e.tentative && " (not booked)"}</span>
+              <a href={href(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={text(e)}>
+                <span class:list={["size-1.5 shrink-0 rounded-full", e.tentative ? "border border-entry-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["truncate", e.tentative && "italic text-muted-foreground"]}>{e.time && `${e.time} `}{text(e)}{e.tentative && " (not booked)"}</span>
               </a>
             ))}
             {de.length > 4 && <div class="px-0.5 text-xs text-muted-foreground">+{de.length - 4} more</div>}
@@ -73,7 +63,7 @@ const openWork = [
       {monthEntries.length === 0 ? <Empty message="Nothing this month." /> : (
         <ul class="divide-y divide-border">
           {monthEntries.map((e) => (
-            <li><a href={href(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", e.tentative ? "border border-kind-wedding" : KIND_DOT[e.kind]]}></span><span class="text-sm">{e.title}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span></a></li>
+            <li><a href={href(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", e.tentative ? "border border-entry-wedding" : KIND_DOT[e.kind]]}></span><span class="text-sm">{text(e)}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span></a></li>
           ))}
         </ul>
       )}
@@ -82,7 +72,7 @@ const openWork = [
 
   <div class="mt-6 grid gap-4 lg:grid-cols-2">
   <Panel title="Time off" id="time-off" mobileClosed note={upcomingOff.length ? `${upcomingOff.length} coming up` : undefined}>
-    <p class="mb-3 text-sm text-muted-foreground">Block out days such as a holiday. They show on the calendar for planning; work can still be booked on them.</p>
+    <p class="mb-3 text-sm text-muted-foreground">Block out days such as a holiday. They show on the calendar for planning; a wedding can still be booked on them.</p>
     {upcomingOff.length > 0 && (
       <ul class="mb-3 divide-y divide-border" data-time-off>
         {upcomingOff.map((o) => (
@@ -101,19 +91,5 @@ const openWork = [
     </form>
   </Panel>
 
-  <Panel title="Add a consultation" mobileClosed>
-    {book.clients.length === 0 ? <Empty message="Add a client first." /> : (
-      <form method="post" action={actions.consultations.add} class="grid gap-3 sm:grid-cols-2">
-        <div><label class="label" for="clientId">Client</label><select class="field" id="clientId" name="clientId" required><option value="">Choose…</option>{book.clients.map((c) => <option value={c.id}>{c.name}</option>)}</select></div>
-        <div><label class="label" for="work">Job or contract (optional)</label><select class="field" id="work" name="work"><option value="">None</option>{openWork.map((w) => <option value={w.value}>{w.label}</option>)}</select></div>
-        <div><label class="label" for="mode">How</label><select class="field" id="mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
-        <div><label class="label" for="date">Date</label><input class="field" id="date" name="date" type="date" required value={addDays(t, 7)} /></div>
-        <div><label class="label" for="time">Time</label><input class="field" id="time" name="time" type="time" value="10:00" /></div>
-        <div class="sm:col-span-2"><label class="label" for="title">What</label><input class="field" id="title" name="title" value="Wedding consultation" /></div>
-        <div class="sm:col-span-2"><label class="label" for="notes">Notes</label><textarea class="field" id="notes" name="notes" rows="3" placeholder="Palette, flowers they love or dislike, must-haves, venue rules"></textarea></div>
-        <div class="sm:col-span-2"><Button type="submit">Add to calendar</Button></div>
-      </form>
-    )}
-  </Panel>
   </div>
 </AppLayout>

@@ -1,20 +1,29 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createBdd, test as base } from "playwright-bdd";
 
-/** What a scenario remembers between steps: the Job (or Contract) it is working on, and a Contract a Job was added to. */
-type World = { jobUrl: string | null; clientName: string | null; jobTitle: string | null; contractUrl: string | null };
+/** What a scenario remembers between steps: the Enquiry and Wedding it is working on, and the couple's name. */
+type World = { enquiryUrl: string | null; weddingUrl: string | null; clientName: string | null; title: string | null };
 
 export const test = base.extend<{ world: World }>({
-  world: async ({}, use) => use({ jobUrl: null, clientName: null, jobTitle: null, contractUrl: null }),
+  world: async ({}, use) => use({ enquiryUrl: null, weddingUrl: null, clientName: null, title: null }),
 });
 export const { Given, When, Then } = createBdd(test);
 export { expect };
 
-/** Opens the Job the scenario is working on. */
-export async function openJob(page: Page, world: World) {
-  if (!world.jobUrl) throw new Error("No job yet: create one first.");
-  await page.goto(world.jobUrl);
+/** Opens the Wedding the scenario is working on. */
+export async function openWedding(page: Page, world: World) {
+  if (!world.weddingUrl) throw new Error("No wedding yet: add or convert one first.");
+  await page.goto(world.weddingUrl);
 }
+
+/** Opens the Enquiry the scenario is working on. */
+export async function openEnquiry(page: Page, world: World) {
+  if (!world.enquiryUrl) throw new Error("No enquiry yet: add one first.");
+  await page.goto(world.enquiryUrl);
+}
+
+/** The current page's path, to remember a record by. */
+export const here = (page: Page) => new URL(page.url()).pathname;
 
 /**
  * Clicks a button that posts a form and waits for the page the post leads to. Returns the
@@ -35,3 +44,7 @@ export async function submit(page: Page, button: Locator) {
   const error = await trySubmit(page, button);
   if (error) throw new Error(`The app said: ${error}`);
 }
+
+/** A Panel on the page, found by its heading. */
+export const panel = (page: Page, title: string) =>
+  page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });

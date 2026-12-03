@@ -50,7 +50,7 @@ const insights = await insightsSummary();
       {sampleData && (
       <Panel title="Sample data" mobileClosed>
         <div id="sample-data"></div>
-        <p class="text-sm text-muted-foreground mb-4">Fill the app with believable clients, jobs and invoices dated around today, or wipe everything. Both replace every record.</p>
+        <p class="text-sm text-muted-foreground mb-4">Fill the app with believable enquiries, weddings, meetings and invoices dated around today, or wipe everything. Both replace every record.</p>
         <form method="post" action={actions.settings.loadSample} class="space-y-3">
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" value="yes" class="mt-1 size-4" required /> I understand this replaces every record</label>
           <div class="flex flex-wrap gap-2">

@@ -2,6 +2,10 @@
 
 The back office for Isabloom, a one-person florist. It is an Astro (server) app on Cloudflare Workers, with D1 through Drizzle and the business rules in `src/core`.
 
+- **One user**: this CRM is built for Verity and her business alone: one CRM, one user, her workflow, everything in one place. Never generalise a concept so others could use it; catering for other users makes the concepts too generic.
+- **Scope**: weddings only, from Enquiry to done (ADR 0007). Contracts, events and one-off orders were cut and come back later as their own contexts.
+- **Record first, automate later**: the app records what the Florist does and may ask "Move to …?" after a key action, but never moves or books anything by itself until her patterns are known.
+
 - **Language**: `CONTEXT.md` is the one glossary. Use its terms in code, page copy, specs and commits. Skill: `domain-language`.
 - **Decisions**: `docs/adr/`. ADR 0003 governs most changes: the core computes every status and amount, and pages only display them. Skill: `core-first`.
 - **Insights**: `src/insights` is a separate context (ADR 0004). It reads the book; nothing in the book reads it.
