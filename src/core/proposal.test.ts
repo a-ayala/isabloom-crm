@@ -5,13 +5,13 @@ const bouquet: ProposalSection = {
   title: "Bridal bouquet",
   description: "Loose garden style",
   options: [
-    { label: "Large", description: "Roses and sweet peas", pricePence: 15000 },
-    { label: "Extra large", description: "With trailing foliage", pricePence: 20000 },
+    { description: "Roses and sweet peas", pricePence: 15000 },
+    { description: "With trailing foliage", pricePence: 20000 },
   ],
   chosen: null,
 };
 const palette: ProposalSection = { title: "Palette", description: "Peach and cream", options: [], chosen: null };
-const arch: ProposalSection = { title: "Ceremony arch", description: "", options: [{ label: "Arch", description: "", pricePence: 60000 }], chosen: null };
+const arch: ProposalSection = { title: "Ceremony arch", description: "", options: [{ description: "", pricePence: 60000 }], chosen: null };
 const fees = [
   { label: "Travel", pricePence: 4500 },
   { label: "Set-up and breakdown", pricePence: 12000 },

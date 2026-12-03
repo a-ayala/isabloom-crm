@@ -10,8 +10,8 @@ Feature: Invoices carry the money for each couple
     And a couple for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
     And the couple's proposal is started
     And I add a section "Flowers" with options:
-      | option     | price |
-      | Everything | 4000  |
+      | price |
+      | 4000  |
     And the proposal is saved
 
   Scenario: A deposit is sent through Stripe and paid, and the couple stays where I filed them

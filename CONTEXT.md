@@ -112,11 +112,11 @@ The one Entry per Couple that describes the flowers and the price. It is living:
 _Avoid_: Quote, estimate
 
 **Section**:
-A titled part of a Proposal with a description and up to several priced Options, such as a Bridal bouquet offered as Large or Extra large. A Section with no Options only describes, such as the palette.
+A titled part of a Proposal with a description and up to several Options, such as a Bridal bouquet at £150 for a large one or £200 for an extra large one. A Section with no Options only describes, such as the palette.
 _Avoid_: Line item, block
 
 **Option**:
-One priced choice within a Section, with a quantity. When a Section has several, the one the couple chooses counts toward the total.
+A price within a Section, with a description when it needs one, such as £100 for a small bouquet. A Section with one Option usually needs no description. When a Section has several, the one the couple chooses counts toward the total.
 _Avoid_: Variant, tier
 
 **Fee**:

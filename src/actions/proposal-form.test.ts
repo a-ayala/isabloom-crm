@@ -11,10 +11,10 @@ describe("proposal editor form", () => {
   it("reads sections with options, the chosen option, and fees, dropping blank rows", () => {
     const f = form({
       s0_title: "Bridal bouquet", s0_desc: "Loose", s0_chosen: "1",
-      s0_o0_label: "Large", s0_o0_desc: "", s0_o0_price: "150",
-      s0_o1_label: "Extra large", s0_o1_desc: "Trailing", s0_o1_price: "£200",
-      s0_o2_label: "", s0_o2_desc: "", s0_o2_price: "",
-      s1_title: "", s1_desc: "", s1_o0_label: "", s1_o0_desc: "", s1_o0_price: "",
+      s0_o0_price: "150", s0_o0_desc: "",
+      s0_o1_price: "£200", s0_o1_desc: "Extra large, trailing",
+      s0_o2_price: "", s0_o2_desc: "",
+      s1_title: "", s1_desc: "", s1_o0_price: "", s1_o0_desc: "",
       s2_title: "Old idea", s2_desc: "x", s2_remove: "1",
       f0_label: "Travel", f0_price: "45", f1_label: "", f1_price: "",
     });
@@ -22,8 +22,8 @@ describe("proposal editor form", () => {
       sections: [{
         title: "Bridal bouquet", description: "Loose", chosen: 1,
         options: [
-          { label: "Large", description: "", pricePence: 15000 },
-          { label: "Extra large", description: "Trailing", pricePence: 20000 },
+          { description: "", pricePence: 15000 },
+          { description: "Extra large, trailing", pricePence: 20000 },
         ],
       }],
       fees: [{ label: "Travel", pricePence: 4500 }],
@@ -35,14 +35,19 @@ describe("proposal editor form", () => {
     const f = form({
       s0_title: "Old idea", s0_desc: "x", s0_remove: "1",
       s1_title: "", s1_desc: "",
-      s2_title: "Arch", s2_desc: "", s2_o0_label: "Arch", s2_o0_price: "0.00",
+      s2_title: "Arch", s2_desc: "", s2_o0_price: "0.00", s2_o0_desc: "",
     });
     const r = readProposalForm(f);
     expect(r.postedAt).toEqual([2]);
     expect(r.sections[0]!.options[0]!.pricePence).toBe(0);
   });
 
-  it("asks for a price on every option", () => {
-    expect(() => readProposalForm(form({ s0_title: "Arch", s0_desc: "", s0_o0_label: "Arch", s0_o0_price: "" }))).toThrow(/price/);
+  it("keeps an option that is only a price", () => {
+    const r = readProposalForm(form({ s0_title: "Arch", s0_desc: "", s0_o0_price: "600", s0_o0_desc: "" }));
+    expect(r.sections[0]!.options).toEqual([{ description: "", pricePence: 60000 }]);
+  });
+
+  it("asks for a price on an option that is only described", () => {
+    expect(() => readProposalForm(form({ s0_title: "Arch", s0_desc: "", s0_o0_price: "", s0_o0_desc: "Full arch" }))).toThrow('Give "Full arch" in Arch a price.');
   });
 });

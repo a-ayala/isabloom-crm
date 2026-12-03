@@ -15,7 +15,7 @@ const { s, section = { title: "", description: "", options: [], chosen: null }, 
 const pounds = (p: number) => (p / 100).toFixed(2);
 const saved = !!(section.title || section.description);
 // A saved option always has a price, £0 included; the blank row of a new section has none.
-const options = section.options.length ? section.options.map((o) => ({ ...o, price: pounds(o.pricePence) })) : [{ label: "", description: "", price: "" }];
+const options = section.options.length ? section.options.map((o) => ({ ...o, price: pounds(o.pricePence) })) : [{ description: "", price: "" }];
 ---
 <Panel title={section.title || "New section"}>
   <span slot="action" class="text-sm text-muted-foreground num" data-price>{saved ? sectionPriceLabel(price ?? null) : ""}</span>
@@ -25,9 +25,9 @@ const options = section.options.length ? section.options.map((o) => ({ ...o, pri
       <div><label class="label" for={`s${s}_desc`}>Description</label><textarea class="field" id={`s${s}_desc`} name={`s${s}_desc`} rows="2" data-rich>{section.description}</textarea></div>
     </div>
     <fieldset>
-      <legend class="label">Options and prices. Leave the price off a section that only describes, such as the palette. With several options, pick the one the couple chose.</legend>
+      <legend class="label">Options: a price, and a description if it helps. Leave the price off a section that only describes, such as the palette. With several options, pick the one the couple chose.</legend>
       <div class="space-y-2" data-options>
-        {options.map((o, j) => <ProposalOptionRow s={s} o={j} label={o.label} description={o.description} price={o.price} chosen={section.chosen === j} />)}
+        {options.map((o, j) => <ProposalOptionRow s={s} o={j} description={o.description} price={o.price} chosen={section.chosen === j} />)}
       </div>
       <button type="button" class="mt-2 text-sm font-medium text-accent-foreground hover:underline" data-add-option>+ Add an option</button>
     </fieldset>
