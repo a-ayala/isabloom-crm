@@ -1,7 +1,8 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import Sheet from "@/components/papers/Sheet.astro";
-import { PAPER_BAND } from "@/components/app/folder-tone";
+import BinderPage from "@/components/entries/BinderPage.astro";
+import Sheet from "@/components/entries/Sheet.astro";
+import { ENTRY_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { loadBook, loadBinder } from "@/app";
@@ -15,13 +16,15 @@ const id = Astro.params.id!;
 const book = await loadBook(store());
 const w = book.couples.find((x) => x.id === id);
 if (!w) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
-const { daySheet } = await loadBinder(store(), id);
+const binder = await loadBinder(store(), id);
+const { daySheet } = binder;
 const customRows = [...(daySheet?.customDetails ?? []), { label: "", value: "" }, { label: "", value: "" }];
 const row = "grid gap-1 border-b border-dashed border-border py-3 @md:grid-cols-[11rem_minmax(0,1fr)] @md:items-center @md:gap-4";
 const bare = "field border-transparent bg-transparent shadow-none hover:border-border focus:border-border";
 ---
 <AppLayout title={`${w.names}: the day`} crumbs={binderCrumbs(w, { href: `/couples/${id}/day`, label: "Day sheet" })}>
-  <Sheet kind="Day sheet" band={PAPER_BAND.day}>
+  <BinderPage coupleId={id} entries={binder.entries} valuePence={binder.valuePence}>
+  <Sheet kind="Day sheet" band={ENTRY_BAND.day}>
     <form method="post" action={actions.couples.saveDay} data-section="day">
       <input type="hidden" name="coupleId" value={id} />
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Day sheet</p>
@@ -57,8 +60,8 @@ const bare = "field border-transparent bg-transparent shadow-none hover:border-b
 
       <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Save the day</Button>
-        <a href={`/couples/${id}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
       </div>
     </form>
   </Sheet>
+  </BinderPage>
 </AppLayout>

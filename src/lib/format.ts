@@ -1,4 +1,4 @@
-import type { EntryKind, Folder, InvoiceKind, InvoiceState, IsoDate, LostReason, MeetingFormat, MeetingPurpose, PaperKind, Source } from "@/core";
+import type { CalendarKind, Folder, InvoiceKind, InvoiceState, IsoDate, LostReason, MeetingFormat, MeetingPurpose, EntryKind, Source } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -45,18 +45,16 @@ export const PURPOSE_LABEL: Record<MeetingPurpose, string> = {
 
 export const FORMAT_LABEL: Record<MeetingFormat, string> = { call: "Call", venue: "At the venue" };
 
-export const KIND_LABEL: Record<EntryKind, string> = {
+export const KIND_LABEL: Record<CalendarKind, string> = {
   wedding: "Wedding",
   meeting: "Meeting",
-  check_in_due: "Check-in due",
   final_due: "Final balance due",
   off: "Time off",
 };
-export const KIND_DOT: Record<EntryKind, string> = {
-  wedding: "bg-entry-wedding",
-  meeting: "bg-entry-meeting",
-  check_in_due: "bg-entry-wedding/50",
-  final_due: "bg-entry-money",
+export const KIND_DOT: Record<CalendarKind, string> = {
+  wedding: "bg-calendar-wedding",
+  meeting: "bg-calendar-meeting",
+  final_due: "bg-calendar-money",
   off: "bg-muted-foreground/40",
 };
 
@@ -82,7 +80,7 @@ export const INVOICE_KIND_LABEL: Record<InvoiceKind, string> = {
 
 /** The Folders' names: the drawers of Verity's filing cabinet (ADR 0009). */
 export const FOLDER_LABEL: Record<Folder, string> = {
-  enquiring: "Enquiring",
+  enquiries: "Enquiries",
   prospect: "Prospect",
   booked: "Booked",
   done: "Done",
@@ -91,19 +89,29 @@ export const FOLDER_LABEL: Record<Folder, string> = {
 
 /** One line under a Folder's name when it is open. */
 export const FOLDER_BLURB: Record<Folder, string> = {
-  enquiring: "Couples who have got in touch, newest first. There may not be much on file yet.",
+  enquiries: "Couples who have got in touch, newest first. There may not be much on file yet.",
   prospect: "Couples who are keen, soonest wedding first.",
   booked: "Couples with the date booked, soonest first.",
   done: "Weddings that have happened, most recent first.",
   lost: "Couples who didn't go ahead, most recent first.",
 };
 
-/** What each kind of Paper is called. */
-export const PAPER_LABEL: Record<PaperKind, string> = {
+/** What each kind of Entry is called. */
+export const ENTRY_LABEL: Record<EntryKind, string> = {
   enquiry: "Enquiry",
   note: "Note",
   proposal: "Proposal",
   invoice: "Invoice",
   day: "Day sheet",
   link: "Link",
+};
+
+/** A kind of Entry when there may be more than one, as the binder's filter names it. */
+export const ENTRY_PLURAL: Record<EntryKind, string> = {
+  enquiry: "Enquiry",
+  note: "Notes",
+  proposal: "Proposal",
+  invoice: "Invoices",
+  day: "Day sheet",
+  link: "Links",
 };

@@ -1,5 +1,5 @@
 Feature: I keep as many notes as I like in a couple's binder
-  A note is a sheet of paper in the binder: a title and whatever I write. I can start
+  A note is an entry in the binder: a title and whatever I write. I can start
   one at any time, come back to it, and throw it away.
 
   Background:

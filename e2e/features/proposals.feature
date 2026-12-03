@@ -87,12 +87,11 @@ Feature: Proposals are built from priced sections and save as you type
     When I reload the page
     Then the proposal total is "£600.00"
 
-  Scenario: A change after the proposal was sent still changes the couple's value
+  Scenario: A later change to the proposal still changes the couple's value
     When I add a section "Ceremony arch" with options:
       | option | price |
       | Arch   | 600   |
     And the proposal is saved
-    And I mark the proposal sent
     And I open the proposal
     And I add a fee "Travel" of "45"
     Then the proposal total is "£645.00"

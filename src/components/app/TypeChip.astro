@@ -1,8 +1,8 @@
 ---
-import type { EntryKind } from "@/core";
+import type { CalendarKind } from "@/core";
 import { KIND_DOT, KIND_LABEL } from "@/lib/format";
 interface Props {
-  kind: EntryKind;
+  kind: CalendarKind;
   label?: string;
 }
 const { kind, label } = Astro.props;

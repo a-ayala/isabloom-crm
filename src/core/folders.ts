@@ -41,14 +41,14 @@ const soonest = (a: { date: IsoDate | null }, b: { date: IsoDate | null }) =>
 const newest = (a: { createdAt: string }, b: { createdAt: string }) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
 
 /**
- * Every Folder with the Couples filed in it and its figures. Enquiring is newest first, like a
+ * Every Folder with the Couples filed in it and its figures. Enquiries is newest first, like a
  * pile of post; Done and Lost are most recent first; the rest are soonest first with undated
  * ones last.
  */
 export function studioFolders(book: FolderBook): { folder: Folder; couples: BinderInFolder[]; figures: FolderFigures }[] {
   return FOLDERS.map((folder) => {
     const at = book.couples.filter((c) => c.folder === folder);
-    const sorted = folder === "enquiring" ? at.toSorted(newest) : folder === "done" || folder === "lost" ? at.toSorted(soonest).toReversed() : at.toSorted(soonest);
+    const sorted = folder === "enquiries" ? at.toSorted(newest) : folder === "done" || folder === "lost" ? at.toSorted(soonest).toReversed() : at.toSorted(soonest);
     const couples = sorted.map(
       (c): BinderInFolder => ({
         id: c.id,

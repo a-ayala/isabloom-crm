@@ -47,14 +47,14 @@
   --peach: #e2a983;
   --rose: #464d3c; /* text accent (kept for existing class names) */
   --steel: #6f8290;
-  /* Calendar entry colours: earthy, from the same family, used for dots and marks only */
-  --entry-wedding: #c08466;
-  --entry-meeting: #8f7489;
-  --entry-money: #c4a15a;
+  /* Calendar colours: earthy, from the same family, used for dots and marks only */
+  --calendar-wedding: #c08466;
+  --calendar-meeting: #8f7489;
+  --calendar-money: #c4a15a;
   /* Folders on the Studio (ADR 0008): kraft, linen, blush, sage and stone, each a face and a
      darker tab. Ink text clears 4.5:1 on every one. */
-  --folder-enquiring: #e6d6b4;
-  --folder-enquiring-tab: #d9c79f;
+  --folder-enquiries: #e6d6b4;
+  --folder-enquiries-tab: #d9c79f;
   --folder-prospect: #efd9cc;
   --folder-prospect-tab: #e3c6b5;
   --folder-booked: #c3caae;
@@ -73,9 +73,9 @@
   --color-peach: var(--peach);
   --color-rose: var(--rose);
   --color-steel: var(--steel);
-  --color-entry-wedding: var(--entry-wedding);
-  --color-entry-meeting: var(--entry-meeting);
-  --color-entry-money: var(--entry-money);
+  --color-calendar-wedding: var(--calendar-wedding);
+  --color-calendar-meeting: var(--calendar-meeting);
+  --color-calendar-money: var(--calendar-money);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -106,8 +106,8 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --color-folder-enquiring: var(--folder-enquiring);
-  --color-folder-enquiring-tab: var(--folder-enquiring-tab);
+  --color-folder-enquiries: var(--folder-enquiries);
+  --color-folder-enquiries-tab: var(--folder-enquiries-tab);
   --color-folder-prospect: var(--folder-prospect);
   --color-folder-prospect-tab: var(--folder-prospect-tab);
   --color-folder-booked: var(--folder-booked);

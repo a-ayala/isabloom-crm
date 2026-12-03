@@ -9,16 +9,18 @@ export interface DateRange {
   to: IsoDate;
 }
 
-/** A wedding day, a Meeting, a reminder that a check-in or the Final balance is due, or Time off. */
-export type EntryKind = "wedding" | "meeting" | "check_in_due" | "final_due" | "off";
+/** On the calendar: a wedding day, a Meeting, a reminder that the Final balance is due, or Time off. */
+export type CalendarKind = "wedding" | "meeting" | "final_due" | "off";
 
-export interface CalendarEntry {
+export interface CalendarItem {
   date: IsoDate;
   time?: string;
-  kind: EntryKind;
+  kind: CalendarKind;
   /** The Couple's names, or Time off's note. */
   title: string;
   coupleId?: string;
+  /** A Meeting's own id, so it opens the Meeting rather than the binder. */
+  meetingId?: string;
   purpose?: MeetingPurpose;
   /** A wedding day pencilled in but not yet booked. */
   tentative?: true;
@@ -32,6 +34,7 @@ export interface CalendarCouple {
 }
 
 export interface CalendarMeeting {
+  id: string;
   coupleId: string;
   purpose: MeetingPurpose;
   date: IsoDate;
@@ -51,7 +54,7 @@ export function checkTimeOff(t: { from: IsoDate; to: IsoDate }): void {
   if (t.to < t.from) refuse("Time off must end on or after its first day.");
 }
 
-/** Months before a booked wedding that the Pre-wedding check-in and the Final balance fall. */
+/** Months before a booked wedding that the Final balance falls. */
 export const MONTHS_BEFORE = 1;
 
 export interface CalendarInput {
@@ -64,13 +67,13 @@ export interface CalendarInput {
 /**
  * Everything on the Florist's calendar in a range: wedding days (pencilled in for Prospects,
  * booked for Booked and Done), Meetings, and Time off. A Booked wedding still to come also
- * shows, a month before the day, that its Pre-wedding check-in is due (until one is booked)
- * and that its Final balance is due (until one is invoiced). Enquiring and Lost Couples' days
- * are left out: asking about a date doesn't pencil it in.
+ * shows, a month before the day, that its Final balance is due (until one is invoiced). A
+ * Pre-wedding check-in shows only once the Florist adds it as a Meeting. The days of Couples in
+ * Enquiries and Lost are left out: asking about a date doesn't pencil it in.
  */
-export function calendarEntries(input: CalendarInput, range: DateRange): CalendarEntry[] {
-  const out: CalendarEntry[] = [];
-  const add = (e: CalendarEntry) => e.date >= range.from && e.date <= range.to && out.push(e);
+export function calendarItems(input: CalendarInput, range: DateRange): CalendarItem[] {
+  const out: CalendarItem[] = [];
+  const add = (e: CalendarItem) => e.date >= range.from && e.date <= range.to && out.push(e);
   const titles = new Map(input.couples.map((w) => [w.id, w.names]));
 
   for (const off of input.timeOff ?? []) {
@@ -80,11 +83,10 @@ export function calendarEntries(input: CalendarInput, range: DateRange): Calenda
   }
 
   for (const w of input.couples) {
-    if (!w.date || w.folder === "enquiring" || w.folder === "lost") continue;
+    if (!w.date || w.folder === "enquiries" || w.folder === "lost") continue;
     const booked = isBooked(w);
     if (w.folder === "booked") {
       const before = addMonths(w.date, -MONTHS_BEFORE);
-      if (!input.meetings.some((m) => m.coupleId === w.id && m.purpose === "check_in")) add({ date: before, kind: "check_in_due", title: w.names, coupleId: w.id });
       if (!input.invoices.some((i) => i.coupleId === w.id && i.kind === "final" && i.status !== "void")) add({ date: before, kind: "final_due", title: w.names, coupleId: w.id });
     }
     add({ date: w.date, kind: "wedding", title: w.names, coupleId: w.id, ...(booked ? {} : { tentative: true as const }) });
@@ -93,7 +95,7 @@ export function calendarEntries(input: CalendarInput, range: DateRange): Calenda
   for (const m of input.meetings) {
     const title = titles.get(m.coupleId);
     if (title == null) continue;
-    add({ date: m.date, ...(m.time ? { time: m.time } : {}), kind: "meeting", purpose: m.purpose, title, coupleId: m.coupleId });
+    add({ date: m.date, ...(m.time ? { time: m.time } : {}), kind: "meeting", purpose: m.purpose, title, coupleId: m.coupleId, meetingId: m.id });
   }
 
   return out
@@ -103,9 +105,9 @@ export function calendarEntries(input: CalendarInput, range: DateRange): Calenda
 }
 
 /** The calendar for the next `days` days from today, and how many weddings and meetings are in it. */
-export function comingUp(input: CalendarInput, today: IsoDate, days: number): { entries: CalendarEntry[]; count: number } {
-  const entries = calendarEntries(input, { from: today, to: addDays(today, days - 1) });
-  return { entries, count: entries.filter((e) => e.kind === "wedding" || e.kind === "meeting").length };
+export function comingUp(input: CalendarInput, today: IsoDate, days: number): { items: CalendarItem[]; count: number } {
+  const items = calendarItems(input, { from: today, to: addDays(today, days - 1) });
+  return { items, count: items.filter((e) => e.kind === "wedding" || e.kind === "meeting").length };
 }
 
 /** A month as YYYY-MM, with the month number checked. */

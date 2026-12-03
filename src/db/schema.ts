@@ -1,16 +1,16 @@
 import { sql } from "drizzle-orm";
-import type { CustomDetail, Folder, LostReason, MeetingFormat, MeetingPurpose, PaperKind, ProposalFee, ProposalSection, Source } from "@/core";
+import type { CustomDetail, Folder, LostReason, MeetingFormat, MeetingPurpose, EntryKind, ProposalFee, ProposalSection, Source } from "@/core";
 import { integer, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Money is stored as whole pence. Dates are ISO strings: YYYY-MM-DD for calendar dates,
 // full ISO timestamps for moments. Times of day are HH:MM.
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
-// A kind's record shares its Paper's id, and goes when the Paper does.
-const paperId = () =>
+// A kind's record shares its Entry's id, and goes when the Entry does.
+const entryId = () =>
   text("id")
     .primaryKey()
-    .references(() => papers.id, { onDelete: "cascade" });
+    .references(() => entries.id, { onDelete: "cascade" });
 const madeNow = (name: string) => text(name).notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`);
 const createdAt = () => madeNow("created_at");
 const lostReason = () => text("lost_reason").$type<LostReason>();
@@ -58,29 +58,29 @@ export const couples = sqliteTable(
 
 // Something in a Couple's binder: their Enquiry, a Note, the Proposal, an Invoice, the Day
 // sheet or a Link (ADR 0009). Each kind keeps its facts in its own table, under the same id.
-export const papers = sqliteTable(
-  "papers",
+export const entries = sqliteTable(
+  "entries",
   {
     id: id(),
     coupleId: text("couple_id")
       .notNull()
       .references(() => couples.id, { onDelete: "cascade" }),
-    kind: text("kind").$type<PaperKind>().notNull(),
+    kind: text("kind").$type<EntryKind>().notNull(),
     // The Florist's own title, for Notes and Links. The other kinds are titled by their facts.
     title: text("title"),
     createdAt: createdAt(),
-    // Moved on by the use cases whenever the Paper changes.
+    // Moved on by the use cases whenever the Entry changes.
     updatedAt: madeNow("updated_at"),
   },
-  (t) => [index("papers_couple_idx").on(t.coupleId)],
+  (t) => [index("entries_couple_idx").on(t.coupleId)],
 );
 
 // Their Enquiry: what the couple sent when they got in touch, as received. When it came is
-// its Paper's createdAt.
+// its Entry's createdAt.
 export const enquiries = sqliteTable(
   "enquiries",
   {
-    id: paperId(),
+    id: entryId(),
     coupleId: text("couple_id")
       .notNull()
       .references(() => couples.id, { onDelete: "cascade" }),
@@ -93,7 +93,7 @@ export const enquiries = sqliteTable(
 export const notes = sqliteTable(
   "notes",
   {
-    id: paperId(),
+    id: entryId(),
     coupleId: text("couple_id")
       .notNull()
       .references(() => couples.id, { onDelete: "cascade" }),
@@ -106,7 +106,7 @@ export const notes = sqliteTable(
 export const daySheets = sqliteTable(
   "day_sheets",
   {
-    id: paperId(),
+    id: entryId(),
     coupleId: text("couple_id")
       .notNull()
       .references(() => couples.id, { onDelete: "cascade" }),
@@ -124,7 +124,7 @@ export const daySheets = sqliteTable(
 export const links = sqliteTable(
   "links",
   {
-    id: paperId(),
+    id: entryId(),
     coupleId: text("couple_id")
       .notNull()
       .references(() => couples.id, { onDelete: "cascade" }),
@@ -134,7 +134,7 @@ export const links = sqliteTable(
 );
 
 // A dated conversation with the couple: a call or a visit to the venue. Meetings sit beside a
-// Couple's binder, on its contents page and the calendar, and are not Papers (ADR 0009).
+// Couple's binder, on its contents page and the calendar, and are not Entries (ADR 0009).
 export const meetings = sqliteTable(
   "meetings",
   {
@@ -156,12 +156,10 @@ export const meetings = sqliteTable(
 export const proposals = sqliteTable(
   "proposals",
   {
-    id: paperId(),
+    id: entryId(),
     coupleId: text("couple_id")
       .notNull()
       .references(() => couples.id, { onDelete: "cascade" }),
-    // The day the Florist last sent it to the couple.
-    sentOn: text("sent_on"),
     canvaUrl: text("canva_url"),
     // Headline, taken from the Couple when the Proposal is started.
     names: text("names"),
@@ -179,7 +177,7 @@ export const proposals = sqliteTable(
 export const invoices = sqliteTable(
   "invoices",
   {
-    id: paperId(),
+    id: entryId(),
     number: text("number").notNull().unique(),
     coupleId: text("couple_id")
       .notNull()

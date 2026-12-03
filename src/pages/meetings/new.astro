@@ -1,7 +1,8 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import Sheet from "@/components/papers/Sheet.astro";
-import MeetingFields from "@/components/papers/MeetingFields.astro";
+import BackToBinder from "@/components/entries/BackToBinder.astro";
+import Sheet from "@/components/entries/Sheet.astro";
+import MeetingFields from "@/components/entries/MeetingFields.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { loadBook } from "@/app";
@@ -19,6 +20,8 @@ const meetings = book.meetings.filter((m) => m.coupleId === coupleId);
 const next = meetings.some((m) => m.purpose === "initial_consultation") ? (w.folder === "booked" ? "check_in" : "follow_up") : "initial_consultation";
 ---
 <AppLayout title={`${w.names}: new meeting`} crumbs={binderCrumbs(w, { href: `/meetings/new?couple=${coupleId}`, label: "New meeting" })}>
+  <BackToBinder coupleId={coupleId} />
+  <div class="mt-5">
   <Sheet kind="Meeting" band="bg-folder-prospect-tab">
     <form method="post" action={actions.meetings.add} data-section="new-meeting">
       <input type="hidden" name="coupleId" value={coupleId} />
@@ -27,8 +30,8 @@ const next = meetings.some((m) => m.purpose === "initial_consultation") ? (w.fol
       <MeetingFields purpose={next} format="call" date={addDays(today(), 7)} time="10:00" notes={null} />
       <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Add meeting</Button>
-        <a href={`/couples/${coupleId}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
       </div>
     </form>
   </Sheet>
+  </div>
 </AppLayout>

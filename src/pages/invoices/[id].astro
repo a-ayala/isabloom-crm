@@ -1,10 +1,11 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import Sheet from "@/components/papers/Sheet.astro";
-import { PAPER_BAND } from "@/components/app/folder-tone";
+import BinderPage from "@/components/entries/BinderPage.astro";
+import Sheet from "@/components/entries/Sheet.astro";
+import { ENTRY_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { loadBook } from "@/app";
+import { loadBinder, loadBook } from "@/app";
 import { invoiceActions, invoiceState } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { INVOICE_KIND_LABEL, INVOICE_STATE_LABEL, longDate, money, today } from "@/lib/format";
@@ -21,6 +22,7 @@ if (!i || !w) return Astro.redirect("/invoices?error=That+invoice+no+longer+exis
 const state = invoiceState(i, today());
 const can = invoiceActions(i.status);
 const standIn = payments().standIn;
+const binder = await loadBinder(store(), w.id);
 const stamp: Record<typeof state, string> = {
   draft: "text-muted-foreground border-muted-foreground",
   unpaid: "text-steel border-steel",
@@ -30,7 +32,8 @@ const stamp: Record<typeof state, string> = {
 };
 ---
 <AppLayout title={`Invoice ${i.number}`} crumbs={binderCrumbs(w, { href: `/invoices/${id}`, label: `Invoice ${i.number}` })}>
-  <Sheet kind="Invoice" band={PAPER_BAND.invoice}>
+  <BinderPage coupleId={w.id} entries={binder.entries} valuePence={binder.valuePence}>
+  <Sheet kind="Invoice" band={ENTRY_BAND.invoice}>
     <div class="relative" data-invoice={i.number}>
       <span class:list={["absolute top-0 right-0 rotate-[-8deg] rounded-md border-2 px-3 py-1 font-display text-xl font-semibold uppercase tracking-[0.12em]", stamp[state]]} data-invoice-state>{INVOICE_STATE_LABEL[state]}</span>
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Invoice</p>
@@ -50,7 +53,6 @@ const stamp: Record<typeof state, string> = {
       </table>
       {i.stripeInvoiceId && <p class="mt-6 text-xs text-muted-foreground">Stripe {i.stripeUrl ? <a class="underline" href={i.stripeUrl}>{i.stripeInvoiceId}</a> : i.stripeInvoiceId}{standIn && " (stand-in)"}</p>}
     </div>
-    <a slot="after" href={`/couples/${w.id}`} class="mr-auto text-sm text-accent-foreground hover:underline">Back to the binder</a>
     {can.includes("sent") && (
       <form slot="after" method="post" action={actions.invoices.send}>
         <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
@@ -80,4 +82,5 @@ const stamp: Record<typeof state, string> = {
       </form>
     )}
   </Sheet>
+  </BinderPage>
 </AppLayout>

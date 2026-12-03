@@ -4,11 +4,11 @@ import type { InvoiceKind } from "./money";
 import { refuse } from "./refusal";
 
 /**
- * The kinds of Paper in a Couple's binder (ADR 0009). Each kind keeps its own facts and rules
- * in its own record, sharing its Paper's id. More kinds, such as files or inspiration, can come later.
+ * The kinds of Entry in a Couple's binder (ADR 0009). Each kind keeps its own facts and rules
+ * in its own record, sharing its Entry's id. More kinds, such as files or inspiration, can come later.
  */
-export const PAPER_KINDS = ["enquiry", "note", "proposal", "invoice", "day", "link"] as const;
-export type PaperKind = (typeof PAPER_KINDS)[number];
+export const ENTRY_KINDS = ["enquiry", "note", "proposal", "invoice", "day", "link"] as const;
+export type EntryKind = (typeof ENTRY_KINDS)[number];
 
 /** A Note's title: what the Florist called it, or "Untitled note". */
 export const noteTitle = (title: string | null) => title?.trim() || "Untitled note";
@@ -31,47 +31,47 @@ export function linkUrl(typed: string): string {
 /** A Link's title: what the Florist called it, or the site it points to. */
 export const linkTitle = (title: string | null, url: string) => title?.trim() || new URL(url).hostname.replace(/^www\./, "");
 
-/** Every Paper's envelope: whose binder it is in, its kind, and when it was made and last changed. */
-export interface Paper {
+/** Every Entry's envelope: whose binder it is in, its kind, and when it was made and last changed. */
+export interface Entry {
   id: string;
   coupleId: string;
-  kind: PaperKind;
+  kind: EntryKind;
   /** The Florist's own title, for Notes and Links. The other kinds are titled by their facts. */
   title: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
-/** The Papers and each kind's records, which share their Paper's id. */
-export interface PaperBook {
-  papers: readonly Paper[];
+/** The Entries and each kind's records, which share their Entry's id. */
+export interface EntryBook {
+  entries: readonly Entry[];
   enquiries: readonly { id: string; message: string | null }[];
   notes: readonly { id: string; body: string | null }[];
-  proposals: readonly { id: string; sentOn: IsoDate | null }[];
+  proposals: readonly { id: string }[];
   invoices: readonly { id: string; number: string; kind: InvoiceKind; status: InvoiceStatus; amountPence: number; dueOn: IsoDate | null }[];
   daySheets: readonly { id: string; ceremonyTime: string | null }[];
   links: readonly { id: string; url: string }[];
 }
 
 type Envelope = { id: string; createdAt: string; updatedAt: string };
-export type BinderPaper = Envelope &
+export type BinderEntry = Envelope &
   (
     | { kind: "enquiry"; message: string | null }
     | { kind: "note"; title: string; body: string | null }
-    | { kind: "proposal"; sentOn: IsoDate | null }
+    | { kind: "proposal" }
     | { kind: "invoice"; number: string; invoiceKind: InvoiceKind; status: InvoiceStatus; amountPence: number; dueOn: IsoDate | null }
     | { kind: "day"; ceremonyTime: string | null }
     | { kind: "link"; title: string; url: string }
   );
 
 /**
- * The Papers in a Couple's binder, in the order they were made, so the binder reads as their
+ * The Entries in a Couple's binder, in the order they were made, so the binder reads as their
  * story: the enquiry, notes, the proposal, the invoices, the day. Each comes with its kind's
  * facts. A void Invoice stays, so nothing silently disappears.
  */
-export function binderPapers(coupleId: string, book: PaperBook): BinderPaper[] {
-  const out: BinderPaper[] = [];
-  const mine = book.papers.filter((p) => p.coupleId === coupleId).toSorted((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+export function binderEntries(coupleId: string, book: EntryBook): BinderEntry[] {
+  const out: BinderEntry[] = [];
+  const mine = book.entries.filter((p) => p.coupleId === coupleId).toSorted((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
   for (const p of mine) {
     const envelope = { id: p.id, createdAt: p.createdAt, updatedAt: p.updatedAt };
     const of = <R extends { id: string }>(rows: readonly R[]) => rows.find((r) => r.id === p.id);
@@ -88,7 +88,7 @@ export function binderPapers(coupleId: string, book: PaperBook): BinderPaper[] {
       }
       case "proposal": {
         const r = of(book.proposals);
-        if (r) out.push({ ...envelope, kind: "proposal", sentOn: r.sentOn });
+        if (r) out.push({ ...envelope, kind: "proposal" });
         break;
       }
       case "invoice": {
@@ -109,4 +109,21 @@ export function binderPapers(coupleId: string, book: PaperBook): BinderPaper[] {
     }
   }
   return out;
+}
+
+/** A kind of Entry the binder holds, and how many of it. */
+export interface KindInBinder {
+  kind: EntryKind;
+  count: number;
+}
+
+/**
+ * The binder's Entries as the Florist asks to see them: the kinds it holds (in the usual order of
+ * kinds, so the filter doesn't jump about), and its Entries, only of one kind when she picks one.
+ * A kind the binder doesn't hold, or a made-up one, shows them all.
+ */
+export function filterBinder(entries: readonly BinderEntry[], asked: string | null): { kinds: KindInBinder[]; kind: EntryKind | null; shown: BinderEntry[] } {
+  const kinds = ENTRY_KINDS.map((kind) => ({ kind, count: entries.filter((e) => e.kind === kind).length })).filter((k) => k.count > 0);
+  const kind = kinds.find((k) => k.kind === asked)?.kind ?? null;
+  return { kinds, kind, shown: kind ? entries.filter((e) => e.kind === kind) : [...entries] };
 }

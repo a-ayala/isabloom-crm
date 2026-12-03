@@ -1,7 +1,7 @@
-Feature: A couple's binder opens on its contents, then its papers
+Feature: A couple's binder opens on its contents, then its entries
   A couple is one record: the two of them, how to reach them, and their wedding.
   Their binder opens on a contents page with their details, the money and their
-  meetings, none of which are papers. Below it are the papers, each opening as
+  meetings, none of which are entries. Below it are the entries, each opening as
   what it is.
 
   Background:
@@ -34,3 +34,22 @@ Feature: A couple's binder opens on its contents, then its papers
   Scenario: A link must be a web address
     When I try to add a link "not a link"
     Then I'm told "That doesn't look like a web address."
+
+  Scenario: An open entry lists the binder's other entries, and leads back to the binder
+    Given I add a link "pinterest.com/ada-ben" called "Their Pinterest"
+    And I add a link "instagram.com/ada-ben" called "Their Instagram"
+    When I open the link "Their Pinterest"
+    Then the entries beside it are "Their Pinterest" and "Their Instagram"
+    When I go to "Their Instagram" from the entries beside it
+    Then the page shows "https://instagram.com/ada-ben"
+    When I go back to the binder
+    Then their binder holds a "Their Pinterest"
+
+  Scenario: The binder shows one kind of entry at a time if I like
+    Given I add a link "pinterest.com/ada-ben" called "Their Pinterest"
+    And I add a link "instagram.com/ada-ben" called "Their Instagram"
+    And I start a new note
+    When I show only the binder's "Links"
+    Then their binder shows "Their Pinterest" and "Their Instagram" only
+    When I show all of the binder's entries
+    Then their binder shows 3 entries

@@ -22,13 +22,13 @@ export function coupleId(world: World) {
   return world.coupleUrl.split("/").at(-1)!;
 }
 
-/** The Papers in the open binder. */
-export const papers = (page: Page) => page.locator("[data-section=papers] [data-paper]");
+/** The Entries in the open binder. */
+export const entries = (page: Page) => page.locator("[data-section=entries] [data-entry]");
 
-/** Opens the binder, then the Paper of a kind (Note, Invoice, Link…) that shows this text, and waits for it to open. */
-export async function openPaper(page: Page, world: World, kind: string, text = "") {
+/** Opens the binder, then the Entry of a kind (Note, Invoice, Link…) that shows this text, and waits for it to open. */
+export async function openEntry(page: Page, world: World, kind: string, text = "") {
   await openCouple(page, world);
-  await papers(page).and(page.locator(`[data-paper="${kind}"]`)).filter({ hasText: text }).last().getByRole("link").click();
+  await entries(page).and(page.locator(`[data-entry="${kind}"]`)).filter({ hasText: text }).last().getByRole("link").click();
   await page.waitForURL((url) => !url.pathname.startsWith("/couples/") || url.pathname.endsWith("/day"));
   await page.waitForLoadState();
 }

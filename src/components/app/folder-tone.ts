@@ -1,8 +1,8 @@
-import type { Folder, PaperKind } from "@/core";
+import type { Folder, EntryKind } from "@/core";
 
 /** Each Folder's colour: the face of the folder, and its darker tab. Written out so Tailwind sees the classes. */
 export const FOLDER_FACE: Record<Folder, string> = {
-  enquiring: "bg-folder-enquiring",
+  enquiries: "bg-folder-enquiries",
   prospect: "bg-folder-prospect",
   booked: "bg-folder-booked",
   done: "bg-folder-done",
@@ -10,16 +10,16 @@ export const FOLDER_FACE: Record<Folder, string> = {
 };
 
 export const FOLDER_TAB: Record<Folder, string> = {
-  enquiring: "bg-folder-enquiring-tab",
+  enquiries: "bg-folder-enquiries-tab",
   prospect: "bg-folder-prospect-tab",
   booked: "bg-folder-booked-tab",
   done: "bg-folder-done-tab",
   lost: "bg-folder-lost-tab",
 };
 
-/** The band across the top of each kind of Paper, so a kind is known at a glance in the binder and when opened. */
-export const PAPER_BAND: Record<PaperKind, string> = {
-  enquiry: "bg-folder-enquiring-tab",
+/** The band across the top of each kind of Entry, so a kind is known at a glance in the binder and when opened. */
+export const ENTRY_BAND: Record<EntryKind, string> = {
+  enquiry: "bg-folder-enquiries-tab",
   note: "bg-folder-done-tab",
   proposal: "bg-folder-prospect-tab",
   invoice: "bg-folder-booked-tab",

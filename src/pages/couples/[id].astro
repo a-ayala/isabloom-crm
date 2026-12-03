@@ -1,18 +1,18 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import PaperTile from "@/components/studio/PaperTile.astro";
+import EntryTile from "@/components/studio/EntryTile.astro";
 import LostFields from "@/components/app/LostFields.astro";
-import { FOLDER_FACE, FOLDER_TAB, PAPER_BAND } from "@/components/app/folder-tone";
+import { ENTRY_BAND, FOLDER_TAB } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { loadBinder, loadBook, revenueOf } from "@/app";
-import { expectedIncome, FOLDERS, isLost } from "@/core";
+import { expectedIncome, filterBinder, FOLDERS, isLost } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
-import { FOLDER_LABEL, FORMAT_LABEL, LOST_REASON_LABEL, money, PURPOSE_LABEL, shortDate, SOURCE_LABEL, today, weddingDate } from "@/lib/format";
+import { ENTRY_PLURAL, FOLDER_LABEL, FORMAT_LABEL, LOST_REASON_LABEL, money, PURPOSE_LABEL, shortDate, SOURCE_LABEL, today, weddingDate } from "@/lib/format";
 import { store } from "@/lib/store";
 
 // A Couple's binder (ADR 0009). It opens on a contents page: the wedding, how to reach them,
-// the money and their meetings, none of which are Papers. Then the Papers, each opening as itself.
+// the money and their meetings, none of which are Entries. Then the Entries, each opening as itself.
 const id = Astro.params.id!;
 const book = await loadBook(store());
 const c = book.couples.find((x) => x.id === id);
@@ -21,7 +21,8 @@ const proposal = book.proposals.find((p) => p.coupleId === id);
 const meetings = book.meetings.filter((m) => m.coupleId === id);
 const money_ = revenueOf(book, id);
 const toInvoice = expectedIncome({ label: c.names, valuePence: c.valuePence, lost: isLost(c) }, book.invoices.filter((i) => i.coupleId === id)).pence;
-const { papers } = await loadBinder(store(), id);
+const { entries } = await loadBinder(store(), id);
+const shelf = filterBinder(entries, Astro.url.searchParams.get("kind"));
 const t = today();
 
 const figures = [
@@ -34,17 +35,22 @@ const figures = [
 ];
 const newItem = "grid w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-secondary";
 const swatch = (band: string) => ["size-3.5 rounded-[3px] ring-1 ring-border", band];
+const chip = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm";
 ---
 <AppLayout title={c.names} crumbs={binderCrumbs(c)}>
-  <span aria-hidden="true" class:list={["block h-5 w-[34%] max-w-72 rounded-t-[12px]", FOLDER_TAB[c.folder]]}></span>
-  <section aria-labelledby="binder-title" class:list={["rounded-[0_18px_18px_18px] p-4 shadow-[0_2px_0_rgba(33,36,29,0.06)] md:p-8", FOLDER_FACE[c.folder]]} data-binder-open>
+  <section aria-labelledby="binder-title" class="relative overflow-hidden rounded-lg border border-border bg-card py-4 pl-12 pr-4 shadow-[0_2px_0_rgba(33,36,29,0.06)] md:py-8 md:pl-16 md:pr-8" data-binder-open>
+    <span aria-hidden="true" class:list={["absolute inset-y-0 left-0 flex w-7 flex-col items-center gap-24 border-r border-foreground/10 pt-10 md:w-9", FOLDER_TAB[c.folder]]}>
+      <span class="size-3.5 rounded-full border-2 border-foreground/30 bg-background"></span>
+      <span class="size-3.5 rounded-full border-2 border-foreground/30 bg-background"></span>
+      <span class="size-3.5 rounded-full border-2 border-foreground/30 bg-background"></span>
+    </span>
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div class="min-w-0">
         <h1 id="binder-title" class="font-display text-3xl font-medium leading-tight md:text-5xl">{c.names}</h1>
         <p class="mt-1 text-accent-foreground">{[c.date || c.roughDate ? weddingDate(c) : "No date yet", c.venue].filter(Boolean).join(" · ")}</p>
       </div>
       <details class="relative" data-move>
-        <summary class="flex cursor-pointer list-none items-center gap-2 rounded-full bg-card/70 px-4 py-2 text-sm hover:bg-card [&::-webkit-details-marker]:hidden">
+        <summary class="flex cursor-pointer list-none items-center gap-2 rounded-full border border-border bg-background/60 px-4 py-2 text-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
           <span class="text-muted-foreground">Filed in</span> <b class="font-medium" data-folder-name>{FOLDER_LABEL[c.folder]}</b>
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"></path></svg>
         </summary>
@@ -58,7 +64,7 @@ const swatch = (band: string) => ["size-3.5 rounded-[3px] ring-1 ring-border", b
       </details>
     </header>
 
-    <section aria-labelledby="contents-heading" class="mt-6 grid gap-4 rounded-xl bg-card/80 p-4 md:grid-cols-3 md:p-6" data-section="contents">
+    <section aria-labelledby="contents-heading" class="mt-6 grid gap-4 rounded-xl bg-background/60 p-4 md:grid-cols-3 md:p-6" data-section="contents">
       <h2 id="contents-heading" class="sr-only">Contents</h2>
       <div>
         <h3 class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Them</h3>
@@ -97,27 +103,39 @@ const swatch = (band: string) => ["size-3.5 rounded-[3px] ring-1 ring-border", b
       </div>
     </section>
 
-    <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="font-display text-2xl font-semibold">Papers</h2>
-      <details class="relative" data-new-paper>
-        <summary class={`${buttonVariants()} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>+ New paper</summary>
-        <div class="absolute right-0 z-20 mt-2 w-72 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
-          <form method="post" action={actions.notes.add}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(PAPER_BAND.note)}></span><span><b class="font-medium">Note</b> <span class="text-xs text-muted-foreground">a blank page to write on</span></span></button></form>
-          {proposal
-            ? <a href={`/proposals/${proposal.id}`} class={newItem}><span class:list={swatch(PAPER_BAND.proposal)}></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">open the one there is</span></span></a>
-            : <form method="post" action={actions.couples.startProposal}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(PAPER_BAND.proposal)}></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">one per couple</span></span></button></form>}
-          <a href={`/invoices/new?couple=${id}`} class={newItem}><span class:list={swatch(PAPER_BAND.invoice)}></span><span><b class="font-medium">Invoice</b> <span class="text-xs text-muted-foreground">deposit, final or extra</span></span></a>
-          <a href={`/couples/${id}/day`} class={newItem}><span class:list={swatch(PAPER_BAND.day)}></span><span><b class="font-medium">Day sheet</b> <span class="text-xs text-muted-foreground">times and contacts</span></span></a>
-          <a href={`/links/new?couple=${id}`} class={newItem}><span class:list={swatch(PAPER_BAND.link)}></span><span><b class="font-medium">Link</b> <span class="text-xs text-muted-foreground">their Pinterest, a supplier, anything online</span></span></a>
-        </div>
-      </details>
+    <div class="mt-8 flex flex-wrap items-center justify-between gap-3" id="entries">
+      <h2 class="font-display text-2xl font-semibold">Entries</h2>
+      {shelf.kinds.length > 1 && (
+        <nav aria-label="Show entries of one kind" class="flex flex-wrap gap-1.5" data-entry-filter>
+          <a href={`/couples/${id}#entries`} aria-current={shelf.kind === null ? "page" : undefined} class:list={[chip, shelf.kind === null ? "border-foreground/30 bg-background/70 font-medium" : "border-border hover:bg-muted"]}>All <span class="text-muted-foreground">{entries.length}</span></a>
+          {shelf.kinds.map((k) => (
+            <a href={`/couples/${id}?kind=${k.kind}#entries`} aria-current={shelf.kind === k.kind ? "page" : undefined} class:list={[chip, shelf.kind === k.kind ? "border-foreground/30 bg-background/70 font-medium" : "border-border hover:bg-muted"]}>
+              <span aria-hidden="true" class:list={["size-2.5 rounded-[2px]", ENTRY_BAND[k.kind]]}></span>{ENTRY_PLURAL[k.kind]} <span class="text-muted-foreground">{k.count}</span>
+            </a>
+          ))}
+        </nav>
+      )}
     </div>
-    {papers.length === 0 ? (
-      <p class="mt-4 rounded-xl border border-dashed border-foreground/20 bg-card/40 p-8 text-center text-accent-foreground">No papers yet. Start with a note from + New paper.</p>
-    ) : (
-      <ul class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5" data-section="papers">
-        {papers.map((p) => <PaperTile paper={p} coupleId={id} valuePence={c.valuePence} names={proposal?.names ?? c.names} today={t} />)}
-      </ul>
-    )}
+    <ul class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5" data-section="entries">
+      {shelf.shown.map((p) => <EntryTile entry={p} coupleId={id} valuePence={c.valuePence} names={proposal?.names ?? c.names} today={t} />)}
+      <li class="list-none">
+        <details class="relative" data-new-entry>
+          <summary class="flex h-40 cursor-pointer list-none flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-foreground/20 text-accent-foreground hover:border-foreground/40 hover:bg-background/50 [&::-webkit-details-marker]:hidden">
+            <span aria-hidden="true" class="text-2xl leading-none">+</span>
+            <span class="font-medium">New entry</span>
+            {entries.length === 0 && <span class="px-3 text-center text-xs text-muted-foreground">Start with a note</span>}
+          </summary>
+          <div class="absolute inset-x-0 top-full z-20 mt-2 min-w-56 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
+            <form method="post" action={actions.notes.add}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(ENTRY_BAND.note)}></span><span><b class="font-medium">Note</b> <span class="text-xs text-muted-foreground">a blank page to write on</span></span></button></form>
+            {proposal
+              ? <a href={`/proposals/${proposal.id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.proposal)}></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">open the one there is</span></span></a>
+              : <form method="post" action={actions.couples.startProposal}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(ENTRY_BAND.proposal)}></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">one per couple</span></span></button></form>}
+            <a href={`/invoices/new?couple=${id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.invoice)}></span><span><b class="font-medium">Invoice</b> <span class="text-xs text-muted-foreground">deposit, final or extra</span></span></a>
+            <a href={`/couples/${id}/day`} class={newItem}><span class:list={swatch(ENTRY_BAND.day)}></span><span><b class="font-medium">Day sheet</b> <span class="text-xs text-muted-foreground">times and contacts</span></span></a>
+            <a href={`/links/new?couple=${id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.link)}></span><span><b class="font-medium">Link</b> <span class="text-xs text-muted-foreground">their Pinterest, a supplier, anything online</span></span></a>
+          </div>
+        </details>
+      </li>
+    </ul>
   </section>
 </AppLayout>

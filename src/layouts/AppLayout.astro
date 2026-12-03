@@ -110,7 +110,7 @@ const error = Astro.url.searchParams.get("error");
           target.querySelector("details[data-panel]")?.setAttribute("open", "");
           target.closest("details")?.setAttribute("open", "");
           if (target.tagName === "DETAILS") target.setAttribute("open", "");
-          document.querySelectorAll("details[data-new-paper][open]").forEach((d) => d.removeAttribute("open"));
+          document.querySelectorAll("details[data-new-entry][open]").forEach((d) => d.removeAttribute("open"));
         };
         reveal();
         addEventListener("hashchange", reveal);

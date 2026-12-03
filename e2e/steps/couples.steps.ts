@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { DataTable } from "playwright-bdd";
-import { coupleId, expect, Given, here, openCouple, openPaper, papers, submit, Then, trySubmit, When } from "./fixtures";
+import { coupleId, expect, Given, here, openCouple, openEntry, entries, submit, Then, trySubmit, When } from "./fixtures";
 
 Given("the studio book is empty", async ({ page }) => {
   await page.goto("/settings");
@@ -11,7 +11,7 @@ Given("the studio book is empty", async ({ page }) => {
 // New couples
 
 /**
- * Files a new Couple's binder from the New couple page: in Enquiring, or in the folder given
+ * Files a new Couple's binder from the New couple page: in Enquiries, or in the folder given
  * under "File in". Fields are found by their labels; selects are picked by their option's text.
  */
 async function addCouple(page: Page, fields: Record<string, string>) {
@@ -138,26 +138,26 @@ Then("the day sheet has {int} detail rows", async ({ page, world }, count: numbe
   await expect(page.locator('[data-section=day] input[name$="_label"]')).toHaveCount(count);
 });
 
-// Papers
+// Entries
 
 Then("their binder holds a(n) {string}", async ({ page, world }, text: string) => {
   await openCouple(page, world);
-  await expect(papers(page).filter({ hasText: text }).first()).toBeVisible();
+  await expect(entries(page).filter({ hasText: text }).first()).toBeVisible();
 });
 
 Then("their binder doesn't hold {string}", async ({ page, world }, text: string) => {
   await openCouple(page, world);
   await expect(page.locator("main h1")).toBeVisible();
-  await expect(papers(page).filter({ hasText: text })).toHaveCount(0);
+  await expect(entries(page).filter({ hasText: text })).toHaveCount(0);
 });
 
-Then("their binder has no papers", async ({ page, world }) => {
+Then("their binder has no entries", async ({ page, world }) => {
   await openCouple(page, world);
   await expect(page.locator("main h1")).toBeVisible();
-  await expect(papers(page)).toHaveCount(0);
+  await expect(entries(page)).toHaveCount(0);
 });
 
-When("I open their enquiry", async ({ page, world }) => openPaper(page, world, "Enquiry"));
+When("I open their enquiry", async ({ page, world }) => openEntry(page, world, "Enquiry"));
 
 When("I add a link {string} called {string}", async ({ page, world }, url: string, title: string) => {
   await page.goto(`/links/new?couple=${coupleId(world)}`);
@@ -172,7 +172,7 @@ When("I try to add a link {string}", async ({ page, world }, url: string) => {
   await trySubmit(page, page.getByRole("button", { name: "Add link" }));
 });
 
-When("I open the link {string}", async ({ page, world }, title: string) => openPaper(page, world, "Link", title));
+When("I open the link {string}", async ({ page, world }, title: string) => openEntry(page, world, "Link", title));
 
 When("I remove the link", async ({ page }) => {
   await submit(page, page.getByRole("button", { name: "Remove this link" }));
@@ -188,4 +188,42 @@ Then("a new enquiry offers {string} as a venue", async ({ page }, venue: string)
 Then("a new enquiry offers {int} venue(s)", async ({ page }, count: number) => {
   await page.goto("/new");
   await expect(page.locator("#n-venue-venues option")).toHaveCount(count);
+});
+
+const entriesBeside = (page: Page) => page.getByRole("navigation", { name: "Entries" });
+
+Then("the entries beside it are {string} and {string}", async ({ page }, first: string, second: string) => {
+  await expect(entriesBeside(page).getByRole("link")).toHaveText([new RegExp(first), new RegExp(second)]);
+  await expect(entriesBeside(page).getByRole("link", { name: first })).toHaveAttribute("aria-current", "page");
+});
+
+When("I go to {string} from the entries beside it", async ({ page }, title: string) => {
+  await entriesBeside(page).getByRole("link", { name: title }).click();
+});
+
+When("I go back to the binder", async ({ page }) => {
+  await page.getByRole("link", { name: "Back to the binder" }).click();
+});
+
+const entryFilter = (page: Page) => page.getByRole("navigation", { name: "Show entries of one kind" });
+
+When("I show only the binder's {string}", async ({ page, world }, kind: string) => {
+  await openCouple(page, world);
+  await entryFilter(page).getByRole("link", { name: new RegExp(`^${kind}`) }).click();
+  await page.waitForURL(/kind=/);
+});
+
+When("I show all of the binder's entries", async ({ page }) => {
+  await entryFilter(page).getByRole("link", { name: /^All/ }).click();
+  await page.waitForURL((url) => !url.search.includes("kind="));
+});
+
+Then("their binder shows {string} and {string} only", async ({ page }, first: string, second: string) => {
+  await expect(entries(page)).toHaveCount(2);
+  await expect(entries(page).filter({ hasText: first })).toHaveCount(1);
+  await expect(entries(page).filter({ hasText: second })).toHaveCount(1);
+});
+
+Then("their binder shows {int} entries", async ({ page }, count: number) => {
+  await expect(entries(page)).toHaveCount(count);
 });

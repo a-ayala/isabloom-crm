@@ -1,7 +1,8 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import Sheet from "@/components/papers/Sheet.astro";
-import { PAPER_BAND } from "@/components/app/folder-tone";
+import BackToBinder from "@/components/entries/BackToBinder.astro";
+import Sheet from "@/components/entries/Sheet.astro";
+import { ENTRY_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { loadBook } from "@/app";
@@ -19,7 +20,9 @@ const suggestion = suggestInvoice(w.valuePence, book.invoices.filter((i) => i.co
 const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
 ---
 <AppLayout title={`${w.names}: new invoice`} crumbs={binderCrumbs(w, { href: `/invoices/new?couple=${coupleId}`, label: "New invoice" })}>
-  <Sheet kind="Invoice" band={PAPER_BAND.invoice}>
+  <BackToBinder coupleId={coupleId} />
+  <div class="mt-5">
+  <Sheet kind="Invoice" band={ENTRY_BAND.invoice}>
     <form method="post" action={actions.invoices.create} data-section="new-invoice">
       <input type="hidden" name="coupleId" value={coupleId} />
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">New invoice</p>
@@ -35,8 +38,8 @@ const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).t
       </p>
       <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Create draft invoice</Button>
-        <a href={`/couples/${coupleId}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
       </div>
     </form>
   </Sheet>
+  </div>
 </AppLayout>

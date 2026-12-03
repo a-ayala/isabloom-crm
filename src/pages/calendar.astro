@@ -7,21 +7,21 @@ import Empty from "@/components/app/Empty.astro";
 import { actions } from "astro:actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { calendarInput, loadBook } from "@/app";
-import { calendarEntries, monthGrid, type CalendarEntry, type EntryKind } from "@/core";
+import { calendarItems, monthGrid, type CalendarItem, type CalendarKind } from "@/core";
 import { KIND_DOT, KIND_LABEL, longDate, monthLabel, PURPOSE_LABEL, shortDate, today } from "@/lib/format";
+import { calendarHref } from "@/lib/calendar-href";
 import { store } from "@/lib/store";
 
 const t = today();
 const { month: m, days, prev, next } = monthGrid(Astro.url.searchParams.get("m"), t);
 const book = await loadBook(store());
-const entries = calendarEntries(calendarInput(book), { from: days[0]!, to: days[41]! });
+const items = calendarItems(calendarInput(book), { from: days[0]!, to: days[41]! });
 const upcomingOff = book.timeOff.filter((o) => o.to >= t);
-const monthEntries = entries.filter((e) => e.date.startsWith(m));
-const kinds: EntryKind[] = ["wedding", "meeting", "check_in_due", "final_due", "off"];
-const href = (e: CalendarEntry) => (e.coupleId ? `/couples/${e.coupleId}` : "#time-off");
-/** What an entry says on the calendar. */
-const text = (e: CalendarEntry) =>
-  e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "check_in_due" ? `Check-in due: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title;
+const monthItems = items.filter((e) => e.date.startsWith(m));
+const kinds: CalendarKind[] = ["wedding", "meeting", "final_due", "off"];
+/** What an item says on the calendar. */
+const text = (e: CalendarItem) =>
+  e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title;
 ---
 <AppLayout title="Calendar">
   <PageHeader title={monthLabel(m)} subtitle="Wedding days, meetings, what falls due, and time off.">
@@ -32,7 +32,7 @@ const text = (e: CalendarEntry) =>
 
   <div class="mb-4 flex flex-wrap gap-4">
     {kinds.map((k) => <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class:list={["size-2.5 rounded-full", KIND_DOT[k]]}></span>{KIND_LABEL[k]}</span>)}
-    <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class="size-2.5 rounded-full border border-entry-wedding"></span>Not booked yet</span>
+    <span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span class="size-2.5 rounded-full border border-calendar-wedding"></span>Not booked yet</span>
   </div>
 
   <div class="hidden md:block overflow-hidden rounded-xl border border-border bg-card">
@@ -41,15 +41,15 @@ const text = (e: CalendarEntry) =>
     </div>
     <div class="grid grid-cols-7">
       {days.map((d, i) => {
-        const de = entries.filter((e) => e.date === d);
+        const de = items.filter((e) => e.date === d);
         const out = !d.startsWith(m);
         const off = de.some((e) => e.kind === "off");
         return (
           <div data-date={d} data-off={off ? "" : undefined} class:list={["min-h-28 border-border p-1.5", i % 7 !== 0 && "border-l", i >= 7 && "border-t", out && "bg-muted/40 text-muted-foreground", off && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-muted)_6px_8px)]"]}>
             <div class:list={["mb-1 text-xs", d === t && "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"]}>{Number(d.slice(8))}</div>
             {de.slice(0, 4).map((e) => (
-              <a href={href(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={text(e)}>
-                <span class:list={["size-1.5 shrink-0 rounded-full", e.tentative ? "border border-entry-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["truncate", e.tentative && "italic text-muted-foreground"]}>{e.time && `${e.time} `}{text(e)}{e.tentative && " (not booked)"}</span>
+              <a href={calendarHref(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={text(e)}>
+                <span class:list={["size-1.5 shrink-0 rounded-full", e.tentative ? "border border-calendar-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["truncate", e.tentative && "italic text-muted-foreground"]}>{e.time && `${e.time} `}{text(e)}{e.tentative && " (not booked)"}</span>
               </a>
             ))}
             {de.length > 4 && <div class="px-0.5 text-xs text-muted-foreground">+{de.length - 4} more</div>}
@@ -61,10 +61,10 @@ const text = (e: CalendarEntry) =>
 
   <div class="md:hidden">
     <Panel>
-      {monthEntries.length === 0 ? <Empty message="Nothing this month." /> : (
+      {monthItems.length === 0 ? <Empty message="Nothing this month." /> : (
         <ul class="divide-y divide-border">
-          {monthEntries.map((e) => (
-            <li><a href={href(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", e.tentative ? "border border-entry-wedding" : KIND_DOT[e.kind]]}></span><span class="text-sm">{text(e)}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span></a></li>
+          {monthItems.map((e) => (
+            <li><a href={calendarHref(e)} class="flex gap-3 py-2.5"><span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span><span class:list={["mt-1.5 size-2 shrink-0 rounded-full", e.tentative ? "border border-calendar-wedding" : KIND_DOT[e.kind]]}></span><span class="text-sm">{text(e)}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span></a></li>
           ))}
         </ul>
       )}

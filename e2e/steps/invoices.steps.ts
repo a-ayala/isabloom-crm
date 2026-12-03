@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { coupleId, expect, openPaper, submit, Then, When } from "./fixtures";
+import { coupleId, expect, openEntry, submit, Then, When } from "./fixtures";
 
 /** The state badge on an invoice row in the Invoices list (Draft, Unpaid, Overdue, Paid or Void), not its buttons. */
 const badge = (row: Locator) => row.locator("span.rounded-full");
@@ -27,22 +27,22 @@ async function move(page: Page, to: string) {
 }
 
 When("I mark the invoice {string}", async ({ page, world }, to: string) => {
-  await openPaper(page, world, "Invoice");
+  await openEntry(page, world, "Invoice");
   await move(page, to);
 });
 
 When("I mark the invoice for {string} {string}", async ({ page, world }, amount: string, to: string) => {
-  await openPaper(page, world, "Invoice", amount);
+  await openEntry(page, world, "Invoice", amount);
   await move(page, to);
 });
 
 Then("the couple's invoice for {string} is {string}", async ({ page, world }, amount: string, state: string) => {
-  await openPaper(page, world, "Invoice", amount);
+  await openEntry(page, world, "Invoice", amount);
   await expect(page.locator("[data-invoice-state]")).toHaveText(state);
 });
 
 Then("the couple's invoice for {string} shows {string}", async ({ page, world }, amount: string, text: string) => {
-  await openPaper(page, world, "Invoice", amount);
+  await openEntry(page, world, "Invoice", amount);
   await expect(page.locator("[data-invoice]")).toContainText(text);
 });
 

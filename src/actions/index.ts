@@ -80,7 +80,7 @@ export const server = {
   },
 
   couples: {
-    /** A new Couple's binder, filed in Enquiring or, for a couple she already has, another Folder. */
+    /** A new Couple's binder, filed in Enquiries or, for a couple she already has, another Folder. */
     add: formAction(z.object({ ...coupleFields, folder: choice(FOLDERS, "Choose a folder to file them in."), message: richText() }), async ({ budget, ...v }) => {
       const c = await createCouple(store(), { ...v, payer: null, budgetPence: budget });
       return { to: `/couples/${c.id}`, notice: `Filed in ${FOLDER_LABEL[v.folder]}.` };

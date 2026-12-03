@@ -1,21 +1,24 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import Sheet from "@/components/papers/Sheet.astro";
-import { PAPER_BAND } from "@/components/app/folder-tone";
+import BackToBinder from "@/components/entries/BackToBinder.astro";
+import Sheet from "@/components/entries/Sheet.astro";
+import { ENTRY_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { loadBook } from "@/app";
 import { binderCrumbs } from "@/lib/crumbs";
 import { store } from "@/lib/store";
 
-// A new Link for a Couple's binder, from + New paper: a web address, and what to call it.
+// A new Link for a Couple's binder, from + New entry: a web address, and what to call it.
 const coupleId = Astro.url.searchParams.get("couple") ?? "";
 const book = await loadBook(store());
 const c = book.couples.find((x) => x.id === coupleId);
 if (!c) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
 ---
 <AppLayout title={`${c.names}: new link`} crumbs={binderCrumbs(c, { href: `/links/new?couple=${coupleId}`, label: "New link" })}>
-  <Sheet kind="Link" band={PAPER_BAND.link}>
+  <BackToBinder coupleId={coupleId} />
+  <div class="mt-5">
+  <Sheet kind="Link" band={ENTRY_BAND.link}>
     <form method="post" action={actions.links.add} data-section="new-link">
       <input type="hidden" name="coupleId" value={coupleId} />
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">New link</p>
@@ -26,8 +29,8 @@ if (!c) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exis
       </div>
       <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Add link</Button>
-        <a href={`/couples/${coupleId}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
       </div>
     </form>
   </Sheet>
+  </div>
 </AppLayout>
