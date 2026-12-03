@@ -26,9 +26,10 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
-      # Both Workers build without Cloudflare credentials, so a broken build fails here, not at deploy.
-      - run: npm run build
-      - run: npm run build:staging
+      # Both Workers build without Cloudflare credentials, so a broken build, or one bound to the
+      # other Worker's database, fails here rather than at deploy.
+      - run: node scripts/deploy.mjs live --check-only
+      - run: node scripts/deploy.mjs staging --check-only
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e -- --trace retain-on-failure
       - uses: actions/upload-artifact@v4
