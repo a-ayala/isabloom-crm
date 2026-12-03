@@ -166,8 +166,8 @@ export const server = {
 
   meetings: {
     add: formAction(z.object({ weddingId: id(), ...meetingFields }), async ({ weddingId, ...v }) => {
-      await addMeeting(store(), weddingId, v);
-      return { notice: "Meeting added to the calendar." };
+      const m = await addMeeting(store(), weddingId, v);
+      return { to: `/meetings/${m.id}`, notice: "Meeting added to the calendar." };
     }),
     save: formAction(z.object({ weddingId: id(), meetingId: id(), ...meetingFields }), async ({ weddingId, meetingId, ...v }) => {
       await updateMeeting(store(), weddingId, meetingId, v);
@@ -175,7 +175,7 @@ export const server = {
     }),
     remove: formAction(z.object({ weddingId: id(), meetingId: id() }), async (v) => {
       await removeMeeting(store(), v.weddingId, v.meetingId);
-      return { notice: "Meeting removed." };
+      return { to: `/weddings/${v.weddingId}`, notice: "Meeting removed." };
     }),
   },
 
@@ -189,8 +189,8 @@ export const server = {
         dueOn: optionalDate(),
       }),
       async ({ weddingId, amount, description, dueOn, kind }) => {
-        await createInvoice(store(), weddingId, { kind, description: description || INVOICE_KIND_LABEL[kind], amountPence: amount, dueOn: dueOn ?? addDays(today(), 14) });
-        return { notice: "Draft invoice created." };
+        const i = await createInvoice(store(), weddingId, { kind, description: description || INVOICE_KIND_LABEL[kind], amountPence: amount, dueOn: dueOn ?? addDays(today(), 14) });
+        return { to: `/invoices/${i.id}`, notice: "Draft invoice created." };
       },
     ),
     /** From a Wedding's page (only its own Invoices can change) or the Invoices page. */

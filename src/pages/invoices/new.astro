@@ -1,0 +1,41 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Sheet from "@/components/papers/Sheet.astro";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { loadBook } from "@/app";
+import { addDays, INVOICE_KINDS, suggestInvoice } from "@/core";
+import { folderCrumbs } from "@/lib/crumbs";
+import { INVOICE_KIND_LABEL, today } from "@/lib/format";
+import { store } from "@/lib/store";
+
+// A new Invoice for a couple's folder, from + New, filled in as the business logic suggests the next one.
+const weddingId = Astro.url.searchParams.get("wedding") ?? "";
+const book = await loadBook(store());
+const w = book.weddings.find((x) => x.id === weddingId);
+if (!w) return Astro.redirect("/weddings?error=That+wedding+is+archived+or+no+longer+exists.", 303);
+const suggestion = suggestInvoice(w.valuePence, book.invoices.filter((i) => i.weddingId === weddingId));
+const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
+---
+<AppLayout title={`${w.title}: new invoice`} crumbs={folderCrumbs(w, { href: `/invoices/new?wedding=${weddingId}`, label: "New invoice" })}>
+  <Sheet kind="Invoice" band="bg-folder-booked">
+    <form method="post" action={actions.invoices.create} data-section="new-invoice">
+      <input type="hidden" name="weddingId" value={weddingId} />
+      <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">New invoice</p>
+      <h1 class="mt-1 mb-6 font-display text-3xl font-medium md:text-4xl">{w.title}</h1>
+      <div class="grid gap-3 @md:grid-cols-2">
+        <div><label class="label" for="kind">Type</label><select class="field" id="kind" name="kind">{INVOICE_KINDS.map((k) => <option value={k} selected={k === suggestion.kind}>{INVOICE_KIND_LABEL[k]}</option>)}</select></div>
+        <div><label class="label" for="description">Description</label><input class="field" id="description" name="description" value={suggestion.kind === "deposit" ? "Wedding deposit" : INVOICE_KIND_LABEL[suggestion.kind]} /></div>
+        <div><label class="label" for="amount">Amount (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" required value={amount} /></div>
+        <div><label class="label" for="dueOn">Due</label><input class="field" id="dueOn" name="dueOn" type="date" value={addDays(today(), 14)} /></div>
+      </div>
+      <p class="mt-3 text-sm text-muted-foreground">
+        {suggestion.kind === "deposit" ? "Type the deposit amount." : suggestion.kind === "final" ? "The final balance is the proposal total less everything already invoiced. Change it before sending if you need to." : "An extra covers a change after the final balance."}
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Button type="submit">Create draft invoice</Button>
+        <a href={`/weddings/${weddingId}`} class="text-sm text-accent-foreground hover:underline">Back to the folder</a>
+      </div>
+    </form>
+  </Sheet>
+</AppLayout>

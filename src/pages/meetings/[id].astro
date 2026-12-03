@@ -1,0 +1,51 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Sheet from "@/components/papers/Sheet.astro";
+import MeetingFields from "@/components/papers/MeetingFields.astro";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { loadBook } from "@/app";
+import { folderCrumbs } from "@/lib/crumbs";
+import { FORMAT_LABEL, PURPOSE_LABEL, weekday } from "@/lib/format";
+import { richTextHtml } from "@/lib/rich-text";
+import { store } from "@/lib/store";
+
+// One Meeting, opened from the folder as a diary page: the day large, what it is for, and its notes.
+const id = Astro.params.id!;
+const book = await loadBook(store());
+const m = book.meetings.find((x) => x.id === id);
+const w = m && book.weddings.find((x) => x.id === m.weddingId);
+if (!m || !w) return Astro.redirect("/?error=That+meeting+no+longer+exists.", 303);
+const when = new Date(`${m.date}T12:00:00Z`);
+const month = when.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+---
+<AppLayout title={`${w.title}: ${PURPOSE_LABEL[m.purpose]}`} crumbs={folderCrumbs(w, { href: `/meetings/${id}`, label: PURPOSE_LABEL[m.purpose] })}>
+  <Sheet kind="Meeting" band="bg-folder-consultation">
+    <div class="flex flex-wrap items-start gap-6 @md:gap-10" data-meeting={PURPOSE_LABEL[m.purpose]}>
+      <div class="w-28 shrink-0 overflow-hidden rounded-md border border-border text-center">
+        <p class="bg-folder-consultation py-1 text-xs uppercase tracking-[0.14em]">{weekday(m.date)}</p>
+        <p class="font-display text-6xl font-semibold leading-tight">{when.getUTCDate()}</p>
+        <p class="pb-2 text-xs text-muted-foreground">{month}</p>
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">{w.title}</p>
+        <h1 class="mt-1 font-display text-3xl font-medium md:text-4xl">{PURPOSE_LABEL[m.purpose]}</h1>
+        <p class="mt-1 text-muted-foreground">{FORMAT_LABEL[m.format]}{m.time && ` at ${m.time}`}{m.format === "venue" && w.venue && `, ${w.venue}`}</p>
+        {m.notes ? <div class="rich-text mt-6" set:html={richTextHtml(m.notes)} /> : <p class="mt-6 text-sm text-muted-foreground">No notes yet.</p>}
+      </div>
+    </div>
+    <details class="mt-8 border-t border-border pt-4" open={!m.notes}>
+      <summary class="cursor-pointer text-sm font-medium text-accent-foreground hover:text-foreground">Change this meeting</summary>
+      <form method="post" action={actions.meetings.save} class="mt-4">
+        <input type="hidden" name="weddingId" value={w.id} /><input type="hidden" name="meetingId" value={id} />
+        <MeetingFields purpose={m.purpose} format={m.format} date={m.date} time={m.time} notes={m.notes} />
+        <div class="mt-4"><Button type="submit">Save meeting</Button></div>
+      </form>
+    </details>
+    <a slot="after" href={`/weddings/${w.id}`} class="mr-auto text-sm text-accent-foreground hover:underline">Back to the folder</a>
+    <form slot="after" method="post" action={actions.meetings.remove}>
+      <input type="hidden" name="weddingId" value={w.id} /><input type="hidden" name="meetingId" value={id} />
+      <Button type="submit" variant="ghost" size="sm">Remove this meeting</Button>
+    </form>
+  </Sheet>
+</AppLayout>

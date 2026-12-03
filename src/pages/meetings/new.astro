@@ -1,0 +1,34 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Sheet from "@/components/papers/Sheet.astro";
+import MeetingFields from "@/components/papers/MeetingFields.astro";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { loadBook } from "@/app";
+import { addDays } from "@/core";
+import { folderCrumbs } from "@/lib/crumbs";
+import { today } from "@/lib/format";
+import { store } from "@/lib/store";
+
+// A new Meeting for a couple's folder, from + New: a blank diary page with a call next week filled in.
+const weddingId = Astro.url.searchParams.get("wedding") ?? "";
+const book = await loadBook(store());
+const w = book.weddings.find((x) => x.id === weddingId);
+if (!w) return Astro.redirect("/weddings?error=That+wedding+is+archived+or+no+longer+exists.", 303);
+const meetings = book.meetings.filter((m) => m.weddingId === weddingId);
+const next = meetings.some((m) => m.purpose === "initial_consultation") ? (w.stage === "booked" ? "check_in" : "follow_up") : "initial_consultation";
+---
+<AppLayout title={`${w.title}: new meeting`} crumbs={folderCrumbs(w, { href: `/meetings/new?wedding=${weddingId}`, label: "New meeting" })}>
+  <Sheet kind="Meeting" band="bg-folder-consultation">
+    <form method="post" action={actions.meetings.add} data-section="new-meeting">
+      <input type="hidden" name="weddingId" value={weddingId} />
+      <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">New meeting</p>
+      <h1 class="mt-1 mb-6 font-display text-3xl font-medium md:text-4xl">{w.title}</h1>
+      <MeetingFields purpose={next} format="call" date={addDays(today(), 7)} time="10:00" notes={null} />
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Button type="submit">Add meeting</Button>
+        <a href={`/weddings/${weddingId}`} class="text-sm text-accent-foreground hover:underline">Back to the folder</a>
+      </div>
+    </form>
+  </Sheet>
+</AppLayout>

@@ -9,6 +9,7 @@ export async function addMeeting(store: Store, weddingId: string, input: Meeting
   await findWedding(store, weddingId);
   const id = newId();
   await store.commit([newPaper(id, weddingId, "meeting"), { insert: "meetings", row: { ...newMeeting(input), id, weddingId } }]);
+  return { id };
 }
 
 /** Change a Meeting. Only one of this Wedding's can change, so a stale page can't change another's. */

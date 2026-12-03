@@ -11,12 +11,10 @@ interface Props {
   today: string;
   /** Shows the Wedding it is for, linked, on the Invoices page. */
   showWedding?: boolean;
-  /** On a Wedding's page, only its own Invoices can change, and paying one asks whether to move it on. */
-  weddingPage?: boolean;
   /** Whether Stripe is the stand-in, so a sent Invoice offers "Simulate payment". */
   standIn: boolean;
 }
-const { invoice: i, today, showWedding = false, weddingPage = false, standIn } = Astro.props;
+const { invoice: i, today, showWedding = false, standIn } = Astro.props;
 const state = invoiceState(i, today);
 const can = invoiceActions(i.status);
 ---
@@ -35,13 +33,13 @@ const can = invoiceActions(i.status);
     <StatusBadge status={state} />
     {can.includes("sent") && (
       <form method="post" action={actions.invoices.send}>
-        <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
+        <input type="hidden" name="invoiceId" value={i.id} />
         <Button type="submit" size="sm" variant="outline">Send</Button>
       </form>
     )}
     {can.includes("paid") && standIn && (
       <form method="post" action={actions.invoices.pay}>
-        <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
+        <input type="hidden" name="invoiceId" value={i.id} />
         <Button type="submit" size="sm" variant="outline">Simulate payment</Button>
       </form>
     )}
@@ -49,7 +47,7 @@ const can = invoiceActions(i.status);
       <details class="relative">
         <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Paid on…</summary>
         <form method="post" action={actions.invoices.pay} class="mt-2 flex items-end gap-2">
-          <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
+          <input type="hidden" name="invoiceId" value={i.id} />
           <div><label class="label" for={`paid-${i.id}`}>Paid on</label><input class="field" id={`paid-${i.id}`} name="paidOn" type="date" value={today} /></div>
           <Button type="submit" variant="outline">Mark paid</Button>
         </form>
@@ -57,7 +55,7 @@ const can = invoiceActions(i.status);
     )}
     {can.includes("void") && (
       <form method="post" action={actions.invoices.void}>
-        <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
+        <input type="hidden" name="invoiceId" value={i.id} />
         <Button type="submit" size="sm" variant="ghost">Void</Button>
       </form>
     )}

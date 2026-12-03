@@ -1,0 +1,21 @@
+---
+import { MEETING_FORMATS, MEETING_PURPOSES, type IsoDate, type MeetingFormat, type MeetingPurpose } from "@/core";
+import { FORMAT_LABEL, PURPOSE_LABEL } from "@/lib/format";
+
+/** What a Meeting is for, how and when it is held, and its notes: the fields of a new Meeting and of one being changed. */
+interface Props {
+  purpose: MeetingPurpose;
+  format: MeetingFormat;
+  date: IsoDate | null;
+  time: string | null;
+  notes: string | null;
+}
+const { purpose, format, date, time, notes } = Astro.props;
+---
+<div class="grid gap-3 @md:grid-cols-2">
+  <div><label class="label" for="m-purpose">What for</label><select class="field" id="m-purpose" name="purpose">{MEETING_PURPOSES.map((p) => <option value={p} selected={p === purpose}>{PURPOSE_LABEL[p]}</option>)}</select></div>
+  <div><label class="label" for="m-format">How</label><select class="field" id="m-format" name="format">{MEETING_FORMATS.map((f) => <option value={f} selected={f === format}>{FORMAT_LABEL[f]}</option>)}</select></div>
+  <div><label class="label" for="m-date">Date</label><input class="field" id="m-date" name="date" type="date" required value={date ?? ""} /></div>
+  <div><label class="label" for="m-time">Time</label><input class="field" id="m-time" name="time" type="time" value={time ?? ""} /></div>
+  <div class="col-span-full"><label class="label" for="m-notes">Notes</label><textarea class="field" id="m-notes" name="notes" rows="6" data-rich placeholder="Palette, flowers they love or dislike, must-haves, venue rules">{notes ?? ""}</textarea></div>
+</div>

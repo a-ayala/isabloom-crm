@@ -1,0 +1,63 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Sheet from "@/components/papers/Sheet.astro";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { loadBook, loadFolder } from "@/app";
+import { folderCrumbs } from "@/lib/crumbs";
+import { weddingDate, weekday } from "@/lib/format";
+import { store } from "@/lib/store";
+
+// The Day sheet, opened from the folder as a run sheet for the day itself: the times down the
+// side, then the people and whatever else the day needs.
+const id = Astro.params.id!;
+const book = await loadBook(store());
+const w = book.weddings.find((x) => x.id === id);
+if (!w) return Astro.redirect("/weddings?error=That+wedding+is+archived+or+no+longer+exists.", 303);
+const { daySheet } = await loadFolder(store(), id);
+const customRows = [...(daySheet?.customDetails ?? []), { label: "", value: "" }, { label: "", value: "" }];
+const row = "grid gap-1 border-b border-dashed border-border py-3 @md:grid-cols-[11rem_minmax(0,1fr)] @md:items-center @md:gap-4";
+const bare = "field border-transparent bg-transparent shadow-none hover:border-border focus:border-border";
+---
+<AppLayout title={`${w.title}: the day`} crumbs={folderCrumbs(w, { href: `/weddings/${id}/day`, label: "Day sheet" })}>
+  <Sheet kind="Day sheet" band="bg-secondary">
+    <form method="post" action={actions.weddings.saveDay} data-section="day">
+      <input type="hidden" name="weddingId" value={id} />
+      <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Day sheet</p>
+      <h1 class="mt-1 font-display text-3xl font-medium md:text-4xl">{w.title}</h1>
+      <p class="mt-1 text-sm text-muted-foreground">{w.date ? `${weekday(w.date)} ${weddingDate(w)}` : weddingDate(w)}{w.venue && ` · ${w.venue}`}</p>
+
+      <h2 class="mt-8 font-display text-xl font-medium">Times</h2>
+      <div class="mt-1">
+        <div class={row}><label class="text-sm font-medium" for="d-arrivalTime">Arrive or deliver</label><input class={`${bare} @md:w-40`} id="d-arrivalTime" name="arrivalTime" type="time" value={daySheet?.arrivalTime ?? ""} /></div>
+        <div class={row}><label class="text-sm font-medium" for="d-ceremonyTime">Ceremony</label><input class={`${bare} @md:w-40`} id="d-ceremonyTime" name="ceremonyTime" type="time" value={daySheet?.ceremonyTime ?? ""} /></div>
+        <div class={row}><label class="text-sm font-medium" for="d-takedown">Takedown or collection</label><input class={bare} id="d-takedown" name="takedown" value={daySheet?.takedown ?? ""} placeholder="e.g. Next morning, 10am" /></div>
+      </div>
+
+      <h2 class="mt-8 font-display text-xl font-medium">People</h2>
+      <div class="mt-1">
+        <div class={row}><label class="text-sm font-medium" for="d-venueContact">Venue contact</label><input class={bare} id="d-venueContact" name="venueContact" value={daySheet?.venueContact ?? ""} placeholder="Name and phone" /></div>
+      </div>
+
+      <fieldset class="mt-8">
+        <legend class="font-display text-xl font-medium">Your own details</legend>
+        <div class="mt-1">
+          {customRows.map((r, i) => (
+            <div class={row}>
+              <input class={`${bare} font-medium`} name={`cd${i}_label`} value={r.label} placeholder="Label, e.g. Florist access" aria-label={`Detail ${i + 1} label`} />
+              <input class={bare} name={`cd${i}_value`} value={r.value} aria-label={`Detail ${i + 1} value`} />
+            </div>
+          ))}
+        </div>
+        <p class="mt-2 text-xs text-muted-foreground">Add anything this day needs. Save to get more rows.</p>
+      </fieldset>
+
+      <div class="mt-8"><label class="font-display text-xl font-medium" for="d-notes">Day notes</label><textarea class="field mt-2" id="d-notes" name="notes" rows="4" data-rich placeholder="Parking, access, the planner, anything else">{daySheet?.notes ?? ""}</textarea></div>
+
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Button type="submit">Save the day</Button>
+        <a href={`/weddings/${id}`} class="text-sm text-accent-foreground hover:underline">Back to the folder</a>
+      </div>
+    </form>
+  </Sheet>
+</AppLayout>
