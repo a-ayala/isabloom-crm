@@ -111,6 +111,10 @@ _Avoid_: Deleted, hidden
 The one Entry per Couple that describes the flowers and the price. It is living: revised through the Meetings, roughly settled when the Deposit is paid, and still open to change (a new venue, more buttonholes) until the Final balance is paid. It is never locked or versioned. The Florist designs the copy she sends in Canva and keeps its link on the Proposal.
 _Avoid_: Quote, estimate
 
+**Canva copy**:
+The Proposal as the Florist sends it: her own design in Canva, filled from the Proposal and finished by her. Its link is kept on the Proposal. The CRM's Proposal stays the record; the Canva copy is never read back.
+_Avoid_: Proposal PDF, export, template (for the filled design)
+
 **Palette**:
 The colours of a Proposal, picked as swatches, with a few words about them. Every Proposal has one; it is not a Section.
 _Avoid_: Colour scheme, mood
