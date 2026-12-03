@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { bookedWeddingFacts, gap, takesSnapshot, type WeddingInput } from "./facts";
+import { bookedCoupleFacts, gap, takesSnapshot, type CoupleInput } from "./facts";
 
-const wedding: WeddingInput["wedding"] = {
+const couple: CoupleInput["couple"] = {
   id: "w1",
-  stage: "booked",
-  lostOn: null,
+  folder: "booked" as const,
   date: "2030-06-15",
   venue: "Kew Gardens",
   budgetPence: 400000,
@@ -22,26 +21,26 @@ const proposal = {
   ],
 };
 
-describe("insights on booked weddings", () => {
-  it("snapshots a wedding once it is booked, and not before", () => {
-    expect(takesSnapshot({ ...wedding, stage: "proposal" }, "2030-01-01", false)).toBe(false);
-    expect(takesSnapshot(wedding, "2030-01-01", false)).toBe(true);
-    expect(takesSnapshot(wedding, "2030-01-01", true)).toBe(true);
+describe("insights on booked couples", () => {
+  it("snapshots a couple once it is booked, and not before", () => {
+    expect(takesSnapshot({ ...couple, folder: "prospect" as const }, "2030-01-01", false)).toBe(false);
+    expect(takesSnapshot(couple, "2030-01-01", false)).toBe(true);
+    expect(takesSnapshot(couple, "2030-01-01", true)).toBe(true);
   });
 
-  it("leaves out lost weddings", () => {
-    expect(takesSnapshot({ ...wedding, lostOn: "2029-12-01" }, "2030-01-01", false)).toBe(false);
+  it("leaves out lost couples", () => {
+    expect(takesSnapshot({ ...couple, folder: "lost" as const }, "2030-01-01", false)).toBe(false);
   });
 
   it("stops a week after the day, but always takes a first snapshot", () => {
-    expect(takesSnapshot({ ...wedding, stage: "done" }, "2030-06-22", true)).toBe(true);
-    expect(takesSnapshot({ ...wedding, stage: "done" }, "2030-06-23", true)).toBe(false);
-    expect(takesSnapshot({ ...wedding, stage: "done" }, "2031-01-01", false)).toBe(true);
+    expect(takesSnapshot({ ...couple, folder: "done" as const }, "2030-06-22", true)).toBe(true);
+    expect(takesSnapshot({ ...couple, folder: "done" as const }, "2030-06-23", true)).toBe(false);
+    expect(takesSnapshot({ ...couple, folder: "done" as const }, "2031-01-01", false)).toBe(true);
   });
 
   it("compares the budget with the value", () => {
-    const facts = bookedWeddingFacts({
-      wedding,
+    const facts = bookedCoupleFacts({
+      couple,
       proposal,
       invoices: [
         { kind: "deposit", status: "paid", amountPence: 120000, paidAt: "2029-11-10T09:00:00.000Z" },
@@ -71,7 +70,7 @@ describe("insights on booked weddings", () => {
   });
 
   it("records what it doesn't know as null rather than guessing", () => {
-    const facts = bookedWeddingFacts({ wedding: { ...wedding, budgetPence: null }, invoices: [], proposal: null });
+    const facts = bookedCoupleFacts({ couple: { ...couple, budgetPence: null }, invoices: [], proposal: null });
     expect(facts.valuePence).toBeNull();
     expect(facts.valueVsBudget).toBeNull();
     expect(facts.proposal).toBeNull();

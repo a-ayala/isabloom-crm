@@ -15,5 +15,6 @@ export interface PaymentRequest {
   description: string;
   amountPence: number;
   dueOn: string | null;
-  client: { name: string; email: string | null };
+  // Who the bill is to: the payer if there is one, otherwise the couple.
+  billTo: { name: string; email: string | null };
 }

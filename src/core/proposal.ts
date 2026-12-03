@@ -73,11 +73,11 @@ export function readDepositPercent(raw: string): number {
 }
 
 /**
- * A Wedding's Value: its Proposal total as it stands today, or null before there is a
+ * A Couple's Value: its Proposal total as it stands today, or null before there is a
  * Proposal. Never typed, and never locked (ADR 0007). Sections still waiting for a choice
  * are left out until one is chosen.
  */
-export function weddingValue(p: Parameters<typeof proposalTotals>[0] | null | undefined): number | null {
+export function coupleValue(p: Parameters<typeof proposalTotals>[0] | null | undefined): number | null {
   return p ? proposalTotals(p).totalPence : null;
 }
 

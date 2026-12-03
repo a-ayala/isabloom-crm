@@ -3,7 +3,7 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import StudioFolder from "@/components/studio/StudioFolder.astro";
-import ClientFolder from "@/components/studio/ClientFolder.astro";
+import Binder from "@/components/studio/Binder.astro";
 import MoveForms from "@/components/studio/MoveForms.astro";
 import { buttonVariants } from "@/components/ui/button";
 import { comingUp, dashboard, studioFolders, type Attention } from "@/core";
@@ -37,7 +37,7 @@ function attentionText(a: Attention): string {
       return "Enquiry to follow up";
   }
 }
-const empty = book.weddings.length === 0;
+const empty = book.couples.length === 0;
 
 const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" }).format(new Date()));
@@ -68,10 +68,10 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
 
   {empty ? (
     <Panel>
-      <Empty message={sampleDataHere() ? "Nothing here yet. Add your first enquiry, or a wedding you already have, or load sample data to try things out." : "Nothing here yet. Add your first enquiry, or a wedding you already have."} />
+      <Empty message={sampleDataHere() ? "Nothing here yet. Add your first enquiry, or a couple you already have, or load sample data to try things out." : "Nothing here yet. Add your first enquiry, or a couple you already have."} />
       <div class="mt-4 flex flex-wrap justify-center gap-2">
         <a class={buttonVariants()} href="/new">Add an enquiry</a>
-        <a class={buttonVariants({ variant: "outline" })} href="/new?folder=booked">Add a wedding</a>
+        <a class={buttonVariants({ variant: "outline" })} href="/new?folder=booked">Add a couple you already have</a>
         {sampleDataHere() && <a class={buttonVariants({ variant: "outline" })} href="/settings#sample-data">Load sample data</a>}
       </div>
     </Panel>
@@ -89,30 +89,27 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
 
       <div class:list={["grid gap-8", view === "folders" && "lg:grid-cols-[minmax(0,1fr)_18rem]"]}>
         {view === "folders" ? (
-          <section aria-labelledby="weddings-heading">
-            <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="weddings-heading" class="font-display text-2xl font-semibold">Weddings</h2>
-              <a class="text-sm text-accent-foreground hover:underline" href="/weddings?filter=lost">Lost</a>
-            </div>
+          <section aria-labelledby="couples-heading">
+            <h2 id="couples-heading" class="mb-3 font-display text-2xl font-semibold">Couples</h2>
             <div class="grid grid-cols-2 items-end gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-5" data-section="folders">
-              {folders.map((f) => <StudioFolder folder={f.folder} weddings={f.weddings} />)}
+              {folders.map((f) => <StudioFolder folder={f.folder} figures={f.figures} />)}
             </div>
-            <p class="mt-5 text-sm text-muted-foreground">Open a folder to see who's in it. Drag a client onto another folder to move them.</p>
+            <p class="mt-5 text-sm text-muted-foreground">Open a folder to see the couples filed in it. Move them between folders whenever you like.</p>
           </section>
         ) : (
-          <section aria-labelledby="weddings-heading" class="min-w-0">
-            <h2 id="weddings-heading" class="sr-only">Weddings</h2>
+          <section aria-labelledby="couples-heading" class="min-w-0">
+            <h2 id="couples-heading" class="sr-only">Couples</h2>
             <div class="-mx-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:px-0">
               <div class="grid min-w-[56rem] grid-cols-5 gap-3" data-section="trays">
                 {folders.map((f) => (
                   <section aria-label={FOLDER_LABEL[f.folder]} class:list={["flex min-h-80 flex-col gap-2 rounded-xl p-2.5", FOLDER_FACE[f.folder]]} data-drop-folder={f.folder} data-folder={f.folder}>
-                    <a href={`/folders/${f.folder}`} class="flex items-baseline justify-between px-1 pb-1 hover:underline"><span class="font-display text-xl font-semibold">{FOLDER_LABEL[f.folder]}</span><span class="text-xs text-accent-foreground num" data-count>{f.weddings.length}</span></a>
-                    <ul class="flex flex-col gap-2">{f.weddings.map((w) => <ClientFolder wedding={w} folder={f.folder} compact />)}</ul>
+                    <a href={`/folders/${f.folder}`} class="flex items-baseline justify-between px-1 pb-1 hover:underline"><span class="font-display text-xl font-semibold">{FOLDER_LABEL[f.folder]}</span><span class="text-xs text-accent-foreground num" data-count>{f.figures.count}</span></a>
+                    <ul class="flex flex-col gap-2">{f.couples.map((c) => <Binder couple={c} folder={f.folder} compact />)}</ul>
                   </section>
                 ))}
               </div>
             </div>
-            <p class="mt-3 text-sm text-muted-foreground">The same folders, side by side. Drag a client to another tray, or use its arrow.</p>
+            <p class="mt-3 text-sm text-muted-foreground">The same folders, side by side. Drag a couple to another tray, or use its arrow.</p>
           </section>
         )}
 
@@ -122,7 +119,7 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
             <ul class="flex flex-col gap-2.5" data-section="attention">
               {d.attention.map((a, i) => (
                 <li>
-                  <a href={`/weddings/${a.weddingId}`} class:list={["block rounded-md border border-border px-3.5 py-2.5 shadow-[0_4px_10px_rgba(33,36,29,0.06)] transition hover:-translate-y-0.5 motion-reduce:transition-none", a.kind === "overdue" ? "bg-[#f6e3da]" : "bg-card", ["-rotate-[0.6deg]", "rotate-[0.5deg]", "-rotate-[0.3deg]", "rotate-[0.7deg]"][i % 4]]}>
+                  <a href={`/couples/${a.coupleId}`} class:list={["block rounded-md border border-border px-3.5 py-2.5 shadow-[0_4px_10px_rgba(33,36,29,0.06)] transition hover:-translate-y-0.5 motion-reduce:transition-none", a.kind === "overdue" ? "bg-[#f6e3da]" : "bg-card", ["-rotate-[0.6deg]", "rotate-[0.5deg]", "-rotate-[0.3deg]", "rotate-[0.7deg]"][i % 4]]}>
                     <span class="block text-sm font-medium">{a.label}</span>
                     <span class="block text-xs text-muted-foreground">{attentionText(a)}</span>
                   </a>
@@ -135,7 +132,7 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
             <ul class="divide-y divide-border text-sm" data-section="coming-up">
               {soon.map((e) => (
                 <li>
-                  <a href={e.weddingId ? `/weddings/${e.weddingId}` : "/calendar"} class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 py-2 hover:underline">
+                  <a href={e.coupleId ? `/couples/${e.coupleId}` : "/calendar"} class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 py-2 hover:underline">
                     <span class="text-muted-foreground">{shortDate(e.date)}</span>
                     <span>{e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "check_in_due" ? `Check-in due: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span>
                   </a>

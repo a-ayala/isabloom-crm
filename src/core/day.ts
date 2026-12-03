@@ -1,6 +1,6 @@
 import { refuse } from "./refusal";
 
-/** A label and value the Florist adds to a Wedding's Day details herself. */
+/** A label and value the Florist adds to a Couple's Day details herself. */
 export interface CustomDetail {
   label: string;
   value: string;

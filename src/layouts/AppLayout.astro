@@ -4,7 +4,7 @@ import { Menu, Plus } from "lucide-react";
 
 interface Props {
   title: string;
-  /** Where the page sits, from the Studio down, such as Studio / Booked / Hart wedding. The last is this page. */
+  /** Where the page sits, from the Studio down, such as Studio / Booked / Hart couple. The last is this page. */
   crumbs?: { href: string; label: string }[] | undefined;
 }
 const { title, crumbs } = Astro.props;
@@ -13,12 +13,11 @@ const nav = [
   { href: "/", label: "Studio" },
   { href: "/calendar", label: "Calendar" },
   { href: "/invoices", label: "Invoices" },
-  { href: "/clients", label: "Clients" },
   { href: "/archive", label: "Archive" },
   { href: "/settings", label: "Settings" },
 ];
 const path = Astro.url.pathname;
-const studio = path === "/" || path.startsWith("/folders/") || path.startsWith("/weddings") || path.startsWith("/notes/") || path.startsWith("/proposals/") || path === "/new";
+const studio = path === "/" || path.startsWith("/folders/") || path.startsWith("/couples") || path.startsWith("/notes/") || path.startsWith("/proposals/") || path === "/new";
 const active = (href: string) => (href === "/" ? studio : path === href || path.startsWith(`${href}/`));
 const notice = Astro.url.searchParams.get("notice");
 const error = Astro.url.searchParams.get("error");
@@ -65,8 +64,8 @@ const error = Astro.url.searchParams.get("error");
               <Plus className="size-4" aria-hidden="true" />New
             </summary>
             <div class="absolute right-0 z-40 mt-2 w-72 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
-              <a href="/new" class="block rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="block text-sm font-medium">An enquiry</span><span class="block text-xs text-muted-foreground">Someone asked about a wedding</span></a>
-              <a href="/new?folder=booked" class="block rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="block text-sm font-medium">A wedding you already have</span><span class="block text-xs text-muted-foreground">Filed straight into its folder</span></a>
+              <a href="/new" class="block rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="block text-sm font-medium">An enquiry</span><span class="block text-xs text-muted-foreground">A couple got in touch</span></a>
+              <a href="/new?folder=booked" class="block rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="block text-sm font-medium">A couple you already have</span><span class="block text-xs text-muted-foreground">Filed straight into their folder</span></a>
             </div>
           </details>
           <button type="button" class="inline-flex size-11 items-center justify-center rounded-full hover:bg-secondary md:hidden" aria-label="Menu" aria-controls="main-nav" aria-expanded="false" data-menu-button>

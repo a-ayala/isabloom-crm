@@ -27,15 +27,15 @@ async function save(f: FormData) {
 }
 
 export const proposals = {
-  /** Notes the day it went to the couple, and asks whether to move the wedding to Proposal. */
+  /** Notes the day it went to the couple. */
   markSent: formAction(z.object({ proposalId: id() }), async ({ proposalId }) => {
-    const { weddingId, prompt } = await markProposalSent(store(), proposalId, today());
-    return { to: `/weddings/${weddingId}${prompt ? `?prompt=${prompt.to}&after=${prompt.after}` : ""}`, notice: "Proposal marked as sent." };
+    await markProposalSent(store(), proposalId, today());
+    return { notice: "Proposal marked as sent." };
   }),
 
   save: rawFormAction(async (f) => {
     await save(f);
-    return { notice: "Proposal saved. The wedding's value is its total." };
+    return { notice: "Proposal saved. The couple's value is its total." };
   }),
 
   /** Autosave: the editor posts the form as you type and shows the figures sent back, already worked out and formatted. */

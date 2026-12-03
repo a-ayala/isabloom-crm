@@ -1,21 +1,20 @@
 /**
- * Insights context, pure part. Gathers facts about booked Weddings for later analysis.
+ * Insights context, pure part. Gathers facts about booked Couples for later analysis.
  * It reads the shapes the core publishes and owns nothing else in the book. Turning these
  * facts into an Insight the Florist reads comes later; until then they are stored as JSON.
  */
-import { isBooked, proposalTotals, revenue, sectionPrice, type IsoDate, type MoneyInvoice, type ProposalFee, type ProposalSection, type Stage } from "../core";
+import { isBooked, proposalTotals, revenue, sectionPrice, type IsoDate, type MoneyInvoice, type ProposalFee, type ProposalSection, type Folder } from "../core";
 
-/** Bump when the shape of BookedWeddingFacts changes, so old snapshots can still be read. */
-export const FACTS_VERSION = 2;
+/** Bump when the shape of BookedCoupleFacts changes, so old snapshots can still be read. */
+export const FACTS_VERSION = 3;
 
-/** How long after the day a Wedding is still snapshotted, so the last week is caught. */
+/** How long after the day a Couple is still snapshotted, so the last week is caught. */
 const DAYS_AFTER_THE_DAY = 7;
 
-export interface WeddingInput {
-  wedding: {
+export interface CoupleInput {
+  couple: {
     id: string;
-    stage: Stage;
-    lostOn: IsoDate | null;
+    folder: Folder;
     date: IsoDate | null;
     venue: string | null;
     budgetPence: number | null;
@@ -37,11 +36,12 @@ export interface Gap {
   percent: number | null;
 }
 
-export interface BookedWeddingFacts {
+export interface BookedCoupleFacts {
   version: typeof FACTS_VERSION;
   weddingDate: IsoDate | null;
   venue: string | null;
-  stage: Stage;
+  /** Version 2 and before kept the Stage instead, from before Folders (ADR 0009). */
+  folder: Folder;
   budgetPence: number | null;
   /** The Value: the Proposal total as it stood that day. */
   valuePence: number | null;
@@ -76,19 +76,19 @@ export function gap(from: number | null | undefined, to: number | null | undefin
 }
 
 /**
- * Whether a Wedding is snapshotted on a run: Booked (or Done) and not Lost, until a week after
- * the day. A Wedding never snapshotted yet is always taken once, so weddings booked before
+ * Whether a Couple is snapshotted on a run: filed in Booked or Done, until a week after
+ * the day. A Couple never snapshotted yet is always taken once, so couples booked before
  * Insights existed are caught on the first run.
  */
-export function takesSnapshot(w: WeddingInput["wedding"], today: IsoDate, alreadySnapshotted: boolean): boolean {
+export function takesSnapshot(w: CoupleInput["couple"], today: IsoDate, alreadySnapshotted: boolean): boolean {
   if (!isBooked(w)) return false;
   if (!alreadySnapshotted) return true;
   if (!w.date) return true;
   return daysBetween(w.date, today)! <= DAYS_AFTER_THE_DAY;
 }
 
-/** The facts about one booked Wedding, as they stand today. */
-export function bookedWeddingFacts({ wedding: w, invoices, proposal }: WeddingInput): BookedWeddingFacts {
+/** The facts about one booked Couple, as they stand today. */
+export function bookedCoupleFacts({ couple: w, invoices, proposal }: CoupleInput): BookedCoupleFacts {
   const sections = proposal?.sections ?? [];
   const totals = proposal ? proposalTotals({ sections, fees: proposal.fees, depositPercent: proposal.depositPercent }) : null;
   const valuePence = totals?.totalPence ?? null;
@@ -100,7 +100,7 @@ export function bookedWeddingFacts({ wedding: w, invoices, proposal }: WeddingIn
     version: FACTS_VERSION,
     weddingDate: w.date,
     venue: w.venue,
-    stage: w.stage,
+    folder: w.folder,
     budgetPence: w.budgetPence,
     valuePence,
     valueVsBudget: gap(w.budgetPence, valuePence),

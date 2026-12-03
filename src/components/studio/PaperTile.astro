@@ -1,49 +1,52 @@
 ---
-import { invoiceState, type FolderPaper } from "@/core";
-import { INVOICE_KIND_LABEL, INVOICE_STATE_LABEL, longDate, money, PURPOSE_LABEL, shortDate } from "@/lib/format";
+import { invoiceState, type BinderPaper } from "@/core";
+import { PAPER_BAND } from "@/components/app/folder-tone";
+import { INVOICE_KIND_LABEL, INVOICE_STATE_LABEL, longDate, money, PAPER_LABEL, shortDate } from "@/lib/format";
 import { richTextExcerpt } from "@/lib/rich-text";
 
 /**
- * One Paper in a couple's folder, drawn as what it is: a Note shows its first lines, a Meeting
- * is a diary page, the Proposal a cover with its total, an Invoice a bill with its stamp, the
- * Day sheet its times. Opening it opens the Paper on its own.
+ * One Paper in a Couple's binder, drawn as what it is: their Enquiry as a letter, a Note with its
+ * first lines, the Proposal a cover with its total, an Invoice a bill with its stamp, the Day
+ * sheet its times, a Link the site it points to. Opening it opens the Paper on its own.
  */
 interface Props {
-  paper: FolderPaper;
-  weddingId: string;
-  /** The Wedding's Value, which is the Proposal's total. */
+  paper: BinderPaper;
+  coupleId: string;
+  /** The Couple's Value, which is the Proposal's total. */
   valuePence: number | null;
   /** The couple's names, for the Proposal's cover. */
   names: string;
   today: string;
 }
-const { paper: p, weddingId, valuePence, names, today } = Astro.props;
+const { paper: p, coupleId, valuePence, names, today } = Astro.props;
+const changed = `Changed ${shortDate(p.updatedAt.slice(0, 10))}`;
 const look = (() => {
   switch (p.kind) {
+    case "enquiry":
+      return { href: `/enquiries/${p.id}`, title: "Their enquiry", line: `Received ${longDate(p.createdAt.slice(0, 10))}` };
     case "note":
-      return { href: `/notes/${p.id}`, kind: "Note", title: p.title, line: `Changed ${shortDate(p.updatedAt.slice(0, 10))}`, band: "bg-folder-enquiry" };
-    case "meeting":
-      return { href: `/meetings/${p.id}`, kind: "Meeting", title: PURPOSE_LABEL[p.purpose], line: longDate(p.date), band: "bg-folder-consultation" };
+      return { href: `/notes/${p.id}`, title: p.title, line: changed };
     case "proposal":
-      return { href: `/proposals/${p.id}`, kind: "Proposal", title: valuePence != null ? money(valuePence) : "Proposal", line: p.sentOn ? `Sent ${longDate(p.sentOn)}` : "Not sent yet", band: "bg-folder-proposal" };
+      return { href: `/proposals/${p.id}`, title: valuePence != null ? money(valuePence) : "Proposal", line: p.sentOn ? `Sent ${longDate(p.sentOn)}` : "Not sent yet" };
     case "invoice":
-      return { href: `/invoices/${p.id}`, kind: "Invoice", title: `${INVOICE_KIND_LABEL[p.invoiceKind]} · ${money(p.amountPence)}`, line: p.number, band: "bg-folder-booked" };
+      return { href: `/invoices/${p.id}`, title: `${INVOICE_KIND_LABEL[p.invoiceKind]} · ${money(p.amountPence)}`, line: p.number };
     case "day":
-      return { href: `/weddings/${weddingId}/day`, kind: "Day sheet", title: "The day", line: p.ceremonyTime ? `Ceremony ${p.ceremonyTime}` : "Times and contacts", band: "bg-secondary" };
+      return { href: `/couples/${coupleId}/day`, title: "The day", line: p.ceremonyTime ? `Ceremony ${p.ceremonyTime}` : "Times and contacts" };
+    case "link":
+      return { href: `/links/${p.id}`, title: p.title, line: new URL(p.url).hostname.replace(/^www\./, "") };
   }
 })();
 const state = p.kind === "invoice" ? invoiceState(p, today) : null;
-const [day, month] = p.kind === "meeting" ? [p.date.slice(8, 10).replace(/^0/, ""), new Date(`${p.date}T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })] : ["", ""];
 ---
-<li class="list-none" data-paper={look.kind}>
+<li class="list-none" data-paper={PAPER_LABEL[p.kind]}>
   <a href={look.href} class="group flex flex-col gap-2.5">
     <span aria-hidden="true" class="relative block h-40 overflow-hidden rounded-md border border-border bg-card text-[11px] leading-snug shadow-[0_2px_0_rgba(33,36,29,0.05)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_22px_rgba(33,36,29,0.12)] motion-reduce:transition-none">
-      <span class:list={["block h-1.5", look.band]}></span>
+      <span class:list={["block h-1.5", PAPER_BAND[p.kind]]}></span>
       {p.kind === "note" && (
         <span class="block p-3 text-muted-foreground"><span class="mb-1 block font-display text-sm font-semibold text-foreground">{p.title}</span>{richTextExcerpt(p.body, 150) || "Nothing written yet"}</span>
       )}
-      {p.kind === "meeting" && (
-        <span class="flex h-full flex-col items-center pt-4"><span class="text-xs uppercase text-accent-foreground">{month}</span><span class="font-display text-5xl font-semibold leading-none">{day}</span><span class="mt-2 text-muted-foreground">{PURPOSE_LABEL[p.purpose]}</span></span>
+      {p.kind === "enquiry" && (
+        <span class="block p-3 text-muted-foreground"><span class="mb-1 block font-display text-sm font-semibold text-foreground">From them</span>{richTextExcerpt(p.message, 140) || "No message"}</span>
       )}
       {p.kind === "proposal" && (
         <span class="flex h-full flex-col items-center justify-center gap-1 px-3 pb-4 text-center"><span class="font-display text-base italic leading-tight">{names}</span><span class="h-px w-10 bg-border"></span><span class="num text-sm">{valuePence != null ? money(valuePence, true) : "No options priced yet"}</span></span>
@@ -51,12 +54,15 @@ const [day, month] = p.kind === "meeting" ? [p.date.slice(8, 10).replace(/^0/, "
       {p.kind === "invoice" && (
         <span class="block p-3"><span class="flex justify-between text-muted-foreground"><span>{p.number}</span><span>{INVOICE_KIND_LABEL[p.invoiceKind]}</span></span><span class="mt-4 block text-right font-display text-xl font-semibold num">{money(p.amountPence)}</span><span class:list={["absolute bottom-3 left-3 -rotate-6 rounded border-2 px-1.5 py-0.5 text-[10px] font-bold uppercase", state === "paid" ? "border-primary text-primary" : state === "overdue" ? "border-destructive text-destructive" : "border-muted-foreground/60 text-muted-foreground"]}>{INVOICE_STATE_LABEL[state!]}</span></span>
       )}
+      {p.kind === "link" && (
+        <span class="flex h-full flex-col items-center justify-center gap-2 px-3 pb-4 text-center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="text-accent-foreground"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path></svg><span class="line-clamp-2 break-all text-muted-foreground">{p.url.replace(/^https?:\/\//, "")}</span></span>
+      )}
       {p.kind === "day" && (
         <span class="block p-3"><span class="mb-1 block font-display text-sm font-semibold">The day</span><span class="block text-muted-foreground">{p.ceremonyTime ? `${p.ceremonyTime} ceremony` : "Times to fill in"}</span></span>
       )}
     </span>
     <span>
-      <span class="block text-xs text-muted-foreground">{look.kind}</span>
+      <span class="block text-xs text-muted-foreground">{PAPER_LABEL[p.kind]}</span>
       <span class="block font-medium leading-snug group-hover:underline">{look.title}</span>
       <span class="block text-sm text-accent-foreground">{look.line}</span>
     </span>

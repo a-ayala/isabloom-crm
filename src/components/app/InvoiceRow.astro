@@ -9,12 +9,12 @@ import { INVOICE_KIND_LABEL, longDate, money } from "@/lib/format";
 interface Props {
   invoice: Invoice;
   today: string;
-  /** Shows the Wedding it is for, linked, on the Invoices page. */
-  showWedding?: boolean;
+  /** Shows the Couple it is for, linked, on the Invoices page. */
+  showCouple?: boolean;
   /** Whether Stripe is the stand-in, so a sent Invoice offers "Simulate payment". */
   standIn: boolean;
 }
-const { invoice: i, today, showWedding = false, standIn } = Astro.props;
+const { invoice: i, today, showCouple = false, standIn } = Astro.props;
 const state = invoiceState(i, today);
 const can = invoiceActions(i.status);
 ---
@@ -22,7 +22,7 @@ const can = invoiceActions(i.status);
   <div class="min-w-0">
     <div class="font-medium">{i.number} <span class="font-normal text-muted-foreground">· {INVOICE_KIND_LABEL[i.kind]}</span></div>
     <div class="text-sm text-muted-foreground">{i.description}</div>
-    {showWedding && <a href={`/weddings/${i.weddingId}`} class="text-sm hover:underline">{i.label}</a>}
+    {showCouple && <a href={`/couples/${i.coupleId}`} class="text-sm hover:underline">{i.label}</a>}
     {i.stripeInvoiceId && <div class="text-xs text-muted-foreground">Stripe {i.stripeUrl ? <a class="underline" href={i.stripeUrl}>{i.stripeInvoiceId}</a> : i.stripeInvoiceId}{standIn && " (stand-in)"}</div>}
   </div>
   <div class="flex flex-wrap items-center gap-3">

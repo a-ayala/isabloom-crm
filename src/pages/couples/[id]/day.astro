@@ -1,10 +1,11 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
 import Sheet from "@/components/papers/Sheet.astro";
+import { PAPER_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { loadBook, loadFolder } from "@/app";
-import { folderCrumbs } from "@/lib/crumbs";
+import { loadBook, loadBinder } from "@/app";
+import { binderCrumbs } from "@/lib/crumbs";
 import { weddingDate, weekday } from "@/lib/format";
 import { store } from "@/lib/store";
 
@@ -12,19 +13,19 @@ import { store } from "@/lib/store";
 // side, then the people and whatever else the day needs.
 const id = Astro.params.id!;
 const book = await loadBook(store());
-const w = book.weddings.find((x) => x.id === id);
-if (!w) return Astro.redirect("/weddings?error=That+wedding+is+archived+or+no+longer+exists.", 303);
-const { daySheet } = await loadFolder(store(), id);
+const w = book.couples.find((x) => x.id === id);
+if (!w) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
+const { daySheet } = await loadBinder(store(), id);
 const customRows = [...(daySheet?.customDetails ?? []), { label: "", value: "" }, { label: "", value: "" }];
 const row = "grid gap-1 border-b border-dashed border-border py-3 @md:grid-cols-[11rem_minmax(0,1fr)] @md:items-center @md:gap-4";
 const bare = "field border-transparent bg-transparent shadow-none hover:border-border focus:border-border";
 ---
-<AppLayout title={`${w.title}: the day`} crumbs={folderCrumbs(w, { href: `/weddings/${id}/day`, label: "Day sheet" })}>
-  <Sheet kind="Day sheet" band="bg-secondary">
-    <form method="post" action={actions.weddings.saveDay} data-section="day">
-      <input type="hidden" name="weddingId" value={id} />
+<AppLayout title={`${w.names}: the day`} crumbs={binderCrumbs(w, { href: `/couples/${id}/day`, label: "Day sheet" })}>
+  <Sheet kind="Day sheet" band={PAPER_BAND.day}>
+    <form method="post" action={actions.couples.saveDay} data-section="day">
+      <input type="hidden" name="coupleId" value={id} />
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Day sheet</p>
-      <h1 class="mt-1 font-display text-3xl font-medium md:text-4xl">{w.title}</h1>
+      <h1 class="mt-1 font-display text-3xl font-medium md:text-4xl">{w.names}</h1>
       <p class="mt-1 text-sm text-muted-foreground">{w.date ? `${weekday(w.date)} ${weddingDate(w)}` : weddingDate(w)}{w.venue && ` · ${w.venue}`}</p>
 
       <h2 class="mt-8 font-display text-xl font-medium">Times</h2>
@@ -56,7 +57,7 @@ const bare = "field border-transparent bg-transparent shadow-none hover:border-b
 
       <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Save the day</Button>
-        <a href={`/weddings/${id}`} class="text-sm text-accent-foreground hover:underline">Back to the folder</a>
+        <a href={`/couples/${id}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
       </div>
     </form>
   </Sheet>

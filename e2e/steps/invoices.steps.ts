@@ -1,16 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, openWedding, submit, Then, When } from "./fixtures";
+import { coupleId, expect, openPaper, submit, Then, When } from "./fixtures";
 
-/** The state badge on an invoice row (Draft, Unpaid, Overdue, Paid or Void), not its buttons. */
+/** The state badge on an invoice row in the Invoices list (Draft, Unpaid, Overdue, Paid or Void), not its buttons. */
 const badge = (row: Locator) => row.locator("span.rounded-full");
-
-/** The wedding page's row for the invoice of this amount. */
-const weddingInvoice = (page: Page, amount: string) => page.locator("[data-invoice]").filter({ hasText: amount });
 
 When(
   "I create a draft {string} invoice for {string} due {string}",
   async ({ page, world }, kind: string, amount: string, due: string) => {
-    await openWedding(page, world);
+    await page.goto(`/invoices/new?couple=${coupleId(world)}`);
     await page.locator("#kind").selectOption({ label: kind });
     await page.locator("#amount").fill(amount);
     await page.locator("#dueOn").fill(due);
@@ -18,45 +15,45 @@ When(
   },
 );
 
-/** How each move is made from an invoice row. "Paid" opens "Paid on…" and records today. */
-async function move(page: Page, row: Locator, to: string) {
+/** How each move is made from an open invoice. "Paid" opens "Paid on…" and records today. */
+async function move(page: Page, to: string) {
   if (to === "paid") {
-    await row.getByText("Paid on…").click();
-    return submit(page, row.getByRole("button", { name: "Mark paid" }));
+    await page.getByText("Paid on…").click();
+    return submit(page, page.getByRole("button", { name: "Mark paid" }));
   }
   const button = { sent: "Send", "paid through Stripe": "Simulate payment", void: "Void" }[to];
   if (!button) throw new Error(`No way to mark an invoice "${to}".`);
-  await submit(page, row.getByRole("button", { name: button, exact: true }));
+  await submit(page, page.getByRole("button", { name: button, exact: true }));
 }
 
 When("I mark the invoice {string}", async ({ page, world }, to: string) => {
-  await openWedding(page, world);
-  await move(page, page.locator("[data-invoice]").last(), to);
+  await openPaper(page, world, "Invoice");
+  await move(page, to);
 });
 
 When("I mark the invoice for {string} {string}", async ({ page, world }, amount: string, to: string) => {
-  await openWedding(page, world);
-  await move(page, weddingInvoice(page, amount), to);
+  await openPaper(page, world, "Invoice", amount);
+  await move(page, to);
 });
 
-Then("the wedding's invoice for {string} is {string}", async ({ page, world }, amount: string, state: string) => {
-  await openWedding(page, world);
-  await expect(badge(weddingInvoice(page, amount))).toHaveText(state);
+Then("the couple's invoice for {string} is {string}", async ({ page, world }, amount: string, state: string) => {
+  await openPaper(page, world, "Invoice", amount);
+  await expect(page.locator("[data-invoice-state]")).toHaveText(state);
 });
 
-Then("the wedding's invoice for {string} shows {string}", async ({ page, world }, amount: string, text: string) => {
-  await openWedding(page, world);
-  await expect(weddingInvoice(page, amount)).toContainText(text);
+Then("the couple's invoice for {string} shows {string}", async ({ page, world }, amount: string, text: string) => {
+  await openPaper(page, world, "Invoice", amount);
+  await expect(page.locator("[data-invoice]")).toContainText(text);
 });
 
 Then("the suggested invoice is a {string} with no amount filled in", async ({ page, world }, kind: string) => {
-  await openWedding(page, world);
+  await page.goto(`/invoices/new?couple=${coupleId(world)}`);
   await expect(page.locator("#kind option:checked")).toHaveText(kind);
   await expect(page.locator("#amount")).toHaveValue("");
 });
 
 Then("the suggested invoice is a {string} for {string}", async ({ page, world }, kind: string, amount: string) => {
-  await openWedding(page, world);
+  await page.goto(`/invoices/new?couple=${coupleId(world)}`);
   await expect(page.locator("#kind option:checked")).toHaveText(kind);
   await expect(page.locator("#amount")).toHaveValue(amount);
 });

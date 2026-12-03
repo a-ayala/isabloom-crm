@@ -1,10 +1,9 @@
-import { isLost, type IsoDate, type Stage } from "@/core";
+import type { Folder } from "@/core";
 import { FOLDER_LABEL } from "./format";
 
 export type Crumb = { href: string; label: string };
 
-/** Where a Wedding's folder is filed, for breadcrumbs: Studio / its Folder (or Lost) / the Wedding, then whatever is open inside it. */
-export function folderCrumbs(w: { id: string; title: string; stage: Stage; lostOn: IsoDate | null }, ...inside: Crumb[]): Crumb[] {
-  const folder = isLost(w) ? { href: "/weddings?filter=lost", label: "Lost" } : { href: `/folders/${w.stage}`, label: FOLDER_LABEL[w.stage] };
-  return [{ href: "/", label: "Studio" }, folder, { href: `/weddings/${w.id}`, label: w.title }, ...inside];
+/** Where a Couple's binder is filed, for breadcrumbs: Studio / its Folder / the Couple, then whatever is open inside it. */
+export function binderCrumbs(c: { id: string; names: string; folder: Folder }, ...inside: Crumb[]): Crumb[] {
+  return [{ href: "/", label: "Studio" }, { href: `/folders/${c.folder}`, label: FOLDER_LABEL[c.folder] }, { href: `/couples/${c.id}`, label: c.names }, ...inside];
 }

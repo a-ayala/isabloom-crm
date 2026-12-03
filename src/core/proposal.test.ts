@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { proposalTotals, readDepositPercent, weddingValue, type ProposalSection } from "./index";
+import { proposalTotals, readDepositPercent, coupleValue, type ProposalSection } from "./index";
 
 const bouquet: ProposalSection = {
   title: "Bridal bouquet",
@@ -37,10 +37,10 @@ describe("proposal totals", () => {
     });
   });
 
-  it("is the wedding's value as it stands, leaving undecided sections out, and none before a proposal", () => {
-    expect(weddingValue({ sections: [bouquet, arch], fees: [], depositPercent: 10 })).toBe(60000);
-    expect(weddingValue({ sections: [{ ...bouquet, chosen: 0 }], fees, depositPercent: 10 })).toBe(31500);
-    expect(weddingValue(null)).toBeNull();
+  it("is the couple's value as it stands, leaving undecided sections out, and none before a proposal", () => {
+    expect(coupleValue({ sections: [bouquet, arch], fees: [], depositPercent: 10 })).toBe(60000);
+    expect(coupleValue({ sections: [{ ...bouquet, chosen: 0 }], fees, depositPercent: 10 })).toBe(31500);
+    expect(coupleValue(null)).toBeNull();
   });
 
   it("refuses a deposit outside 0 to 100%", () => {

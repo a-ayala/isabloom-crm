@@ -4,8 +4,9 @@ import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { openNote } from "@/app";
 import Sheet from "@/components/papers/Sheet.astro";
+import { PAPER_BAND } from "@/components/app/folder-tone";
 import { noteTitle, Refusal } from "@/core";
-import { folderCrumbs } from "@/lib/crumbs";
+import { binderCrumbs } from "@/lib/crumbs";
 import { longDate } from "@/lib/format";
 import { store } from "@/lib/store";
 
@@ -18,11 +19,11 @@ try {
   if (e instanceof Refusal) return Astro.redirect(`/?error=${encodeURIComponent(e.message)}`, 303);
   throw e;
 }
-const { note, wedding } = opened;
+const { note, couple } = opened;
 const title = noteTitle(note.title);
 ---
-<AppLayout title={title} crumbs={folderCrumbs(wedding, { href: `/notes/${id}`, label: title })}>
-  <Sheet kind="Note" band="bg-folder-enquiry">
+<AppLayout title={title} crumbs={binderCrumbs(couple, { href: `/notes/${id}`, label: title })}>
+  <Sheet kind="Note" band={PAPER_BAND.note}>
     <form method="post" action={actions.notes.save} data-note>
       <input type="hidden" name="noteId" value={id} />
       <label class="sr-only" for="note-title">Title</label>
@@ -34,7 +35,7 @@ const title = noteTitle(note.title);
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Save note</Button>
-        <a href={`/weddings/${wedding.id}`} class="text-sm text-accent-foreground hover:underline">Back to the folder</a>
+        <a href={`/couples/${couple.id}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
       </div>
     </form>
     <form slot="after" method="post" action={actions.notes.delete}>

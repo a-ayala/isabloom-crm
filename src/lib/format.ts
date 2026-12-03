@@ -1,4 +1,4 @@
-import { weddingState, type EntryKind, type Folder, type InvoiceKind, type InvoiceState, type IsoDate, type LostReason, type MeetingFormat, type MeetingPurpose, type Source, type Stage } from "@/core";
+import type { EntryKind, Folder, InvoiceKind, InvoiceState, IsoDate, LostReason, MeetingFormat, MeetingPurpose, PaperKind, Source } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -19,14 +19,6 @@ export const shortDate = (d: IsoDate) =>
 export const monthLabel = (ym: string) =>
   asDate(`${ym}-01`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 export const weekday = (d: IsoDate) => asDate(d).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
-
-export const STAGE_LABEL: Record<Stage, string> = {
-  enquiry: "Enquiry",
-  consultation: "Consultation",
-  proposal: "Proposal",
-  booked: "Booked",
-  done: "Done",
-};
 
 export const LOST_REASON_LABEL: Record<LostReason, string> = {
   another_florist: "Went with another florist",
@@ -68,14 +60,7 @@ export const KIND_DOT: Record<EntryKind, string> = {
   off: "bg-muted-foreground/40",
 };
 
-/** A Wedding's Stage in a line, or where and why it was lost. */
-export function stageText(w: { stage: Stage; lostOn: IsoDate | null; lostReason: LostReason | null }) {
-  const s = weddingState(w);
-  if (s.kind === "stage") return STAGE_LABEL[s.stage];
-  return `Lost at ${STAGE_LABEL[s.stage]}${s.reason ? ` (${LOST_REASON_LABEL[s.reason].toLowerCase()})` : ""}`;
-}
-
-/** A Wedding's date, or its rough date in words, or a dash. */
+/** A Couple's wedding date, or its rough date in words, or a dash. */
 export const weddingDate = (w: { date: IsoDate | null; roughDate: string | null }) => (w.date ? longDate(w.date) : w.roughDate || "—");
 
 export const INVOICE_STATE_LABEL: Record<InvoiceState, string> = {
@@ -95,20 +80,30 @@ export const INVOICE_KIND_LABEL: Record<InvoiceKind, string> = {
   extra: "Extra",
 };
 
-/** The Folders' names on the Studio: Verity's own words for where the work is (ADR 0008). */
+/** The Folders' names: the drawers of Verity's filing cabinet (ADR 0009). */
 export const FOLDER_LABEL: Record<Folder, string> = {
-  enquiry: "Enquiries",
-  consultation: "Consultations",
-  proposal: "Proposals",
+  enquiring: "Enquiring",
+  prospect: "Prospect",
   booked: "Booked",
   done: "Done",
+  lost: "Lost",
 };
 
 /** One line under a Folder's name when it is open. */
 export const FOLDER_BLURB: Record<Folder, string> = {
-  enquiry: "People who have asked about a wedding, newest first. Move one to Consultations when it's worth pursuing.",
-  consultation: "Weddings you're talking through, before a proposal goes out.",
-  proposal: "Weddings with a proposal out, waiting on a yes.",
-  booked: "Weddings with the date booked, soonest first.",
+  enquiring: "Couples who have got in touch, newest first. There may not be much on file yet.",
+  prospect: "Couples who are keen, soonest wedding first.",
+  booked: "Couples with the date booked, soonest first.",
   done: "Weddings that have happened, most recent first.",
+  lost: "Couples who didn't go ahead, most recent first.",
+};
+
+/** What each kind of Paper is called. */
+export const PAPER_LABEL: Record<PaperKind, string> = {
+  enquiry: "Enquiry",
+  note: "Note",
+  proposal: "Proposal",
+  invoice: "Invoice",
+  day: "Day sheet",
+  link: "Link",
 };

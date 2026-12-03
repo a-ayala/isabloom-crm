@@ -1,11 +1,12 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
 import Sheet from "@/components/papers/Sheet.astro";
+import { PAPER_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { loadBook } from "@/app";
 import { invoiceActions, invoiceState } from "@/core";
-import { folderCrumbs } from "@/lib/crumbs";
+import { binderCrumbs } from "@/lib/crumbs";
 import { INVOICE_KIND_LABEL, INVOICE_STATE_LABEL, longDate, money, today } from "@/lib/format";
 import { payments } from "@/lib/payments";
 import { store } from "@/lib/store";
@@ -15,9 +16,8 @@ import { store } from "@/lib/store";
 const id = Astro.params.id!;
 const book = await loadBook(store());
 const i = book.invoices.find((x) => x.id === id);
-const w = i && book.weddings.find((x) => x.id === i.weddingId);
+const w = i && book.couples.find((x) => x.id === i.coupleId);
 if (!i || !w) return Astro.redirect("/invoices?error=That+invoice+no+longer+exists.", 303);
-const client = book.clients.find((c) => c.id === w.clientId);
 const state = invoiceState(i, today());
 const can = invoiceActions(i.status);
 const standIn = payments().standIn;
@@ -29,14 +29,14 @@ const stamp: Record<typeof state, string> = {
   void: "text-muted-foreground border-muted-foreground",
 };
 ---
-<AppLayout title={`Invoice ${i.number}`} crumbs={folderCrumbs(w, { href: `/invoices/${id}`, label: `Invoice ${i.number}` })}>
-  <Sheet kind="Invoice" band="bg-folder-booked">
+<AppLayout title={`Invoice ${i.number}`} crumbs={binderCrumbs(w, { href: `/invoices/${id}`, label: `Invoice ${i.number}` })}>
+  <Sheet kind="Invoice" band={PAPER_BAND.invoice}>
     <div class="relative" data-invoice={i.number}>
       <span class:list={["absolute top-0 right-0 rotate-[-8deg] rounded-md border-2 px-3 py-1 font-display text-xl font-semibold uppercase tracking-[0.12em]", stamp[state]]} data-invoice-state>{INVOICE_STATE_LABEL[state]}</span>
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Invoice</p>
       <h1 class="mt-1 font-display text-3xl font-medium md:text-4xl">{i.number}</h1>
       <dl class="mt-6 grid gap-4 text-sm @md:grid-cols-3">
-        <div><dt class="text-muted-foreground">Billed to</dt><dd class="mt-0.5 font-medium">{client?.payer || client?.name || "—"}</dd></div>
+        <div><dt class="text-muted-foreground">Billed to</dt><dd class="mt-0.5 font-medium">{w.payer || w.names}</dd></div>
         <div><dt class="text-muted-foreground">For</dt><dd class="mt-0.5 font-medium">{i.label}</dd></div>
         <div>
           <dt class="text-muted-foreground">{i.status === "paid" ? "Paid" : i.issuedOn ? "Sent" : "Due"}</dt>
@@ -50,16 +50,16 @@ const stamp: Record<typeof state, string> = {
       </table>
       {i.stripeInvoiceId && <p class="mt-6 text-xs text-muted-foreground">Stripe {i.stripeUrl ? <a class="underline" href={i.stripeUrl}>{i.stripeInvoiceId}</a> : i.stripeInvoiceId}{standIn && " (stand-in)"}</p>}
     </div>
-    <a slot="after" href={`/weddings/${w.id}`} class="mr-auto text-sm text-accent-foreground hover:underline">Back to the folder</a>
+    <a slot="after" href={`/couples/${w.id}`} class="mr-auto text-sm text-accent-foreground hover:underline">Back to the binder</a>
     {can.includes("sent") && (
       <form slot="after" method="post" action={actions.invoices.send}>
-        <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="weddingId" value={w.id} />
+        <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
         <Button type="submit">Send</Button>
       </form>
     )}
     {can.includes("paid") && standIn && (
       <form slot="after" method="post" action={actions.invoices.pay}>
-        <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="weddingId" value={w.id} />
+        <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
         <Button type="submit" variant="outline">Simulate payment</Button>
       </form>
     )}
@@ -67,7 +67,7 @@ const stamp: Record<typeof state, string> = {
       <details slot="after" class="relative">
         <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Paid on…</summary>
         <form method="post" action={actions.invoices.pay} class="absolute right-0 z-10 mt-2 flex items-end gap-2 rounded-lg border border-border bg-popover p-3 shadow-lg">
-          <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="weddingId" value={w.id} />
+          <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
           <div><label class="label" for={`paid-${id}`}>Paid on</label><input class="field" id={`paid-${id}`} name="paidOn" type="date" value={today()} /></div>
           <Button type="submit" variant="outline">Mark paid</Button>
         </form>
@@ -75,7 +75,7 @@ const stamp: Record<typeof state, string> = {
     )}
     {can.includes("void") && (
       <form slot="after" method="post" action={actions.invoices.void}>
-        <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="weddingId" value={w.id} />
+        <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
         <Button type="submit" variant="ghost" size="sm">Void</Button>
       </form>
     )}

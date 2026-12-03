@@ -15,18 +15,18 @@ describe("a meeting", () => {
 });
 
 describe("the pre-wedding check-in", () => {
-  const booked = { stage: "booked" as const, lostOn: null, date: "2030-06-15" };
+  const booked = { folder: "booked" as const, date: "2030-06-15" };
 
-  it("is due from five weeks before a booked wedding until one is booked", () => {
+  it("is due from five weeks before a booked couple until one is booked", () => {
     expect(checkInDue(booked, [], "2030-05-10")).toBe(false);
     expect(checkInDue(booked, [], "2030-05-11")).toBe(true);
     expect(checkInDue(booked, [{ purpose: "check_in" }], "2030-05-11")).toBe(false);
     expect(checkInDue(booked, [{ purpose: "follow_up" }], "2030-05-11")).toBe(true);
   });
 
-  it("isn't due for a wedding not booked, lost, or past", () => {
-    expect(checkInDue({ ...booked, stage: "proposal" }, [], "2030-06-01")).toBe(false);
-    expect(checkInDue({ ...booked, lostOn: "2030-01-01" }, [], "2030-06-01")).toBe(false);
+  it("isn't due for a couple not booked, lost, or past", () => {
+    expect(checkInDue({ ...booked, folder: "prospect" as const }, [], "2030-06-01")).toBe(false);
+    expect(checkInDue({ ...booked, folder: "lost" as const }, [], "2030-06-01")).toBe(false);
     expect(checkInDue(booked, [], "2030-06-15")).toBe(false);
     expect(checkInDue({ ...booked, date: null }, [], "2030-06-01")).toBe(false);
   });
