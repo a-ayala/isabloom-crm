@@ -5,7 +5,7 @@ description: Plain-English end-to-end specs (playwright-bdd) in e2e/features and
 
 # BDD specs
 
-A spec proves that a page **wires up** a rule. The rule itself is proven by the core unit tests (the `core-first` skill). Features are grouped by area: `weddings`, `contracts`, `consultations-and-events`, `proposals`, `invoices`. Put a new scenario in the feature it belongs to, and start a new `.feature` file only for a new area.
+A spec proves that a page **wires up** a rule. The rule itself is proven by the core unit tests (the `core-first` skill). Features are grouped by area: `weddings`, `contracts`, `consultations-and-events`, `one-off-orders`, `proposals`, `invoices`, `insights`. Put a new scenario in the feature it belongs to, and start a new `.feature` file only for a new area.
 
 ## Writing a scenario
 
@@ -28,7 +28,9 @@ When you need a new step, add it to the area file in `e2e/steps/`, importing fro
 
 - `world` holds what the scenario remembers: `jobUrl`, `clientName`, `jobTitle`. A Given that creates a job sets all three.
 - Steps that act on the job and Then steps call `openJob(page, world)` first, so each step works whatever page the previous one left open.
-- After any form post, call `expectNoError(page)`. It fails with the app's own banner text (`The app said: ...`), so a refusal from core surfaces right away.
+- Post a form with `await submit(page, button)`, never a bare `click()`. It waits for the POST and the page it redirects to, then fails with the app's own banner text (`The app said: ...`), so a refusal from core surfaces right away. When the scenario expects a refusal, use `trySubmit(page, button)` in an `I try to ...` step and assert with `Then I'm told "..."`.
+- Assert on the thing itself, not on text that happens to be nearby: an invoice's state is its badge, not the row (the row also has a "Void" button). After clicking a list filter, wait for its link to have `aria-current="page"` before reading the list.
+- Calendar steps open the month of the date they check, and read the month grid, which shows at most four entries a day. Keep a scenario's days to four entries or fewer.
 - Find elements the way the Florist would: `getByRole`, `getByLabel`, or the form field's `#id`. Avoid CSS structure.
 - Keep `{string}` parameters as the Florist would type them ("4,000", "09:30"). Parse them in the page under test, not in the step.
 

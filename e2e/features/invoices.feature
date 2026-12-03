@@ -40,3 +40,11 @@ Feature: Invoices are tracked by hand and show what is unpaid
     And I mark the invoice "void"
     Then the job's invoice for "£400.00" is "Void"
     And the job's "Invoiced" is "£0.00"
+
+  Scenario: The final balance takes off every deposit except voided ones
+    When I create a draft "Deposit" invoice for "400" due "2030-01-31"
+    And I create a draft "Deposit" invoice for "300" due "2030-02-28"
+    And I create a draft "Deposit" invoice for "250" due "2030-03-31"
+    And I mark the invoice for "£250.00" "void"
+    Then the job's invoice for "£250.00" is "Void"
+    And the suggested invoice is a "Final balance" for "3300.00"

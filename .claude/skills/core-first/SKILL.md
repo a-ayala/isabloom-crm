@@ -23,10 +23,11 @@ ADR 0003: `src/core` **computes** every status, amount, filter and suggestion th
 | `src/core/<area>.ts` + `<area>.test.ts` | The rules, with their tests next to them |
 | `src/db/schema.ts` | D1 tables (Drizzle) |
 | `src/lib/data.ts` | Reads and writes. `loadAll()` loads the whole book and pages compute from it. A write with a rule calls core first (`setStage` → `moveStage`), so no route can skip the rule |
-| `src/lib/forms.ts` | Turns posted fields into values (`str`, `pence`, `isoDate`, `oneOf`, `arrival`). Returns `null` when a field can't be read. Tested in `forms.test.ts` |
+| `src/lib/forms.ts` | Turns posted fields into values (`str`, `optional`, `pence`, `isoDate`, `oneOf`). Returns `null` when a field can't be read. Tested in `forms.test.ts` |
 | `src/lib/page.ts` | `handlePost` (post, then redirect, then get; a thrown error becomes `?error=`) and `fail("...")` |
 | `src/lib/format.ts` | Display only: `money(pence)`, dates, labels |
 | `src/pages/**` | Read the form, call data or core, render |
+| `src/insights/` | Insights, a separate context (ADR 0004): it reads the book through core, and nothing outside it reads its Snapshots. Its own rules and tests live here, not in `src/core` |
 
 ## Test-first in core
 
@@ -51,7 +52,7 @@ For autosave, follow the proposal editor (`src/pages/proposals/[id].astro`). The
 
 ## Adding a field end to end
 
-For a worked example, run `git show --stat ac28a66` (arrival time: glossary, schema, migration, core, forms, component, specs).
+For a worked example, run `git show --stat 6ef1e9f` ("Venues autofill as you type; jobs get a budget and notes; weekly Insights"): Venue and Budget go through the glossary, schema, migration `0004`, core (`venue.ts`), data, a component (`VenueField.astro`), the seed and the specs. The same commit starts Insights as its own context under `src/insights`.
 
 1. **Glossary**: if the field is a new concept, add it to `CONTEXT.md` (the `domain-language` skill).
 2. **Schema**: edit `src/db/schema.ts`. For a new table, also add it to `clearAll()` in `src/lib/seed.ts`. Otherwise `Given the studio book is empty` leaves its rows behind.

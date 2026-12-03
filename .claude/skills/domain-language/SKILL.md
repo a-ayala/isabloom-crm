@@ -5,7 +5,7 @@ description: Isabloom's glossary (CONTEXT.md) and decision records (docs/adr). U
 
 # Domain language
 
-`CONTEXT.md` at the repo root is the only glossary. Isabloom is one bounded context by decision: one Florist, one app, one vocabulary. Keep every term in that one file, under its `People`, `Work` or `Money` heading; this repo has no `CONTEXT-MAP.md` and no per-folder glossaries.
+`CONTEXT.md` at the repo root is the only glossary. The book (Jobs and Money) is one bounded context: one Florist, one app, one vocabulary, with its terms under the `People`, `Work` or `Money` heading. Insights (`src/insights`) is a second, separate context by decision (`docs/adr/0004-insights-is-its-own-context.md`): its terms (Snapshot, Insight) sit under their own `Insights` heading, it reads the book but nothing in the book reads it, and its words never appear in Jobs or Money code, pages or specs. There is no `CONTEXT-MAP.md` and no per-folder glossary.
 
 The glossary word is the word everywhere: TypeScript names in `src/core`, labels and messages on the pages, Gherkin in `e2e/features`, commit messages. Read an entry's `_Avoid_` line before you name anything. The pairs people slip on most:
 
@@ -21,7 +21,7 @@ Code spellings that stay as they are: the `JobType` `"order"` means a One-off or
 
 1. Look it up in `CONTEXT.md`. If the word in the request or code is listed under some entry's `_Avoid_`, switch to the canonical term and tell the human which word you used and why.
 2. If it is a new concept, or the request stretches an existing one, test it on a concrete Isabloom case before writing anything. For example: a Visit moved into a Pause, a Wedding lost after its Deposit was paid, a Proposal revised after it was accepted. Check the rule in `src/core` agrees; when it doesn't, show the human the contradiction and ask which is right.
-3. Write the entry as soon as the meaning settles, in the same change as the code that uses it (commit `ac28a66` added **Arrival time** next to its code). The entry is done when it has:
+3. Write the entry as soon as the meaning settles, in the same change as the code that uses it (commit `6ef1e9f` added **Venue** and **Budget** next to their code, and the **Insights** section with its ADR). The entry is done when it has:
 
    ```md
    **Term**:
@@ -45,6 +45,6 @@ Write an ADR only when all three hold:
 2. **Surprising without context**: a future reader would want to "fix" it. Examples: Overdue is never stored; the browser holds no totals.
 3. **A real trade-off**: there was a genuine alternative.
 
-Likely candidates here: storing a state that is worked out today, splitting off a second bounded context, adding file storage (which reverses part of 0001), or letting a route skip the Access check (0002).
+Likely candidates here: storing a state that is worked out today, splitting off another bounded context (as 0004 did for Insights), adding file storage (which reverses part of 0001), or letting a route skip the Access check (0002).
 
 Suggest the ADR to the human in a line or two and write it once they agree. To reverse a decision, write a new ADR that names the one it replaces, and add a line to the old one pointing at the new one.

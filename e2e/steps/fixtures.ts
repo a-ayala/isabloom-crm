@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createBdd, test as base } from "playwright-bdd";
 
 /** What a scenario remembers between steps: the Job it is working on. */
@@ -16,10 +16,22 @@ export async function openJob(page: Page, world: World) {
   await page.goto(world.jobUrl);
 }
 
-/** Waits for the redirect after a form post and fails on an error banner. */
-export async function expectNoError(page: Page) {
+/**
+ * Clicks a button that posts a form and waits for the page the post leads to. Returns the
+ * app's error message when it refused, or null. Use `submit` unless a refusal is expected.
+ */
+export async function trySubmit(page: Page, button: Locator): Promise<string | null> {
+  const posted = page.waitForResponse((r) => r.request().method() === "POST" && r.request().isNavigationRequest());
+  const loaded = page.waitForEvent("load");
+  await button.click();
+  await posted;
+  await loaded;
   await page.waitForLoadState();
-  const url = new URL(page.url());
-  const error = url.searchParams.get("error");
+  return new URL(page.url()).searchParams.get("error");
+}
+
+/** Posts a form through its button and fails with the app's own message if it refused. */
+export async function submit(page: Page, button: Locator) {
+  const error = await trySubmit(page, button);
   if (error) throw new Error(`The app said: ${error}`);
 }

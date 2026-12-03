@@ -1,10 +1,9 @@
-import { expect, expectNoError, Given, openJob, Then, When } from "./fixtures";
+import { expect, Given, openJob, submit, Then, When } from "./fixtures";
 
 Given("the studio book is empty", async ({ page }) => {
   await page.goto("/settings");
   await page.getByLabel("I understand this replaces every record").check();
-  await page.getByRole("button", { name: "Delete everything" }).click();
-  await expectNoError(page);
+  await submit(page, page.getByRole("button", { name: "Delete everything" }));
 });
 
 async function newJob(
@@ -24,8 +23,7 @@ Given(
   "a wedding enquiry {string} for {string} on {string} at {string} worth {string}",
   async ({ page, world }, title: string, client: string, date: string, venue: string, amount: string) => {
     await newJob(page, "wedding", { title, client, date, venue, amount });
-    await page.getByRole("button", { name: "Create job" }).click();
-    await expectNoError(page);
+    await submit(page, page.getByRole("button", { name: "Create job" }));
     Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
   },
 );
@@ -34,8 +32,7 @@ Given(
   "an event {string} for {string} on {string} worth {string}",
   async ({ page, world }, title: string, client: string, date: string, amount: string) => {
     await newJob(page, "event", { title, client, date, amount });
-    await page.getByRole("button", { name: "Create job" }).click();
-    await expectNoError(page);
+    await submit(page, page.getByRole("button", { name: "Create job" }));
     Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
   },
 );
@@ -45,8 +42,16 @@ Given(
   async ({ page, world }, title: string, client: string, start: string, every: string, perVisit: string) => {
     await newJob(page, "contract", { title, client, date: start, amount: perVisit });
     await page.locator("#everyWeeks").selectOption({ label: every.replace(/^1 /, "") });
-    await page.getByRole("button", { name: "Create job" }).click();
-    await expectNoError(page);
+    await submit(page, page.getByRole("button", { name: "Create job" }));
+    Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
+  },
+);
+
+Given(
+  "a one-off order {string} for {string} on {string} worth {string}",
+  async ({ page, world }, title: string, client: string, date: string, amount: string) => {
+    await newJob(page, "order", { title, client, date, amount });
+    await submit(page, page.getByRole("button", { name: "Create job" }));
     Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
   },
 );
@@ -59,8 +64,7 @@ When("I reload the page", async ({ page }) => {
 Given("I move the job to {string}", async ({ page, world }, stage: string) => {
   await openJob(page, world);
   await page.locator("#stage").selectOption(stage);
-  await page.locator("form:has(#stage)").getByRole("button", { name: "Move" }).click();
-  await expectNoError(page);
+  await submit(page, page.locator("form:has(#stage)").getByRole("button", { name: "Move" }));
 });
 
 Then("the job is at the {string} stage", async ({ page, world }, stage: string) => {
@@ -76,14 +80,25 @@ Then("the job's stages are {string}", async ({ page, world }, stages: string) =>
 When("I mark the job lost because {string}", async ({ page, world }, reason: string) => {
   await openJob(page, world);
   await page.locator("#reason").selectOption({ label: reason });
-  await page.getByRole("button", { name: "Mark lost" }).click();
-  await expectNoError(page);
+  await submit(page, page.getByRole("button", { name: "Mark lost" }));
+});
+
+Then("I can't mark the job lost", async ({ page, world }) => {
+  await openJob(page, world);
+  await expect(page.getByRole("button", { name: "Mark lost" })).toHaveCount(0);
+  // The page offers no button, and the app refuses the post as well.
+  const origin = new URL(page.url()).origin;
+  const res = await page.request.post(world.jobUrl!, { form: { intent: "lost", reason: "budget" }, headers: { origin } });
+  expect(new URL(res.url()).searchParams.get("error"), "the app should refuse to mark it lost").toBeTruthy();
+});
+
+Then("I'm told {string}", async ({ page }, message: string) => {
+  await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
 });
 
 When("I reopen the job", async ({ page, world }) => {
   await openJob(page, world);
-  await page.getByRole("button", { name: "Reopen" }).click();
-  await expectNoError(page);
+  await submit(page, page.getByRole("button", { name: "Reopen" }));
 });
 
 Then("the job shows {string}", async ({ page, world }, text: string) => {
@@ -91,10 +106,12 @@ Then("the job shows {string}", async ({ page, world }, text: string) => {
   await expect(page.locator("main")).toContainText(text);
 });
 
+/** Opens the list of one type of job and picks a filter, waiting until the filter is the one shown. */
 async function jobsList(page: import("@playwright/test").Page, type: string, filter: string) {
   await page.goto(`/jobs?type=${type}`);
-  await page.getByRole("link", { name: filter, exact: true }).click();
-  await expectNoError(page);
+  const link = page.getByRole("navigation", { name: "Show" }).getByRole("link", { name: filter, exact: true });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "page");
   return page.locator("main ul");
 }
 
@@ -115,8 +132,7 @@ Then("the job's {string} is {string}", async ({ page, world }, label: string, va
 When("I save the day plan with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
   await openJob(page, world);
   for (const row of table.hashes()) await page.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
-  await page.getByRole("button", { name: "Save day plan" }).click();
-  await expectNoError(page);
+  await submit(page, page.getByRole("button", { name: "Save day plan" }));
 });
 
 Then("the day plan shows {string} for {string}", async ({ page }, value: string, field: string) => {
@@ -127,8 +143,7 @@ When("I save the job details with:", async ({ page, world }, table: import("play
   await openJob(page, world);
   const details = page.locator("form").filter({ has: page.locator('input[name="intent"][value="edit"]') });
   for (const row of table.hashes()) await details.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
-  await details.getByRole("button", { name: "Save details" }).click();
-  await expectNoError(page);
+  await submit(page, details.getByRole("button", { name: "Save details" }));
 });
 
 Then("the job's {string} field says {string}", async ({ page, world }, field: string, value: string) => {

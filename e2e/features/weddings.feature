@@ -12,15 +12,12 @@ Feature: Weddings move through their pipeline
     And the "wedding" jobs filtered by "Open" include "Ada Lovelace"
 
   Scenario: A wedding that isn't booked is pencilled into the calendar
-    When I open the calendar for "2030-06"
     Then the calendar shows "Ada & Ben wedding (not booked)" on "2030-06-15"
 
   Scenario: Booking a wedding confirms the day and adds a pre-wedding check-in a month before
     When I move the job to "Deposit taken & booked"
-    And I open the calendar for "2030-05"
     Then the calendar shows "Pre-wedding check-in: Ada & Ben wedding" on "2030-05-15"
-    When I open the calendar for "2030-06"
-    Then the calendar shows "Ada & Ben wedding" on "2030-06-15"
+    And the calendar shows "Ada & Ben wedding" on "2030-06-15"
     And the calendar doesn't show "not booked" on "2030-06-15"
     And the calendar shows "Order flowers: Ada & Ben wedding" on "2030-06-12"
 
@@ -35,9 +32,16 @@ Feature: Weddings move through their pipeline
     Then the job shows "Lost at Proposal (over budget)"
     And the "wedding" jobs filtered by "Lost" include "Ada Lovelace"
     And the "wedding" jobs filtered by "Open" don't include "Ada Lovelace"
-    And the calendar for "2030-06" doesn't show "Ada & Ben wedding" on "2030-06-15"
+    And the calendar doesn't show "Ada & Ben wedding" on "2030-06-15"
     When I reopen the job
     Then the job is at the "Proposal" stage
+
+  Scenario: A finished wedding can't be lost and leaves the open list
+    When I move the job to "Done"
+    Then I can't mark the job lost
+    And the job is at the "Done" stage
+    And the "wedding" jobs filtered by "Done" include "Ada Lovelace"
+    And the "wedding" jobs filtered by "Open" don't include "Ada Lovelace"
 
   Scenario: The client's budget and notes are kept on the job
     When I save the job details with:
