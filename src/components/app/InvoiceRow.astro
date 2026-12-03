@@ -13,7 +13,7 @@ interface Props {
 const { invoice: i, today, context, contextHref } = Astro.props;
 const state = invoiceState(i, today);
 const actions = invoiceActions(i.status);
-const ACTION_LABEL = { sent: "Mark sent", paid: "Mark paid", void: "Void", draft: "Back to draft" } as const;
+const ACTION_LABEL = { sent: "Mark sent", paid: "Mark paid", void: "Void" } as const;
 ---
 <li class="flex flex-wrap items-center justify-between gap-3 py-3">
   <div class="min-w-0">

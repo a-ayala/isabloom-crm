@@ -12,15 +12,12 @@ Feature: Weddings move through their pipeline
     And the "wedding" jobs filtered by "Open" include "Ada Lovelace"
 
   Scenario: A wedding that isn't booked is pencilled into the calendar
-    When I open the calendar for "2030-06"
     Then the calendar shows "Ada & Ben wedding (not booked)" on "2030-06-15"
 
   Scenario: Booking a wedding confirms the day and adds a pre-wedding check-in a month before
     When I move the job to "Deposit taken & booked"
-    And I open the calendar for "2030-05"
     Then the calendar shows "Pre-wedding check-in: Ada & Ben wedding" on "2030-05-15"
-    When I open the calendar for "2030-06"
-    Then the calendar shows "Ada & Ben wedding" on "2030-06-15"
+    And the calendar shows "Ada & Ben wedding" on "2030-06-15"
     And the calendar doesn't show "not booked" on "2030-06-15"
     And the calendar shows "Order flowers: Ada & Ben wedding" on "2030-06-12"
 
@@ -35,17 +32,30 @@ Feature: Weddings move through their pipeline
     Then the job shows "Lost at Proposal (over budget)"
     And the "wedding" jobs filtered by "Lost" include "Ada Lovelace"
     And the "wedding" jobs filtered by "Open" don't include "Ada Lovelace"
-    And the calendar for "2030-06" doesn't show "Ada & Ben wedding" on "2030-06-15"
+    And the calendar doesn't show "Ada & Ben wedding" on "2030-06-15"
     When I reopen the job
     Then the job is at the "Proposal" stage
 
-  Scenario: A wedding has an arrival time, exact or rough
-    When I set the arrival time to "09:30"
-    Then the job shows "Arrive 09:30"
-    And the calendar for "2030-06" shows "09:30 Ada & Ben wedding" on "2030-06-15"
-    When I set a rough arrival time of "14:00"
-    Then the job shows "Arrive about 14:00"
-    And the calendar for "2030-06" shows "about 14:00 Ada & Ben wedding" on "2030-06-15"
+  Scenario: A finished wedding can't be lost and leaves the open list
+    When I move the job to "Done"
+    Then I can't mark the job lost
+    And the job is at the "Done" stage
+    And the "wedding" jobs filtered by "Done" include "Ada Lovelace"
+    And the "wedding" jobs filtered by "Open" don't include "Ada Lovelace"
+
+  Scenario: The client's budget and notes are kept on the job
+    When I save the job details with:
+      | field               | value                  |
+      | Client's budget (£) | 3,500                  |
+      | Notes               | Arrive 08:00, side gate |
+    Then the job's "Job value" is "Budget £3,500.00"
+    And the job's "Notes" field says "Arrive 08:00, side gate"
+
+  Scenario: A venue typed once is offered on the next job
+    Then a new job offers "Kew Gardens" as a venue
+    Given a wedding enquiry "Cy & Di wedding" for "Cy Young" on "2030-07-20" at "kew  gardens" worth "3,000"
+    Then a new job offers 1 venue
+    And the job shows "Kew Gardens"
 
   Scenario: The day plan keeps times, access and freelancers
     When I save the day plan with:

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, expectNoError, openJob, Then, When } from "./fixtures";
+import { expect, openJob, submit, Then, When } from "./fixtures";
 
 async function addConsultation(
   page: Page,
@@ -14,12 +14,11 @@ async function addConsultation(
   if (c.time) await page.locator("#time").fill(c.time);
   await page.locator("#title").fill(c.title);
   if (c.notes) await page.locator("#notes").fill(c.notes);
-  await page.getByRole("button", { name: "Add to calendar" }).click();
-  await expectNoError(page);
+  await submit(page, page.getByRole("button", { name: "Add to calendar" }));
 }
 
 When(
-  "I add a {string} consultation {string} for the job on {string} at {string}",
+  "I add a(n) {string} consultation {string} for the job on {string} at {string}",
   async ({ page, world }, mode: string, title: string, date: string, time: string) => {
     await addConsultation(page, world, { mode, title, date, time });
   },

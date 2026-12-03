@@ -1,4 +1,4 @@
-import { arrivalLabel, jobState, type CalendarEntry, LOST_REASONS, type EntryKind, type InvoiceState, type IsoDate, type JobType, type LostReason } from "@/core";
+import { jobState, LOST_REASONS, type EntryKind, type InvoiceState, type IsoDate, type JobType, type LostReason, type ProposalStatus } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -42,16 +42,6 @@ export const KIND_DOT: Record<EntryKind, string> = {
   checkin: "bg-kind-wedding/50",
   buy: "bg-kind-buy",
 };
-export const KIND_TEXT: Record<EntryKind, string> = {
-  wedding: "text-kind-wedding",
-  contract: "text-kind-contract",
-  event: "text-kind-event",
-  order: "text-kind-order",
-  consultation: "text-kind-consultation",
-  checkin: "text-kind-wedding",
-  buy: "text-kind-buy",
-};
-
 /** A Job's state from the business logic, in a line. */
 export function jobStatus(j: { type: JobType; stage: string | null; lostReason?: LostReason | null; date?: IsoDate | null }, on: IsoDate) {
   const s = jobState(j, on);
@@ -67,6 +57,17 @@ export const INVOICE_STATE_LABEL: Record<InvoiceState, string> = {
   void: "Void",
 };
 
+export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
+  draft: "Draft",
+  generated: "Generated",
+  sent: "Sent",
+  accepted: "Accepted",
+  declined: "Declined",
+};
+
+/** A Proposal section's price line: its price, "No price", or a prompt to choose an option. */
+export const sectionPriceLabel = (price: number | null) => (price == null ? "Choose an option" : price ? money(price) : "No price");
+
 export const CONSULTATION_MODE_LABEL = { in_person: "In person", video: "Video call", email: "Over email" } as const;
 
 export const INVOICE_KIND_LABEL = {
@@ -78,6 +79,3 @@ export const INVOICE_KIND_LABEL = {
 } as const;
 
 export const CLIENT_KIND_LABEL = { individual: "Individual", couple: "Couple", business: "Business" } as const;
-
-/** The time shown beside a calendar entry, e.g. "about 10:00". */
-export const entryTime = (e: CalendarEntry) => arrivalLabel({ time: e.time ?? null, timeRough: e.rough ?? false });

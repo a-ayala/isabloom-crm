@@ -1,8 +1,23 @@
 import type { AstroGlobal } from "astro";
+import { Refusal, refuse } from "@/core";
+
+/** What the Florist is told when something other than a rule's refusal goes wrong. */
+export const FAULT_MESSAGE = "Something went wrong. Nothing was saved.";
+
+/**
+ * The message to show for a thrown error: a Refusal's own sentence, or a plain apology for
+ * anything else (a database fault, a bug), which is logged instead of shown.
+ */
+export function messageFor(e: unknown): string {
+  if (e instanceof Refusal) return e.message;
+  console.error(e);
+  return FAULT_MESSAGE;
+}
 
 /**
  * Runs a form post and redirects (post/redirect/get). The handler returns where to go
- * and an optional notice; a thrown error comes back to the same page as a message.
+ * and an optional notice. A thrown Refusal comes back to the same page as its message;
+ * any other error is logged and the Florist is told nothing was saved.
  */
 export async function handlePost(
   Astro: AstroGlobal,
@@ -21,12 +36,12 @@ export async function handlePost(
   } catch (e) {
     const to = new URL(back, Astro.url);
     to.searchParams.delete("notice");
-    to.searchParams.set("error", e instanceof Error ? e.message : "Something went wrong.");
+    to.searchParams.set("error", messageFor(e));
     return Astro.redirect(to.pathname + to.search, 303);
   }
 }
 
-export class UserError extends Error {}
-export const fail = (message: string): never => {
-  throw new UserError(message);
-};
+/** Refuse a post with a sentence for the Florist, such as "Pick a date." */
+export function fail(message: string): never {
+  return refuse(message);
+}

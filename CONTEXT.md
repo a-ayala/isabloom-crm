@@ -18,6 +18,14 @@ _Avoid_: Admin, staff, user
 A single piece of paid work delivered to a Client. Every Wedding, Contract, Event and One-off order is a Job, and revenue is always counted per Job.
 _Avoid_: Booking, order, project, deal
 
+**Venue**:
+A place the Florist delivers to or works at, such as a hotel, church or barn. A Job has at most one. Each Venue is typed once and then offered as the Florist types it again; "The Grove Hotel" and "grove hotel" are the same Venue.
+_Avoid_: Location, address, site (when meaning the record)
+
+**Budget**:
+What the Client said they want to spend on a Job, noted at the start. It is not the Job value, which is what was agreed, nor the Proposal total.
+_Avoid_: Price, quote
+
 **Wedding**:
 A Job for a couple's wedding day, usually preceded by a Consultation and a Proposal and billed as a Deposit then a Final balance.
 
@@ -71,10 +79,6 @@ The Wedding Stage in the weeks before the day when final numbers are agreed and 
 The practical plan for a Wedding or Event day: delivery, set-up and breakdown times, the on-site contact, access, hire items going out, and any freelancers helping.
 _Avoid_: Run sheet, schedule (which belongs to Contracts)
 
-**Arrival time**:
-When the Florist is due at a Job, shown beside its date in the calendar and lists. It can be exact or rough ("about 14:00"). For a Contract it is the time of every Visit. The Day plan holds the detailed times for the day itself.
-_Avoid_: Start time, slot
-
 **Pre-wedding check-in**:
 A calendar entry one month before a Booked Wedding to confirm its final details. A Booked Wedding has two calendar entries: the check-in and the day itself.
 _Avoid_: Final meeting
@@ -123,3 +127,14 @@ _Avoid_: Income, sales
 **Buy list**:
 The flowers the Florist needs to order from suppliers the day before a Visit or Event.
 _Avoid_: Shopping list, purchase order
+
+## Insights
+
+A separate context. It reads the book above but nothing above reads or depends on it. Its terms don't leak into Jobs or Money.
+
+**Snapshot**:
+The facts about one booked Wedding on one day, stored as versioned JSON: Budget against Proposal total and Job value, the Proposal's Sections, money paid, and how long each step took. Taken weekly from when the Deposit is taken until a week after the day.
+_Avoid_: Report, metric
+
+**Insight**:
+A finding drawn from Snapshots that the Florist reads, such as "couples spend 20% over their budget on average". Not built yet: only Snapshots are gathered.

@@ -1,3 +1,4 @@
+import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
 
 export type JobType = "wedding" | "contract" | "event" | "order";
@@ -18,6 +19,9 @@ const BOOKED_FROM: Partial<Record<JobType, string>> = {
 
 const LABEL: Record<JobType, string> = { wedding: "wedding", contract: "contract", event: "event", order: "one-off order" };
 
+/** "A wedding", "An event": a Job type to start a sentence with. */
+export const aJob = (type: JobType) => `${type === "event" ? "An" : "A"} ${LABEL[type]}`;
+
 /** Why a Job was Lost. */
 export type LostReason = "budget" | "date_taken" | "went_elsewhere" | "no_reply" | "other";
 export const LOST_REASONS: Record<LostReason, string> = {
@@ -34,6 +38,8 @@ export interface PipelineJob {
   stage: string | null;
   lostReason?: LostReason | null;
   lostOn?: IsoDate | null;
+  /** A Contract's last day. Set when it moves to Ended, if the Florist hasn't set one. */
+  endDate?: IsoDate | null;
 }
 
 /** The ordered Stages for a Job type, or null when that type has no Pipeline. */
@@ -51,26 +57,29 @@ export const isLost = (job: PipelineJob) => job.lostReason != null;
 /**
  * Move a Job to another Stage of its own Pipeline. Moving backwards is allowed, for example
  * from Proposal back to Consultation when a Proposal needs refining. A Lost Job must be
- * reopened first.
+ * reopened first. A Contract that Ends stops on its end date, or today if it has none,
+ * so its Visits stop being offered for invoicing.
  */
-export function moveStage<J extends PipelineJob>(job: J, stage: string): J {
+export function moveStage<J extends PipelineJob>(job: J, stage: string, today: IsoDate): J {
   const pipeline = PIPELINES[job.type];
-  if (!pipeline) throw new Error(`A ${LABEL[job.type]} has no pipeline.`);
-  if (!pipeline.includes(stage)) throw new Error(`"${stage}" is not a ${LABEL[job.type]} stage.`);
-  if (isLost(job)) throw new Error(`This ${LABEL[job.type]} was lost. Reopen it before moving it.`);
+  if (!pipeline) refuse(`A ${LABEL[job.type]} has no pipeline.`);
+  if (!pipeline.includes(stage)) refuse(`"${stage}" is not a ${LABEL[job.type]} stage.`);
+  if (isLost(job)) refuse(`This ${LABEL[job.type]} was lost. Reopen it before moving it.`);
+  if (job.type === "contract" && stage === "Ended") return { ...job, stage, endDate: job.endDate ?? today };
   return { ...job, stage };
 }
 
 /** Mark a Job Lost from whichever Stage it is at. Its Stage is kept as the Stage it was lost at. */
 export function markLost<J extends PipelineJob>(job: J, reason: LostReason, on: IsoDate): J {
-  if (!PIPELINES[job.type]) throw new Error(`A ${LABEL[job.type]} has no pipeline, so it can't be lost.`);
-  if (isLost(job)) throw new Error(`This ${LABEL[job.type]} is already lost.`);
-  if (job.stage === PIPELINES[job.type]!.at(-1)) throw new Error(`A finished ${LABEL[job.type]} can't be lost.`);
+  if (!PIPELINES[job.type]) refuse(`A ${LABEL[job.type]} has no pipeline, so it can't be lost.`);
+  if (isLost(job)) refuse(`This ${LABEL[job.type]} is already lost.`);
+  if (job.stage === PIPELINES[job.type]!.at(-1)) refuse(`A finished ${LABEL[job.type]} can't be lost.`);
   return { ...job, lostReason: reason, lostOn: on };
 }
 
 /** Bring a Lost Job back at the Stage it was lost at. */
 export function reopen<J extends PipelineJob>(job: J): J {
+  if (!isLost(job)) refuse(`This ${LABEL[job.type]} isn't lost.`);
   return { ...job, lostReason: null, lostOn: null };
 }
 

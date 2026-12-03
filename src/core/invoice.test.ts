@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changeInvoiceStatus, invoiceActions, invoiceState, inInvoiceView, liveTotalPence } from "./index";
+import { byInvoiceNumber, changeInvoiceStatus, invoiceActions, invoiceState, inInvoiceView, liveTotalPence } from "./index";
 
 const sent = { status: "sent" as const, dueOn: "2026-12-10", issuedOn: "2026-11-26", paidAt: null };
 
@@ -42,5 +42,13 @@ describe("invoice status changes", () => {
 
   it("refuses a change the status doesn't allow", () => {
     expect(() => changeInvoiceStatus({ status: "paid", issuedOn: null }, "void", "2026-12-02")).toThrow(/paid invoice can't be marked void/);
+  });
+});
+
+describe("invoice order", () => {
+  it("sorts by invoice number as a number, so INV-10000 comes after INV-9999", () => {
+    const list = [{ number: "INV-10000" }, { number: "INV-1002" }, { number: "INV-9999" }];
+    expect(byInvoiceNumber(list, "oldest first").map((i) => i.number)).toEqual(["INV-1002", "INV-9999", "INV-10000"]);
+    expect(byInvoiceNumber(list, "newest first").map((i) => i.number)).toEqual(["INV-10000", "INV-9999", "INV-1002"]);
   });
 });

@@ -1,11 +1,20 @@
 import type { DataTable } from "playwright-bdd";
 import type { Locator, Page } from "@playwright/test";
-import { expect, expectNoError, openJob, Given, Then, When } from "./fixtures";
+import { expect, openJob, Given, submit, Then, When } from "./fixtures";
+
+/** The autosave line once the server has saved ("All changes saved.", or "Saved. Accepted: …"), not "Unsaved changes…". */
+const SAVED = /^(all changes saved|saved)\b/i;
 
 Given("the job's proposal is started", async ({ page, world }) => {
   await openJob(page, world);
-  await page.getByRole("button", { name: "Start proposal" }).click();
-  await expectNoError(page);
+  await submit(page, page.getByRole("button", { name: "Start proposal" }));
+});
+
+When("I open the proposal", async ({ page, world }) => {
+  await openJob(page, world);
+  const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Proposal", exact: true }) });
+  await panel.getByRole("link", { name: "Open", exact: true }).click();
+  await page.waitForURL(/\/proposals\//);
 });
 
 /** An empty section to fill: the first one with no title, or a new one. */
@@ -77,13 +86,22 @@ When("I choose {string} for {string}", async ({ page }, option: string, title: s
   throw new Error(`No option "${option}" in "${title}".`);
 });
 
+When("I remove the section {string}", async ({ page }, title: string) => {
+  const section = await sectionTitled(page, title);
+  await section.getByLabel("Remove this section").check();
+});
+
+Then("the proposal is saved", async ({ page }) => {
+  await expect(page.locator("#save-state")).toHaveText(SAVED, { timeout: 10_000 });
+});
+
 When("I set the deposit to {string} percent", async ({ page }, pct: string) => {
   await page.locator("#depositPercent").fill(pct);
 });
 
 When("I set the proposal status to {string}", async ({ page }, status: string) => {
   await page.locator("#status").selectOption({ label: status });
-  await expect(page.locator("#save-state")).toContainText("Saved", { timeout: 10_000 });
+  await expect(page.locator("#save-state")).toHaveText(SAVED, { timeout: 10_000 });
 });
 
 Then("the proposal total is {string}", async ({ page }, total: string) => {

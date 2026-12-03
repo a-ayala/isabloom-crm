@@ -1,10 +1,13 @@
 ---
+import type { InvoiceState, ProposalStatus } from "@/core";
+import { INVOICE_STATE_LABEL, PROPOSAL_STATUS_LABEL } from "@/lib/format";
+
 /** Shows a state the business logic worked out, such as an InvoiceState or a Proposal status. */
 interface Props {
-  status: string;
+  status: InvoiceState | ProposalStatus;
 }
 const { status } = Astro.props;
-const label = status.charAt(0).toUpperCase() + status.slice(1);
+const label = (INVOICE_STATE_LABEL as Record<string, string>)[status] ?? PROPOSAL_STATUS_LABEL[status as ProposalStatus];
 const tone: Record<string, string> = {
   draft: "bg-muted text-muted-foreground",
   sent: "bg-secondary text-kind-order",

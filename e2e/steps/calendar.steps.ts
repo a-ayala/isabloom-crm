@@ -1,36 +1,26 @@
-import { expect, Then, When } from "./fixtures";
+import { expect, Then } from "./fixtures";
 import type { Page } from "@playwright/test";
 
-const day = (page: Page, date: string) => page.locator(`[data-date="${date}"]`);
-const openMonth = (page: Page, date: string) => page.goto(`/calendar?m=${date.slice(0, 7)}`);
+// The month grid shows at most four entries a day ("+2 more" after that). The month list
+// below it is only shown on small screens and has no per-day hook yet, so these steps read
+// the grid: keep a scenario's days to four entries or fewer.
 
-When("I open the calendar for {string}", async ({ page }, month: string) => {
-  await page.goto(`/calendar?m=${month}`);
-});
+/** Opens the calendar on the month of a date and returns that day's cell. */
+async function dayCell(page: Page, date: string) {
+  await page.goto(`/calendar?m=${date.slice(0, 7)}`);
+  const cell = page.locator(`[data-date="${date}"]`);
+  await expect(cell).toBeVisible(); // so "doesn't show" can't pass on a day that isn't there
+  return cell;
+}
 
 Then("the calendar shows {string} on {string}", async ({ page }, text: string, date: string) => {
-  if (!page.url().includes(`m=${date.slice(0, 7)}`)) await openMonth(page, date);
-  await expect(day(page, date)).toContainText(text);
+  await expect(await dayCell(page, date)).toContainText(text);
 });
 
 Then("the calendar doesn't show {string} on {string}", async ({ page }, text: string, date: string) => {
-  if (!page.url().includes(`m=${date.slice(0, 7)}`)) await openMonth(page, date);
-  await expect(day(page, date)).not.toContainText(text);
-});
-
-Then("the calendar for {string} shows {string} on {string}", async ({ page }, month: string, text: string, date: string) => {
-  await page.goto(`/calendar?m=${month}`);
-  await expect(day(page, date)).toContainText(text);
-});
-
-Then("the calendar for {string} doesn't show {string} on {string}", async ({ page }, month: string, text: string, date: string) => {
-  await page.goto(`/calendar?m=${month}`);
-  await expect(day(page, date)).not.toContainText(text);
+  await expect(await dayCell(page, date)).not.toContainText(text);
 });
 
 Then("the calendar shows {string} visits on {string} and {string}", async ({ page }, where: string, a: string, b: string) => {
-  for (const date of [a, b]) {
-    await openMonth(page, date);
-    await expect(day(page, date)).toContainText(`${where} visit`);
-  }
+  for (const date of [a, b]) await expect(await dayCell(page, date)).toContainText(`${where} visit`);
 });

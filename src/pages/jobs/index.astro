@@ -5,7 +5,7 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
-import { arrivalLabel, inJobFilter, jobFilters, type JobType } from "@/core";
+import { inJobFilter, jobFilters, type JobType } from "@/core";
 import { loadAll, revenueOf, type Job } from "@/lib/data";
 import { jobStatus, KIND_DOT, longDate, money, today, TYPE_PLURAL } from "@/lib/format";
 
@@ -62,7 +62,7 @@ const tabs: [JobType | null, string][] = [[null, "All"], ...types.map((k) => [k,
             <a href={`/jobs/${j.id}`} class="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_8rem_9rem_7rem] items-center gap-3 py-3 px-2 -mx-2 rounded-md hover:bg-muted/60">
               <span><span class="font-medium">{j.title}</span><span class="block text-sm text-muted-foreground">{clientName(j.clientId)}</span></span>
               <span class="hidden sm:block"><TypeChip kind={j.type} /></span>
-              <span class="hidden sm:block text-sm"><span>{status(j)}</span><span class="block text-muted-foreground num">{j.type === "contract" ? `From ${longDate(j.startDate)}` : longDate(j.date)}{arrivalLabel(j) && `, ${arrivalLabel(j)}`}</span></span>
+              <span class="hidden sm:block text-sm"><span>{status(j)}</span><span class="block text-muted-foreground num">{j.type === "contract" ? `From ${longDate(j.startDate)}` : longDate(j.date)}</span></span>
               <span class="text-right text-sm num"><span class="font-medium">{money(revenueOf(book, j.id).paidPence, true)}</span><span class="block text-xs text-muted-foreground">of {valueText(j)}</span></span>
             </a>
           </li>

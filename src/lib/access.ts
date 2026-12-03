@@ -59,3 +59,19 @@ export function createAccessVerifier(config: AccessConfig) {
     }
   };
 }
+
+/**
+ * Whether AUTH_MODE=open may turn sign-in off: only on the staging Worker (ENVIRONMENT=staging,
+ * set in wrangler.jsonc) or in local development, never on live, whatever its variables say.
+ */
+export function isOpenMode(env: { authMode: string | undefined; environment: string | undefined; dev: boolean }): boolean {
+  return env.authMode === "open" && (env.environment === "staging" || env.dev);
+}
+
+/**
+ * Whether Settings offers "Load sample data" and "Delete everything": only on staging or in
+ * local development. On live (or with ENVIRONMENT unset) the panel is hidden and posts are refused.
+ */
+export function allowsSampleData(env: { environment: string | undefined; dev: boolean }): boolean {
+  return env.environment === "staging" || env.dev;
+}

@@ -1,15 +1,24 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "isabloom-crm",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
   "observability": { "enabled": true },
-  // AUTH_MODE=open turns sign-in off (sample data only). Otherwise
+  // AUTH_MODE=open turns sign-in off (sample data only), and is honoured only where
+  // ENVIRONMENT is "staging" (or in local development): never on live. Otherwise
   // ACCESS_TEAM_DOMAIN, ACCESS_AUD and ALLOWED_EMAILS are set in the Cloudflare dashboard
   // (Worker > Settings > Variables and Secrets). keep_vars stops deploys from wiping them.
   "keep_vars": true,
+  // Which Worker this is. Vars are not inherited, so staging sets its own below.
+  "vars": { "ENVIRONMENT": "live" },
+  // Live is served only on its custom domain, behind Cloudflare Access. The workers.dev
+  // address is turned off so the app can't be reached around Access (staging inherits this).
+  "routes": [{ "pattern": "isabloom-crm.aidanayala.dev", "custom_domain": true }],
+  "workers_dev": false,
+  // Weekly Insights run, Mondays 06:00 UTC (src/worker.ts). Inherited by staging.
+  "triggers": { "crons": ["0 6 * * 1"] },
   "d1_databases": [
     {
       "binding": "DB",
@@ -22,14 +31,17 @@
   // D1 so previews never touch live data. Built with `npm run build:staging` (CLOUDFLARE_ENV=staging),
   // deployed with `npm run deploy:staging`.
   // Bindings are not inherited by environments, so D1 is declared again here.
+  // Routes are inherited, so staging must name its own domain or it would claim live's.
   "env": {
     "staging": {
       "name": "isabloom-crm-staging",
+      "vars": { "ENVIRONMENT": "staging" },
+      "routes": [{ "pattern": "isabloom-crm-staging.aidanayala.dev", "custom_domain": true }],
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "isabloom-crm-staging",
-          "database_id": "REPLACE_WITH_STAGING_D1_ID",
+          "database_id": "ffbe530e-b698-4fb6-9230-1b91a1c26818",
           "migrations_dir": "migrations"
         }
       ]

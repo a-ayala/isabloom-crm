@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrival, pence } from "./forms";
+import { isoDate, pence } from "./forms";
 
 const form = (v: string) => {
   const f = new FormData();
@@ -20,18 +20,23 @@ describe("reading amounts from forms", () => {
   });
 });
 
-describe("arrival", () => {
-  const form = (entries: Record<string, string>) => {
+describe("reading dates from forms", () => {
+  const date = (v: string) => {
     const f = new FormData();
-    for (const [k, v] of Object.entries(entries)) f.set(k, v);
-    return f;
+    f.set("date", v);
+    return isoDate(f, "date");
   };
-  it("reads an exact or rough time, and blank clears it", () => {
-    expect(arrival(form({ time: "9:30" }))).toEqual({ time: "09:30", timeRough: false });
-    expect(arrival(form({ time: "14:00", timeRough: "1" }))).toEqual({ time: "14:00", timeRough: true });
-    expect(arrival(form({ time: "", timeRough: "1" }))).toEqual({ time: null, timeRough: false });
+
+  it("reads a real calendar date", () => {
+    expect(date("2030-02-28")).toBe("2030-02-28");
+    expect(date("2028-02-29")).toBe("2028-02-29");
   });
-  it("is null for a time that isn't one", () => {
-    expect(arrival(form({ time: "lunchtime" }))).toBeNull();
+
+  it("refuses a day the month doesn't have, and anything that isn't a date", () => {
+    expect(date("2030-02-31")).toBeNull();
+    expect(date("2030-02-29")).toBeNull();
+    expect(date("2030-13-01")).toBeNull();
+    expect(date("01/02/2030")).toBeNull();
+    expect(date("")).toBeNull();
   });
 });

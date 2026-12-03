@@ -1,0 +1,72 @@
+---
+name: core-first
+description: How features are built here, with rules in src/core tested first in Vitest and pages kept thin. Use when adding or changing a status, amount, date rule, filter, suggestion or form field, when changing src/db/schema.ts or migrations, or when a page is about to work something out itself.
+---
+
+# Core first
+
+ADR 0003: `src/core` **computes** every status, amount, filter and suggestion the Florist sees, and pages **display** them. An Astro page or component gets an answer from a core function and renders it. It never compares dates, adds up money or decides which actions a record allows, and neither does browser script. If a page needs a number or a status that core doesn't give yet, add the function to core first.
+
+## The core's interface
+
+- Plain TypeScript. Imports come only from other core files: no `astro`, `react`, `drizzle-orm` or `cloudflare:*`.
+- No clock. A function that depends on the date takes `today: IsoDate`, and the page passes `today()` from `src/lib/format.ts` (Europe/London).
+- Money is whole pence in `...Pence` names. Dates are `IsoDate` strings (`YYYY-MM-DD`), compared as strings, and moved with `addDays` / `addMonths` from `core/dates.ts`.
+- Refusals are thrown as one sentence the Florist can read ("A paid invoice can't be marked void."). `handlePost` shows the message as the page's error banner.
+- `src/core/index.ts` is the interface. Export what callers need from it, import it as `@/core`, and have tests import from `./index`.
+- Keep functions **deep**: one call answers the page's whole question (`invoiceActions(status)`, `suggestInvoice(...)`, `inJobFilter(...)`). Avoid handing the page helpers to stitch together.
+
+## Where things go
+
+| Path | Holds |
+| --- | --- |
+| `src/core/<area>.ts` + `<area>.test.ts` | The rules, with their tests next to them |
+| `src/db/schema.ts` | D1 tables (Drizzle) |
+| `src/lib/data.ts` | Reads and writes. `loadAll()` loads the whole book and pages compute from it. A write with a rule calls core first (`setStage` → `moveStage`), so no route can skip the rule |
+| `src/lib/forms.ts` | Turns posted fields into values (`str`, `optional`, `pence`, `isoDate`, `oneOf`). Returns `null` when a field can't be read. Tested in `forms.test.ts` |
+| `src/lib/page.ts` | `handlePost` (post, then redirect, then get; a thrown error becomes `?error=`) and `fail("...")` |
+| `src/lib/format.ts` | Display only: `money(pence)`, dates, labels |
+| `src/pages/**` | Read the form, call data or core, render |
+| `src/insights/` | Insights, a separate context (ADR 0004): it reads the book through core, and nothing outside it reads its Snapshots. Its own rules and tests live here, not in `src/core` |
+
+## Test-first in core
+
+Work one behaviour at a time:
+
+1. Add one `it(...)` to `src/core/<area>.test.ts`, named the way the Florist would say it ("is unpaid once sent, and overdue once the due date has passed").
+2. Run `npx vitest run src/core/<area>.test.ts` and watch it go **red** for the reason you expect.
+3. Write the least code that turns it green. Then take the next behaviour.
+
+Expected values are literals from a worked example (`toBe(120050)`, `"2030-05-15"`). Never compute them the way the code does. Pin every date and pass `today` in. Core has nothing to mock. `data.ts` and the pages have no unit tests: anything that only shows up through a page is proven by a spec (the `bdd-specs` skill).
+
+## Forms and autosave
+
+A form posts to its own page. In the frontmatter:
+
+```ts
+const res = await handlePost(Astro, async (f) => { /* parse with forms.ts, call data.ts */ return { notice: "Saved." }; });
+if (res) return res;
+```
+
+For autosave, follow the proposal editor (`src/pages/proposals/[id].astro`). The browser waits about 800 ms after typing stops, then posts the whole form with the header `x-autosave: 1`. The page checks that header before `handlePost`, runs the same `save()` that the normal post uses, and returns JSON. On success that is `{ ok: true, ...figures }`, with the figures computed by core and already formatted on the server. On failure it is `{ ok: false, error }`. The script only copies that text into the page. A new live editor reuses this pattern with a single `save()`.
+
+## Adding a field end to end
+
+For a worked example, run `git show --stat 6ef1e9f` ("Venues autofill as you type; jobs get a budget and notes; weekly Insights"): Venue and Budget go through the glossary, schema, migration `0004`, core (`venue.ts`), data, a component (`VenueField.astro`), the seed and the specs. The same commit starts Insights as its own context under `src/insights`.
+
+1. **Glossary**: if the field is a new concept, add it to `CONTEXT.md` (the `domain-language` skill).
+2. **Schema**: edit `src/db/schema.ts`. For a new table, also add it to `clearAll()` in `src/lib/seed.ts`. Otherwise `Given the studio book is empty` leaves its rows behind.
+3. **Migration**: run `npx drizzle-kit generate --name <snake_case_name>`, then read the new `migrations/NNNN_<name>.sql` line by line:
+   - A plain `ALTER TABLE ... ADD` is fine as generated.
+   - A table rebuild (`__new_<table>`, then `INSERT INTO ... SELECT`) can be broken: drizzle-kit may select the new column from the old table, which doesn't have it. Replace that column with a literal value, as `0001` does with `'video'` for `mode`. Keep the `PRAGMA foreign_keys=OFF/ON` lines around the rebuild.
+   - To backfill existing rows, add `UPDATE` / `INSERT` statements under a `-- Data:` comment. Every statement except the last ends in `--> statement-breakpoint`.
+   - Commit the generated `migrations/meta/` snapshot and `_journal.json` with it.
+   - Run `npm run db:migrate:local` to check the migration applies.
+
+   **A migration that is already merged to `staging` is frozen.** Staging and live D1 record migrations by file name, so edits to such a file never run there. Fix it with a new migration. You may edit or regenerate a migration only while it is still unmerged on your own branch.
+4. **Core**: add a function and its test for every rule the field brings (parsing, labels, its effect on the calendar or billing).
+5. **Forms**: if `str` / `optional` aren't enough to read the field, add a reader to `src/lib/forms.ts` with a test case.
+6. **Data**: `src/lib/data.ts` needs changes only when the write has a rule or touches another table.
+7. **Page**: add the input and render the core result.
+8. **Seed**: add the field to the sample data in `src/lib/seed.ts` when staging should show it.
+9. **Spec**: add a scenario (the `bdd-specs` skill). Then run `npm run check && npm test && npm run e2e`.

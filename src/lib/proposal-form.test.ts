@@ -27,7 +27,19 @@ describe("proposal editor form", () => {
         ],
       }],
       fees: [{ label: "Travel", pricePence: 4500 }],
+      postedAt: [0],
     });
+  });
+
+  it("says which posted section each saved one came from, so the page can show its price in the right place", () => {
+    const f = form({
+      s0_title: "Old idea", s0_desc: "x", s0_remove: "1",
+      s1_title: "", s1_desc: "",
+      s2_title: "Arch", s2_desc: "", s2_o0_label: "Arch", s2_o0_price: "0.00",
+    });
+    const r = readProposalForm(f);
+    expect(r.postedAt).toEqual([2]);
+    expect(r.sections[0]!.options[0]!.pricePence).toBe(0);
   });
 
   it("asks for a price on every option", () => {

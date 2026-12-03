@@ -1,3 +1,4 @@
+import type { ConsultationMode } from "./consultation";
 import { addDays, addMonths, type IsoDate } from "./dates";
 import { isBooked, isLost, type JobType, type LostReason } from "./pipeline";
 import { visitDates, type DateRange, type Pause, type VisitMove } from "./schedule";
@@ -7,8 +8,6 @@ export type EntryKind = JobType | "consultation" | "checkin" | "buy";
 export interface CalendarEntry {
   date: IsoDate;
   time?: string;
-  /** The time is only a rough guide. */
-  rough?: true;
   kind: EntryKind;
   title: string;
   jobId: string | null;
@@ -30,13 +29,12 @@ export interface CalendarJob {
   skipped?: readonly IsoDate[];
   pauses?: readonly Pause[];
   moves?: readonly VisitMove[];
-  time?: string | null;
-  timeRough?: boolean | null;
 }
 
 export interface CalendarConsultation {
   jobId: string | null;
-  /** Null for a Consultation held over email, which has no slot in the calendar. */
+  /** A Consultation held over email has no slot in the calendar, whatever its date. */
+  mode: ConsultationMode;
   date: IsoDate | null;
   time?: string | null;
   title: string;
@@ -65,7 +63,6 @@ export function calendarEntries(
   for (const j of input.jobs) {
     if (isLost(j)) continue;
     const where = j.venue || j.title;
-    const at = j.time ? { time: j.time, ...(j.timeRough ? { rough: true as const } : {}) } : {};
     if (j.type === "contract") {
       if (j.stage !== "Active" || !j.startDate || !j.everyDays) continue;
       const lead = BUY_LEAD_DAYS.contract ?? 1;
@@ -75,14 +72,14 @@ export function calendarEntries(
         j.skipped ?? [],
       );
       for (const d of visits) {
-        add({ date: d, ...at, kind: "contract", title: `${where} visit`, jobId: j.id });
+        add({ date: d, kind: "contract", title: `${where} visit`, jobId: j.id });
         add({ date: addDays(d, -lead), kind: "buy", title: `Order flowers: ${where}`, jobId: j.id });
       }
       continue;
     }
     if (!j.date) continue;
     const booked = isBooked(j);
-    add({ date: j.date, ...at, kind: j.type, title: j.title, jobId: j.id, ...(booked ? {} : { tentative: true as const }) });
+    add({ date: j.date, kind: j.type, title: j.title, jobId: j.id, ...(booked ? {} : { tentative: true as const }) });
     if (!booked) continue;
     if (j.type === "wedding") {
       add({ date: addMonths(j.date, -CHECKIN_MONTHS_BEFORE), kind: "checkin", title: `Pre-wedding check-in: ${j.title}`, jobId: j.id });
@@ -92,7 +89,7 @@ export function calendarEntries(
   }
 
   for (const c of input.consultations) {
-    if (!c.date) continue;
+    if (c.mode === "email" || !c.date) continue;
     add({ date: c.date, ...(c.time ? { time: c.time } : {}), kind: "consultation", title: c.title, jobId: c.jobId });
   }
 
@@ -100,4 +97,34 @@ export function calendarEntries(
     .map((e, i) => ({ e, i }))
     .sort((a, b) => a.e.date.localeCompare(b.e.date) || (a.e.time ?? "").localeCompare(b.e.time ?? "") || a.i - b.i)
     .map(({ e }) => e);
+}
+
+/** The calendar for the next `days` days from today, and how much work is in it (flower-ordering days aside). */
+export function comingUp(
+  input: { jobs: readonly CalendarJob[]; consultations: readonly CalendarConsultation[] },
+  today: IsoDate,
+  days: number,
+): { entries: CalendarEntry[]; count: number } {
+  const entries = calendarEntries(input, { from: today, to: addDays(today, days - 1) });
+  return { entries, count: entries.filter((e) => e.kind !== "buy").length };
+}
+
+/** A month as YYYY-MM, with the month number checked. */
+const isMonth = (ym: string | null): ym is string => !!ym && /^\d{4}-(0[1-9]|1[0-2])$/.test(ym);
+
+/**
+ * The calendar page's month: six Monday-first weeks of days covering it, and the months either
+ * side. A missing or made-up month gives today's.
+ */
+export function monthGrid(requested: string | null, today: IsoDate): { month: string; days: IsoDate[]; prev: string; next: string } {
+  const month = isMonth(requested) ? requested : today.slice(0, 7);
+  const first = `${month}-01`;
+  const mondayFirst = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const start = addDays(first, -mondayFirst);
+  return {
+    month,
+    days: Array.from({ length: 42 }, (_, i) => addDays(start, i)),
+    prev: addMonths(first, -1).slice(0, 7),
+    next: addMonths(first, 1).slice(0, 7),
+  };
 }

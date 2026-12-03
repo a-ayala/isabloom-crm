@@ -7,7 +7,8 @@ import Empty from "@/components/app/Empty.astro";
 import ClientFields from "@/components/app/ClientFields.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { createConsultation, deleteConsultation, loadAll, revenueOf, updateClient } from "@/lib/data";
-import { CLIENT_KIND_LABEL, longDate, money, today, jobStatus } from "@/lib/format";
+import { CONSULTATION_MODES } from "@/core";
+import { CLIENT_KIND_LABEL, CONSULTATION_MODE_LABEL, longDate, money, today, jobStatus } from "@/lib/format";
 import { isoDate, oneOf, optional, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 
@@ -25,18 +26,20 @@ const res = await handlePost(Astro, async (f) => {
     return { notice: "Client saved." };
   }
   if (intent === "consultation") {
+    const mode = oneOf(f, "mode", CONSULTATION_MODES) ?? "video";
     await createConsultation({
       clientId: id,
       jobId: optional(f, "jobId"),
-      date: isoDate(f, "date") ?? fail("Pick a date."),
-      time: optional(f, "time"),
-      title: str(f, "title") || "Consultation",
+      mode,
+      date: isoDate(f, "date"),
+      time: str(f, "time"),
+      title: str(f, "title"),
       notes: optional(f, "notes"),
     });
-    return { notice: "Consultation added to the calendar." };
+    return { notice: mode === "email" ? "Consultation added." : "Consultation added to the calendar." };
   }
   if (intent === "delete-consultation") {
-    await deleteConsultation(str(f, "consultationId"));
+    await deleteConsultation(id, str(f, "consultationId"));
     return { notice: "Consultation removed." };
   }
   return;
@@ -79,7 +82,7 @@ const t = today();
           <ul class="divide-y divide-border mb-4">
             {consultations.map((c) => (
               <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span><span class="font-medium">{c.title}</span><span class="block text-muted-foreground">{longDate(c.date)}{c.time && ` at ${c.time}`}</span></span>
+                <span><span class="font-medium">{c.title}</span><span class="block text-muted-foreground">{CONSULTATION_MODE_LABEL[c.mode]}{c.date && ` · ${longDate(c.date)}`}{c.time && ` at ${c.time}`}</span></span>
                 <form method="post"><input type="hidden" name="intent" value="delete-consultation" /><input type="hidden" name="consultationId" value={c.id} /><Button type="submit" variant="ghost" size="sm">Remove</Button></form>
               </li>
             ))}
@@ -88,7 +91,8 @@ const t = today();
         <form method="post" class="mt-4 grid gap-3 sm:grid-cols-2 rounded-lg bg-muted/60 p-3">
           <input type="hidden" name="intent" value="consultation" />
           <div class="sm:col-span-2"><label class="label" for="c-title">What</label><input class="field" id="c-title" name="title" value="Wedding consultation" /></div>
-          <div><label class="label" for="c-date">Date</label><input class="field" id="c-date" name="date" type="date" required /></div>
+          <div><label class="label" for="c-mode">How</label><select class="field" id="c-mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
+          <div><label class="label" for="c-date">Date (leave blank for email)</label><input class="field" id="c-date" name="date" type="date" /></div>
           <div><label class="label" for="c-time">Time</label><input class="field" id="c-time" name="time" type="time" /></div>
           {jobs.length > 0 && (
             <div class="sm:col-span-2"><label class="label" for="c-job">For job</label><select class="field" id="c-job" name="jobId"><option value="">None</option>{jobs.map((j) => <option value={j.id}>{j.title}</option>)}</select></div>

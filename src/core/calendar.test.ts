@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calendarEntries } from "./index";
+import { calendarEntries, comingUp, monthGrid } from "./index";
 
 const grove = {
   id: "c1",
@@ -56,22 +56,11 @@ describe("calendar", () => {
     ]);
   });
 
-  it("puts the arrival time on a job's day and on every contract visit, but not on ordering days", () => {
-    const jobs = [
-      { ...grove, skipped: [], time: "07:30" },
-      { id: "e1", type: "event" as const, title: "Gala", stage: "Booked", date: "2026-12-10", time: "14:00", timeRough: true },
+  it("leaves email consultations off the calendar, even with a date", () => {
+    const consultations = [
+      { jobId: "w1", mode: "email" as const, date: null, title: "Consultation by email" },
+      { jobId: "w1", mode: "email" as const, date: "2026-12-08", time: "10:00", title: "Ideas by email" },
     ];
-    const entries = calendarEntries({ jobs, consultations: [] }, { from: "2026-12-02", to: "2026-12-10" });
-    expect(entries).toEqual([
-      { date: "2026-12-02", kind: "buy", title: "Order flowers: The Grove Hotel", jobId: "c1" },
-      { date: "2026-12-03", time: "07:30", kind: "contract", title: "The Grove Hotel visit", jobId: "c1" },
-      { date: "2026-12-09", kind: "buy", title: "Order flowers: Gala", jobId: "e1" },
-      { date: "2026-12-10", time: "14:00", rough: true, kind: "event", title: "Gala", jobId: "e1" },
-    ]);
-  });
-
-  it("leaves email consultations off the calendar", () => {
-    const consultations = [{ jobId: "w1", date: null, title: "Consultation by email" }];
     expect(calendarEntries({ jobs: [], consultations }, { from: "2026-12-01", to: "2026-12-31" })).toEqual([]);
   });
 
@@ -81,7 +70,7 @@ describe("calendar", () => {
       { id: "e1", type: "event" as const, title: "Wreath workshop", stage: "Booked", date: "2026-12-10" },
       { id: "o1", type: "order" as const, title: "Anniversary bouquet", stage: null, date: "2026-12-09" },
     ];
-    const consultations = [{ jobId: "w2", date: "2026-12-09", time: "11:00", title: "Consultation, Lucy Ward" }];
+    const consultations = [{ jobId: "w2", mode: "in_person" as const, date: "2026-12-09", time: "11:00", title: "Consultation, Lucy Ward" }];
     expect(calendarEntries({ jobs, consultations }, { from: "2026-12-08", to: "2026-12-12" })).toEqual([
       { date: "2026-12-09", kind: "buy", title: "Order flowers: Hart wedding", jobId: "w1" },
       { date: "2026-12-09", kind: "buy", title: "Order flowers: Wreath workshop", jobId: "e1" },
@@ -90,5 +79,40 @@ describe("calendar", () => {
       { date: "2026-12-10", kind: "event", title: "Wreath workshop", jobId: "e1" },
       { date: "2026-12-12", kind: "wedding", title: "Hart wedding", jobId: "w1" },
     ]);
+  });
+});
+
+describe("month grid", () => {
+  it("lays a month out in six Monday-first weeks, with the months either side", () => {
+    const g = monthGrid("2030-03", "2026-12-02");
+    expect(g.month).toBe("2030-03");
+    expect(g.days).toHaveLength(42);
+    expect(g.days[0]).toBe("2030-02-25");
+    expect(g.days[41]).toBe("2030-04-07");
+    expect(g.prev).toBe("2030-02");
+    expect(g.next).toBe("2030-04");
+  });
+
+  it("crosses the year, and starts on the 1st when the month starts on a Monday", () => {
+    expect(monthGrid("2026-12", "2026-12-02")).toMatchObject({ prev: "2026-11", next: "2027-01" });
+    expect(monthGrid("2027-01", "2026-12-02").prev).toBe("2026-12");
+    expect(monthGrid("2029-10", "2026-12-02").days[0]).toBe("2029-10-01");
+  });
+
+  it("shows this month when none or a made-up one is asked for", () => {
+    expect(monthGrid(null, "2026-12-02").month).toBe("2026-12");
+    expect(monthGrid("2026-13", "2026-12-02").month).toBe("2026-12");
+    expect(monthGrid("soon", "2026-12-02").month).toBe("2026-12");
+  });
+});
+
+describe("coming up", () => {
+  it("lists the next two weeks and counts the work in them, leaving flower-ordering days out of the count", () => {
+    const jobs = [{ id: "w1", type: "wedding" as const, title: "Hart wedding", stage: "Deposit taken & booked", date: "2026-12-12" }];
+    const consultations = [{ jobId: null, mode: "video" as const, date: "2026-12-15", title: "First chat" }];
+    const later = [{ jobId: null, mode: "video" as const, date: "2026-12-16", title: "Too late" }];
+    const c = comingUp({ jobs, consultations: [...consultations, ...later] }, "2026-12-02", 14);
+    expect(c.entries.map((e) => e.title)).toEqual(["Order flowers: Hart wedding", "Hart wedding", "First chat"]);
+    expect(c.count).toBe(2);
   });
 });
