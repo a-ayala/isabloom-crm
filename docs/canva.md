@@ -1,4 +1,4 @@
-# Canva copy: filling Verity's proposal design from the CRM
+# Canva copy: filling the proposal design from the CRM
 
 The Florist designs the Proposal she sends in Canva. The goal is a "Make the Canva copy" button on a Proposal that opens a new Canva design, already filled with that Couple's names, date, venue, Palette words, Sections, Fees and sums, for her to finish (photos, swatches, mood board) and send.
 
@@ -20,10 +20,12 @@ Not possible through Connect: adding or removing pages, or setting a shape's col
 
 ## What the account needs
 
-1. **A Canva plan with Brand templates**: Pro, Teams or Enterprise. Autofill only works from a Brand template, not from an ordinary design.
-2. **Multi-factor authentication** on the Canva account that creates the integration.
-3. **An integration** in Canva's Developer Portal (Settings → Your integrations), made from Verity's account. A *private* integration needs Canva Enterprise. A *public* one that is never submitted for review can still be authorised by its creator, which is all a one-user CRM needs. Redirect URLs: the staging and live Worker addresses plus `http://127.0.0.1:4321/...` for local work.
-4. **The base design published as a Brand template**, with its text boxes connected to the fields below (Canva editor → Apps → Data autofill / Bulk create fields).
+1. **A Canva plan with Brand templates** on Aidan's account: Pro, Teams or Enterprise. Autofill only works from a Brand template, not from an ordinary design.
+2. **Multi-factor authentication** on Aidan's Canva account.
+The CRM signs in to Canva as Aidan, and the template and the filled designs live in his account.
+
+3. **An integration** in Canva's Developer Portal (Settings → Your integrations), made from Aidan's account. A *private* integration needs Canva Enterprise. A *public* one that is never submitted for review can still be authorised by its creator, which is all a one-user CRM needs. Redirect URLs: the staging and live Worker addresses plus `http://127.0.0.1:4321/...` for local work.
+4. **The base design (`DAHctOvWzTA`) published as a Brand template** in Aidan's account, with its text boxes connected to the fields below (Canva editor → Apps → Data autofill / Bulk create fields).
 
 ## The template's fields
 
