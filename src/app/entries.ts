@@ -8,7 +8,7 @@ export const newEntry = (id: string, coupleId: string, kind: EntryKind, title: s
 /** Marks an Entry as changed now. */
 export const touched = (id: string): Change => ({ update: "entries", where: { id }, set: { updatedAt: new Date().toISOString() } });
 
-/** A Couple's binder: its Entries in the order they were made, its Day sheet if there is one, and its Value. */
+/** A Couple's binder: its Entries, most recently made or changed first, its Day sheet if there is one, and its Value. */
 export async function loadBinder(store: Store, coupleId: string) {
   const [entries, enquiries, notes, proposals, invoices, daySheets, links] = await Promise.all([
     store.find("entries", { coupleId }),

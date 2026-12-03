@@ -30,8 +30,7 @@ const paid = c.valuePence ? `${money(c.valuePence, true)}${c.paidPence ? ` · ${
     </a>
   ) : (
     <a href={href} class="relative flex min-h-40 overflow-hidden rounded-md border border-border bg-card shadow-[0_2px_0_rgba(33,36,29,0.06)] transition group-hover/binder:-translate-y-0.5 group-hover/binder:shadow-[0_14px_26px_rgba(33,36,29,0.14)] motion-reduce:transition-none">
-      <span aria-hidden="true" class:list={["flex w-6 shrink-0 flex-col items-center justify-around border-r border-foreground/10 py-4", FOLDER_TAB[folder]]}>
-        <span class="size-3 rounded-full border-2 border-foreground/30 bg-background"></span>
+      <span aria-hidden="true" class:list={["flex w-6 shrink-0 flex-col items-center justify-between border-r border-foreground/10 py-5", FOLDER_TAB[folder]]}>
         <span class="size-3 rounded-full border-2 border-foreground/30 bg-background"></span>
         <span class="size-3 rounded-full border-2 border-foreground/30 bg-background"></span>
       </span>

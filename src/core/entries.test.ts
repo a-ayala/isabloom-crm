@@ -38,15 +38,20 @@ describe("the entries in a couple's binder", () => {
     expect(ENTRY_KINDS).toEqual(["enquiry", "note", "proposal", "invoice", "day", "link"]);
   });
 
-  it("are listed in the order they were made, each with its own facts", () => {
+  it("are listed most recently made first, each with its own facts", () => {
     const entries = binderEntries("c1", book);
-    expect(entries.map((p) => p.id)).toEqual(["enquiry", "palette", "board", "proposal", "deposit", "day"]);
-    expect(entries[0]).toMatchObject({ kind: "enquiry", message: "<p>About 40 guests.</p>" });
-    expect(entries[1]).toMatchObject({ kind: "note", title: "Palette", body: "<p>Peach and sage.</p>" });
-    expect(entries[2]).toMatchObject({ kind: "link", title: "pinterest.com", url: "https://www.pinterest.com/hart/flowers" });
-    expect(entries[3]).toMatchObject({ kind: "proposal" });
-    expect(entries[4]).toMatchObject({ kind: "invoice", number: "INV-1001", invoiceKind: "deposit", status: "paid", amountPence: 40000 });
-    expect(entries[5]).toMatchObject({ kind: "day", ceremonyTime: "13:00" });
+    expect(entries.map((p) => p.id)).toEqual(["day", "deposit", "proposal", "board", "palette", "enquiry"]);
+    expect(entries[0]).toMatchObject({ kind: "day", ceremonyTime: "13:00" });
+    expect(entries[1]).toMatchObject({ kind: "invoice", number: "INV-1001", invoiceKind: "deposit", status: "paid", amountPence: 40000 });
+    expect(entries[2]).toMatchObject({ kind: "proposal" });
+    expect(entries[3]).toMatchObject({ kind: "link", title: "pinterest.com", url: "https://www.pinterest.com/hart/flowers" });
+    expect(entries[4]).toMatchObject({ kind: "note", title: "Palette", body: "<p>Peach and sage.</p>" });
+    expect(entries[5]).toMatchObject({ kind: "enquiry", message: "<p>About 40 guests.</p>" });
+  });
+
+  it("put an entry changed since at the front, as if it were new", () => {
+    const changed = { ...book, entries: book.entries.map((e) => (e.id === "palette" ? { ...e, updatedAt: "2030-05-01T09:00:00Z" } : e)) };
+    expect(binderEntries("c1", changed).map((p) => p.id)).toEqual(["palette", "day", "deposit", "proposal", "board", "enquiry"]);
   });
 
   it("leave out another couple's entries, and an entry whose record has gone", () => {

@@ -38,9 +38,8 @@ const swatch = (band: string) => ["size-3.5 rounded-[3px] ring-1 ring-border", b
 const chip = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm";
 ---
 <AppLayout title={c.names} crumbs={binderCrumbs(c)}>
-  <section aria-labelledby="binder-title" class="relative overflow-hidden rounded-lg border border-border bg-card py-4 pl-12 pr-4 shadow-[0_2px_0_rgba(33,36,29,0.06)] md:py-8 md:pl-16 md:pr-8" data-binder-open>
-    <span aria-hidden="true" class:list={["absolute inset-y-0 left-0 flex w-7 flex-col items-center gap-24 border-r border-foreground/10 pt-10 md:w-9", FOLDER_TAB[c.folder]]}>
-      <span class="size-3.5 rounded-full border-2 border-foreground/30 bg-background"></span>
+  <section aria-labelledby="binder-title" class="relative rounded-lg border border-border bg-card py-4 pl-12 pr-4 shadow-[0_2px_0_rgba(33,36,29,0.06)] md:py-8 md:pl-16 md:pr-8" data-binder-open>
+    <span aria-hidden="true" class:list={["absolute inset-y-0 left-0 flex w-7 flex-col items-center justify-between rounded-l-lg border-r border-foreground/10 py-10 md:w-9", FOLDER_TAB[c.folder]]}>
       <span class="size-3.5 rounded-full border-2 border-foreground/30 bg-background"></span>
       <span class="size-3.5 rounded-full border-2 border-foreground/30 bg-background"></span>
     </span>
@@ -126,13 +125,13 @@ const chip = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 tex
             {entries.length === 0 && <span class="px-3 text-center text-xs text-muted-foreground">Start with a note</span>}
           </summary>
           <div class="absolute inset-x-0 top-full z-20 mt-2 min-w-56 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
-            <form method="post" action={actions.notes.add}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(ENTRY_BAND.note)}></span><span><b class="font-medium">Note</b> <span class="text-xs text-muted-foreground">a blank page to write on</span></span></button></form>
+            <form method="post" action={actions.notes.add}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(ENTRY_BAND.note)}></span><span><b class="block font-medium">Note</b><span class="block text-xs leading-snug text-muted-foreground">a blank page to write on</span></span></button></form>
             {proposal
-              ? <a href={`/proposals/${proposal.id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.proposal)}></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">open the one there is</span></span></a>
-              : <form method="post" action={actions.couples.startProposal}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(ENTRY_BAND.proposal)}></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">one per couple</span></span></button></form>}
-            <a href={`/invoices/new?couple=${id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.invoice)}></span><span><b class="font-medium">Invoice</b> <span class="text-xs text-muted-foreground">deposit, final or extra</span></span></a>
-            <a href={`/couples/${id}/day`} class={newItem}><span class:list={swatch(ENTRY_BAND.day)}></span><span><b class="font-medium">Day sheet</b> <span class="text-xs text-muted-foreground">times and contacts</span></span></a>
-            <a href={`/links/new?couple=${id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.link)}></span><span><b class="font-medium">Link</b> <span class="text-xs text-muted-foreground">their Pinterest, a supplier, anything online</span></span></a>
+              ? <a href={`/proposals/${proposal.id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.proposal)}></span><span><b class="block font-medium">Proposal</b><span class="block text-xs leading-snug text-muted-foreground">open the one there is</span></span></a>
+              : <form method="post" action={actions.couples.startProposal}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(ENTRY_BAND.proposal)}></span><span><b class="block font-medium">Proposal</b><span class="block text-xs leading-snug text-muted-foreground">one per couple</span></span></button></form>}
+            <a href={`/invoices/new?couple=${id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.invoice)}></span><span><b class="block font-medium">Invoice</b><span class="block text-xs leading-snug text-muted-foreground">deposit, final or extra</span></span></a>
+            <a href={`/couples/${id}/day`} class={newItem}><span class:list={swatch(ENTRY_BAND.day)}></span><span><b class="block font-medium">Day sheet</b><span class="block text-xs leading-snug text-muted-foreground">times and contacts</span></span></a>
+            <a href={`/links/new?couple=${id}`} class={newItem}><span class:list={swatch(ENTRY_BAND.link)}></span><span><b class="block font-medium">Link</b><span class="block text-xs leading-snug text-muted-foreground">their Pinterest, a supplier, anything online</span></span></a>
           </div>
         </details>
       </li>

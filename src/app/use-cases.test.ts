@@ -124,14 +124,14 @@ describe("links", () => {
 });
 
 describe("entries", () => {
-  it("are made for the proposal, each invoice and the day sheet, in the order they were made, but not for meetings", async () => {
+  it("are made for the proposal, each invoice and the day sheet, but not for meetings", async () => {
     const coupleId = await aCouple();
     await addMeeting(store, coupleId, { purpose: "initial_consultation", format: "call", date: "2030-01-20", time: "10:00", notes: null });
     await createProposal(store, coupleId);
     await createProposal(store, coupleId);
     await createInvoice(store, coupleId, { kind: "deposit", description: "Deposit", amountPence: 40000, dueOn: null });
     await saveDaySheet(store, coupleId, { ceremonyTime: "14:00", arrivalTime: "", takedown: null, venueContact: null, notes: null, customDetails: [] });
-    expect(await kinds(coupleId)).toEqual(["enquiry", "proposal", "invoice", "day"]);
+    expect((await kinds(coupleId)).toSorted()).toEqual(["day", "enquiry", "invoice", "proposal"]);
     expect(await store.find("entries", { coupleId })).toHaveLength(4);
   });
 });

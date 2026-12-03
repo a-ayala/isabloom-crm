@@ -28,7 +28,7 @@ export const entries = (page: Page) => page.locator("[data-section=entries] [dat
 /** Opens the binder, then the Entry of a kind (Note, Invoice, Link…) that shows this text, and waits for it to open. */
 export async function openEntry(page: Page, world: World, kind: string, text = "") {
   await openCouple(page, world);
-  await entries(page).and(page.locator(`[data-entry="${kind}"]`)).filter({ hasText: text }).last().getByRole("link").click();
+  await entries(page).and(page.locator(`[data-entry="${kind}"]`)).filter({ hasText: text }).first().getByRole("link").click();
   await page.waitForURL((url) => !url.pathname.startsWith("/couples/") || url.pathname.endsWith("/day"));
   await page.waitForLoadState();
 }

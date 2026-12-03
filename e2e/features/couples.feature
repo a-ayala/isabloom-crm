@@ -39,7 +39,7 @@ Feature: A couple's binder opens on its contents, then its entries
     Given I add a link "pinterest.com/ada-ben" called "Their Pinterest"
     And I add a link "instagram.com/ada-ben" called "Their Instagram"
     When I open the link "Their Pinterest"
-    Then the entries beside it are "Their Pinterest" and "Their Instagram"
+    Then the entries beside it are "Their Instagram" and "Their Pinterest", with "Their Pinterest" open
     When I go to "Their Instagram" from the entries beside it
     Then the page shows "https://instagram.com/ada-ben"
     When I go back to the binder

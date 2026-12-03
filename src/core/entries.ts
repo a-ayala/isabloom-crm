@@ -65,13 +65,14 @@ export type BinderEntry = Envelope &
   );
 
 /**
- * The Entries in a Couple's binder, in the order they were made, so the binder reads as their
- * story: the enquiry, notes, the proposal, the invoices, the day. Each comes with its kind's
- * facts. A void Invoice stays, so nothing silently disappears.
+ * The Entries in a Couple's binder, the most recently made or changed first, so what she was
+ * last working on is at the front. Each comes with its kind's facts. A void Invoice stays, so
+ * nothing silently disappears.
  */
 export function binderEntries(coupleId: string, book: EntryBook): BinderEntry[] {
   const out: BinderEntry[] = [];
-  const mine = book.entries.filter((p) => p.coupleId === coupleId).toSorted((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+  const latest = (p: Entry) => (p.updatedAt > p.createdAt ? p.updatedAt : p.createdAt);
+  const mine = book.entries.filter((p) => p.coupleId === coupleId).toSorted((a, b) => latest(b).localeCompare(latest(a)) || b.createdAt.localeCompare(a.createdAt));
   for (const p of mine) {
     const envelope = { id: p.id, createdAt: p.createdAt, updatedAt: p.updatedAt };
     const of = <R extends { id: string }>(rows: readonly R[]) => rows.find((r) => r.id === p.id);
