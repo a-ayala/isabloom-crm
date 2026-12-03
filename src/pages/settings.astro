@@ -9,6 +9,10 @@ import { str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 import { longDate, today } from "@/lib/format";
 import { gatherInsights, insightsSummary } from "@/insights/gather";
+import { sampleDataHere } from "@/lib/environment";
+
+// Live never offers sample data or "Delete everything"; staging and local development do.
+const sampleData = sampleDataHere();
 
 const res = await handlePost(Astro, async (f) => {
   const intent = str(f, "intent");
@@ -25,6 +29,7 @@ const res = await handlePost(Astro, async (f) => {
     const { snapshots } = await gatherInsights(today());
     return { notice: `Insights gathered for ${snapshots} booked wedding${snapshots === 1 ? "" : "s"}.` };
   }
+  if (!sampleData) fail("Sample data can only be loaded or wiped on the preview site.");
   if (str(f, "confirm") !== "yes") fail("Tick the box to confirm. This replaces every record.");
   if (intent === "sample") {
     await loadSampleData(today());
@@ -42,7 +47,7 @@ const s = await getSettings();
 const insights = await insightsSummary();
 ---
 <AppLayout title="Settings">
-  <PageHeader title="Settings" subtitle="Business details, connections and sample data." />
+  <PageHeader title="Settings" subtitle={sampleData ? "Business details, connections, insights and sample data." : "Business details, connections and insights."} />
   <div class="grid gap-4 lg:grid-cols-2">
     <Panel title="Business details">
       <form method="post" class="space-y-4">
@@ -73,6 +78,7 @@ const insights = await insightsSummary();
         <form method="post"><input type="hidden" name="intent" value="insights" /><Button type="submit" variant="outline">Gather now</Button></form>
       </Panel>
 
+      {sampleData && (
       <Panel title="Sample data">
         <div id="sample-data"></div>
         <p class="text-sm text-muted-foreground mb-4">Fill the app with believable clients, jobs and invoices dated around today, or wipe everything. Both replace every record.</p>
@@ -84,6 +90,7 @@ const insights = await insightsSummary();
           </div>
         </form>
       </Panel>
+      )}
     </div>
   </div>
 </AppLayout>
