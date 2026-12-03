@@ -27,7 +27,7 @@ const res = await handlePost(Astro, async (f) => {
       ? await createJob({
           ...base,
           startDate: date,
-          everyDays: (Number(str(f, "everyWeeks")) || 2) * 7,
+          everyDays: Number(oneOf(f, "everyWeeks", ["1", "2", "4"] as const) ?? fail("Choose how often the contract visits.")) * 7,
           perVisitPence: amount ?? fail("Enter the price per visit."),
           billing: oneOf(f, "billing", ["monthly", "per_visit"] as const) ?? "monthly",
         })

@@ -36,6 +36,13 @@
       "when": 1796255653667,
       "tag": "0004_venues_budget_notes_insights",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796256749375,
+      "tag": "0005_one_proposal_per_job",
+      "breakpoints": true
     }
   ]
 }

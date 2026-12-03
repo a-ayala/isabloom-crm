@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
-import { createAccessVerifier } from "./access";
+import { createAccessVerifier, isOpenMode } from "./access";
 
 const TEAM = "https://isabloom.cloudflareaccess.com";
 const AUD = "aud-tag-123";
@@ -58,5 +58,15 @@ describe("Cloudflare Access check", () => {
   it("turns everyone away when Access is not configured", async () => {
     expect(await verifier({ audience: "" })(request(await token()))).toBeNull();
     expect(await verifier({ allowedEmails: "" })(request(await token()))).toBeNull();
+  });
+});
+
+describe("open mode", () => {
+  it("is honoured only on staging, or in local development", () => {
+    expect(isOpenMode({ authMode: "open", environment: "staging", dev: false })).toBe(true);
+    expect(isOpenMode({ authMode: "open", environment: undefined, dev: true })).toBe(true);
+    expect(isOpenMode({ authMode: "open", environment: "live", dev: false })).toBe(false);
+    expect(isOpenMode({ authMode: "open", environment: undefined, dev: false })).toBe(false);
+    expect(isOpenMode({ authMode: undefined, environment: "staging", dev: false })).toBe(false);
   });
 });

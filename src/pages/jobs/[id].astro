@@ -9,7 +9,7 @@ import VenueField from "@/components/app/VenueField.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, billsVisits, isLost, suggestInvoice, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
+import { billsVisits, byInvoiceNumber, contractVisits, jobActions, LOST_REASONS, readyToInvoice, suggestInvoice, type LostReason } from "@/core";
 import {
   addPause,
   createInvoice,
@@ -34,11 +34,11 @@ const id = Astro.params.id!;
 const t = today();
 
 const res = await handlePost(Astro, async (f) => {
-  const status = await invoiceStatusAction(f);
+  const status = await invoiceStatusAction(f, id);
   if (status) return { notice: status };
   const intent = str(f, "intent");
   if (intent === "stage") {
-    await setStage(id, str(f, "stage"));
+    await setStage(id, str(f, "stage"), t);
     return { notice: `Moved to ${str(f, "stage")}.` };
   }
   if (intent === "lost") {
@@ -84,16 +84,18 @@ const res = await handlePost(Astro, async (f) => {
   if (intent === "invoice") {
     const kind = oneOf(f, "kind", ["deposit", "final", "monthly", "visit", "one_off"] as const) ?? fail("Choose an invoice type.");
     const amountPence = pence(f, "amount") ?? fail("Enter an amount in pounds, like 1200 or 1,200.50.");
-    if (amountPence <= 0) fail("The amount must be more than zero.");
-    await createInvoice({
-      jobId: id,
-      kind,
-      description: str(f, "description") || INVOICE_KIND_LABEL[kind],
-      amountPence,
-      dueOn: isoDate(f, "dueOn") ?? defaultDue(),
-      period: optional(f, "period"),
-      visitDate: isoDate(f, "visitDate"),
-    });
+    await createInvoice(
+      {
+        jobId: id,
+        kind,
+        description: str(f, "description") || INVOICE_KIND_LABEL[kind],
+        amountPence,
+        dueOn: isoDate(f, "dueOn") ?? defaultDue(),
+        period: optional(f, "period"),
+        visitDate: isoDate(f, "visitDate"),
+      },
+      t,
+    );
     return { notice: "Draft invoice created." };
   }
   if (intent === "proposal") {
@@ -110,7 +112,7 @@ const res = await handlePost(Astro, async (f) => {
     if (str(f, "isContract") === "1") {
       values.startDate = isoDate(f, "startDate") ?? fail("Pick a start date.");
       values.endDate = isoDate(f, "endDate");
-      values.everyDays = (Number(str(f, "everyWeeks")) || 2) * 7;
+      values.everyDays = Number(oneOf(f, "everyWeeks", ["1", "2", "4"] as const) ?? fail("Choose how often the contract visits.")) * 7;
       values.perVisitPence = pence(f, "perVisit") ?? fail("Enter the price per visit.");
       values.billing = oneOf(f, "billing", ["monthly", "per_visit"] as const) ?? "monthly";
     } else {
@@ -128,20 +130,16 @@ const book = await loadAll();
 const job = book.jobs.find((j) => j.id === id);
 if (!job) return Astro.redirect("/jobs?error=That+job+no+longer+exists.", 303);
 const client = book.clients.find((c) => c.id === job.clientId);
-const invoices = book.invoices.filter((i) => i.jobId === id).sort((a, b) => (a.number < b.number ? -1 : 1));
+const invoices = byInvoiceNumber(book.invoices.filter((i) => i.jobId === id), "oldest first");
 const revenue = revenueOf(book, id);
-const pipeline = pipelineFor(job.type);
+const actions = jobActions(job);
 const proposal = book.proposals.find((p) => p.jobId === id);
 const isContract = job.type === "contract";
 
-// Contracts
+// Contracts: which Visits to show and what each allows come from the business logic.
 const schedule = isContract && job.startDate && job.everyDays ? { startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate, pauses: job.pauses, moves: job.moves } : null;
-// Visits shown here include paused ones, so they can be seen greyed out.
-// A Contract that starts later shows its first Visits.
-const from = schedule && schedule.startDate > t ? schedule.startDate : t;
-const allVisits = schedule ? visitDates({ ...schedule, pauses: [] }, { from: schedule.startDate, to: addDays(from, 120) }) : [];
-const nextIndex = Math.max(0, allVisits.findIndex((d) => d >= t));
-const shownVisits = allVisits.slice(Math.max(0, nextIndex - 3), Math.max(0, nextIndex - 3) + 9);
+const visits = schedule ? contractVisits(schedule, job.skipped, t) : [];
+const movable = visits.filter((v) => v.canMove);
 const ready =
   schedule && job.perVisitPence && job.billing && billsVisits(job.stage)
     ? readyToInvoice({ schedule, skipped: job.skipped, perVisitPence: job.perVisitPence, billing: job.billing }, invoices, t)
@@ -149,17 +147,13 @@ const ready =
 
 // The suggested next invoice comes from the business logic; the page only shows it.
 const suggestion = suggestInvoice(job, invoices);
-const kinds = suggestion.kinds;
+const kinds = actions.invoiceKinds;
 const defaultKind = suggestion.kind;
 const finalBalance = suggestion.finalBalancePence;
 const hasFinal = suggestion.hasFinal;
 const defaultAmount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
 const statusText = jobStatus(job, t);
-const lost = isLost(job);
 const consultations = book.consultations.filter((c) => c.jobId === id);
-const movedTo = new Map(job.moves.map((m) => [m.to, m.from]));
-const scheduledUpcoming = schedule ? visitDates({ ...schedule, pauses: [], moves: [] }, { from, to: addDays(from, 120) }, job.skipped).filter((d) => !job.moves.some((m) => m.from === d)) : [];
-const hasDay = job.type === "wedding" || job.type === "event";
 const plan = book.dayPlans.find((p) => p.jobId === id);
 const PLAN_FIELDS = [
   ["deliveryTime", "Delivery", "e.g. 08:00", false],
@@ -181,20 +175,20 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
       {job.venue && <span>{job.venue}</span>}
       {job.date && <span>{longDate(job.date)}</span>}
     </div>
-    {pipeline && lost ? (
+    {actions.canReopen ? (
       <form method="post" class="flex items-center gap-3">
         <input type="hidden" name="intent" value="reopen" />
         <span class="rounded-full bg-muted px-3 py-1.5 text-sm">{statusText}</span>
         <Button type="submit" variant="outline">Reopen</Button>
       </form>
-    ) : pipeline ? (
+    ) : actions.stages ? (
       <div class="flex flex-wrap items-end gap-2">
         <form method="post" class="flex items-end gap-2">
           <input type="hidden" name="intent" value="stage" />
-          <div><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{pipeline.map((s) => <option selected={s === job.stage}>{s}</option>)}</select></div>
+          <div><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{actions.stages.map((s) => <option selected={s === job.stage}>{s}</option>)}</select></div>
           <Button type="submit" variant="outline">Move</Button>
         </form>
-        {job.stage !== pipeline.at(-1) && (
+        {actions.canMarkLost && (
           <form method="post" class="flex items-end gap-2">
             <input type="hidden" name="intent" value="lost" />
             <div><label class="label" for="reason">Lost because</label><select class="field" id="reason" name="reason">{Object.entries(LOST_REASONS).map(([k, label]) => <option value={k}>{label}</option>)}</select></div>
@@ -220,27 +214,27 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
         <Panel title="Visits">
           <p class="mb-3 text-sm text-muted-foreground">Every {everyWeeks === 1 ? "week" : `${everyWeeks} weeks`} on {weekday(schedule.startDate)} from {longDate(schedule.startDate)}{schedule.endDate && ` to ${longDate(schedule.endDate)}`} · billed {job.billing === "per_visit" ? "per visit" : "monthly"}</p>
           <div class="flex flex-wrap gap-2">
-            {shownVisits.map((d) => {
-              const from = movedTo.get(d);
-              if (from) return (
+            {visits.map((v) => {
+              if (v.movedFrom) return (
                 <form method="post">
-                  <input type="hidden" name="intent" value="move" /><input type="hidden" name="from" value={from} />
-                  <button type="submit" title={`Moved from ${shortDate(from)}. Tap to put it back.`} class="min-h-10 rounded-full border border-kind-contract px-3 text-sm italic text-kind-contract bg-card">{shortDate(d)} (moved){d < t && " ✓"}</button>
+                  <input type="hidden" name="intent" value="move" /><input type="hidden" name="from" value={v.movedFrom} />
+                  <button type="submit" title={`Moved from ${shortDate(v.movedFrom)}. Tap to put it back.`} class="min-h-10 rounded-full border border-kind-contract px-3 text-sm italic text-kind-contract bg-card">{shortDate(v.date)} (moved){v.state === "done" && " ✓"}</button>
                 </form>
               );
-              const skipped = job.skipped.includes(d) || isPausedOn(job, d);
-              const past = d < t;
+              if (!v.canSkip) return (
+                <span title="In a pause" class="inline-flex min-h-10 items-center rounded-full border border-dashed px-3 text-sm text-muted-foreground line-through">{shortDate(v.date)}</span>
+              );
               return (
                 <form method="post">
-                  <input type="hidden" name="intent" value="skip" /><input type="hidden" name="date" value={d} />
+                  <input type="hidden" name="intent" value="skip" /><input type="hidden" name="date" value={v.date} />
                   <button
                     type="submit"
-                    title={skipped ? "Restore this visit" : "Skip this visit"}
+                    title={v.state === "skipped" ? "Restore this visit" : "Skip this visit"}
                     class:list={[
                       "min-h-10 rounded-full border px-3 text-sm",
-                      skipped ? "border-dashed text-muted-foreground line-through" : past ? "border-border bg-muted" : "border-kind-contract/50 text-kind-contract bg-card",
+                      v.state === "skipped" ? "border-dashed text-muted-foreground line-through" : v.state === "done" ? "border-border bg-muted" : "border-kind-contract/50 text-kind-contract bg-card",
                     ]}
-                  >{shortDate(d)}{past && !skipped && " ✓"}</button>
+                  >{shortDate(v.date)}{v.state === "done" && " ✓"}</button>
                 </form>
               );
             })}
@@ -248,7 +242,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
           <p class="mt-2 text-xs text-muted-foreground">Tap a visit to skip it or bring it back. Ticked visits have happened. Visits in a pause are struck through.</p>
           <form method="post" class="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 border-t border-border pt-3">
             <input type="hidden" name="intent" value="move" />
-            <div><label class="label" for="m-from">Move the visit on</label><select class="field" id="m-from" name="from">{scheduledUpcoming.map((d) => <option value={d}>{shortDate(d)}</option>)}</select></div>
+            <div><label class="label" for="m-from">Move the visit on</label><select class="field" id="m-from" name="from">{movable.map((v) => <option value={v.date}>{shortDate(v.date)}</option>)}</select></div>
             <div><label class="label" for="m-to">To</label><input class="field" id="m-to" name="to" type="date" required /></div>
             <Button type="submit" variant="outline">Move</Button>
           </form>
@@ -296,7 +290,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
         </Panel>
       )}
 
-      {hasDay && (
+      {actions.takesDayPlan && (
         <Panel title="Day plan">
           <form method="post" class="grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="intent" value="dayplan" />
@@ -332,7 +326,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
     </div>
 
     <div class="space-y-4">
-      {pipeline && (
+      {actions.takesConsultations && (
         <Panel title="Consultations">
           {consultations.length === 0 ? <p class="text-sm text-muted-foreground">None yet. Add one from the calendar, including ones held over email.</p> : (
             <ul class="divide-y divide-border">
@@ -348,7 +342,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
         </Panel>
       )}
 
-      {(job.type === "wedding" || isContract || job.type === "event") && (
+      {actions.takesProposal && (
         <Panel title="Proposal">
           {proposal ? (
             <div class="flex flex-wrap items-center justify-between gap-3">

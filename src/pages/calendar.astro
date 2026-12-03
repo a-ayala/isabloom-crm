@@ -4,24 +4,20 @@ import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, calendarEntries, isLost, type EntryKind } from "@/core";
+import { addDays, calendarEntries, CONSULTATION_MODES, inJobFilter, monthGrid, type EntryKind } from "@/core";
 import { createConsultation, loadAll } from "@/lib/data";
 import { CONSULTATION_MODE_LABEL, KIND_DOT, KIND_LABEL, monthLabel, shortDate, today } from "@/lib/format";
 import { isoDate, oneOf, optional, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 
 const res = await handlePost(Astro, async (f) => {
-  const clientId = str(f, "clientId") || fail("Choose a client.");
-  const mode = oneOf(f, "mode", ["in_person", "video", "email"] as const) ?? "video";
-  const date = isoDate(f, "date");
-  if (!date && mode !== "email") fail("Pick a date, or choose email for a consultation held in writing.");
   await createConsultation({
-    clientId,
+    clientId: str(f, "clientId") || fail("Choose a client."),
     jobId: optional(f, "jobId"),
-    mode,
-    date,
-    time: date ? optional(f, "time") : null,
-    title: str(f, "title") || "Consultation",
+    mode: oneOf(f, "mode", CONSULTATION_MODES) ?? "video",
+    date: isoDate(f, "date"),
+    time: str(f, "time"),
+    title: str(f, "title"),
     notes: optional(f, "notes"),
   });
   return { notice: "Consultation added." };
@@ -29,16 +25,7 @@ const res = await handlePost(Astro, async (f) => {
 if (res) return res;
 
 const t = today();
-const m = /^\d{4}-\d{2}$/.test(Astro.url.searchParams.get("m") ?? "") ? Astro.url.searchParams.get("m")! : t.slice(0, 7);
-const shift = (ym: string, by: number) => {
-  const d = new Date(`${ym}-15T12:00:00Z`);
-  d.setUTCMonth(d.getUTCMonth() + by);
-  return d.toISOString().slice(0, 7);
-};
-const first = `${m}-01`;
-const dow = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
-const gridStart = addDays(first, -dow);
-const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+const { month: m, days, prev, next } = monthGrid(Astro.url.searchParams.get("m"), t);
 const book = await loadAll();
 const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "";
 const entries = calendarEntries(
@@ -51,9 +38,9 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
 ---
 <AppLayout title="Calendar">
   <PageHeader title={monthLabel(m)} subtitle="Jobs, contract visits, consultations and flower-ordering days.">
-    <a class={buttonVariants({ variant: "outline" })} href={`/calendar?m=${shift(m, -1)}`} aria-label="Previous month">←</a>
+    <a class={buttonVariants({ variant: "outline" })} href={`/calendar?m=${prev}`} aria-label="Previous month">←</a>
     <a class={buttonVariants({ variant: "outline" })} href="/calendar">Today</a>
-    <a class={buttonVariants({ variant: "outline" })} href={`/calendar?m=${shift(m, 1)}`} aria-label="Next month">→</a>
+    <a class={buttonVariants({ variant: "outline" })} href={`/calendar?m=${next}`} aria-label="Next month">→</a>
   </PageHeader>
 
   <div class="mb-4 flex flex-wrap gap-4">
@@ -100,7 +87,7 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
     {book.clients.length === 0 ? <Empty message="Add a client first." /> : (
       <form method="post" class="grid gap-3 sm:grid-cols-2">
         <div><label class="label" for="clientId">Client</label><select class="field" id="clientId" name="clientId" required><option value="">Choose…</option>{book.clients.map((c) => <option value={c.id}>{c.name}</option>)}</select></div>
-        <div><label class="label" for="jobId">Job (optional)</label><select class="field" id="jobId" name="jobId"><option value="">None</option>{book.jobs.filter((j) => !isLost(j) && j.stage !== "Done" && j.stage !== "Ended").map((j) => <option value={j.id}>{clientName(j.clientId)}: {j.title}</option>)}</select></div>
+        <div><label class="label" for="jobId">Job (optional)</label><select class="field" id="jobId" name="jobId"><option value="">None</option>{book.jobs.filter((j) => inJobFilter(j, "open", t)).map((j) => <option value={j.id}>{clientName(j.clientId)}: {j.title}</option>)}</select></div>
         <div><label class="label" for="mode">How</label><select class="field" id="mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
         <div><label class="label" for="date">Date (leave blank for email)</label><input class="field" id="date" name="date" type="date" value={addDays(t, 7)} /></div>
         <div><label class="label" for="time">Time</label><input class="field" id="time" name="time" type="time" value="10:00" /></div>

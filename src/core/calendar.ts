@@ -1,3 +1,4 @@
+import type { ConsultationMode } from "./consultation";
 import { addDays, addMonths, type IsoDate } from "./dates";
 import { isBooked, isLost, type JobType, type LostReason } from "./pipeline";
 import { visitDates, type DateRange, type Pause, type VisitMove } from "./schedule";
@@ -32,7 +33,8 @@ export interface CalendarJob {
 
 export interface CalendarConsultation {
   jobId: string | null;
-  /** Null for a Consultation held over email, which has no slot in the calendar. */
+  /** A Consultation held over email has no slot in the calendar, whatever its date. */
+  mode: ConsultationMode;
   date: IsoDate | null;
   time?: string | null;
   title: string;
@@ -87,7 +89,7 @@ export function calendarEntries(
   }
 
   for (const c of input.consultations) {
-    if (!c.date) continue;
+    if (c.mode === "email" || !c.date) continue;
     add({ date: c.date, ...(c.time ? { time: c.time } : {}), kind: "consultation", title: c.title, jobId: c.jobId });
   }
 
@@ -95,4 +97,34 @@ export function calendarEntries(
     .map((e, i) => ({ e, i }))
     .sort((a, b) => a.e.date.localeCompare(b.e.date) || (a.e.time ?? "").localeCompare(b.e.time ?? "") || a.i - b.i)
     .map(({ e }) => e);
+}
+
+/** The calendar for the next `days` days from today, and how much work is in it (flower-ordering days aside). */
+export function comingUp(
+  input: { jobs: readonly CalendarJob[]; consultations: readonly CalendarConsultation[] },
+  today: IsoDate,
+  days: number,
+): { entries: CalendarEntry[]; count: number } {
+  const entries = calendarEntries(input, { from: today, to: addDays(today, days - 1) });
+  return { entries, count: entries.filter((e) => e.kind !== "buy").length };
+}
+
+/** A month as YYYY-MM, with the month number checked. */
+const isMonth = (ym: string | null): ym is string => !!ym && /^\d{4}-(0[1-9]|1[0-2])$/.test(ym);
+
+/**
+ * The calendar page's month: six Monday-first weeks of days covering it, and the months either
+ * side. A missing or made-up month gives today's.
+ */
+export function monthGrid(requested: string | null, today: IsoDate): { month: string; days: IsoDate[]; prev: string; next: string } {
+  const month = isMonth(requested) ? requested : today.slice(0, 7);
+  const first = `${month}-01`;
+  const mondayFirst = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const start = addDays(first, -mondayFirst);
+  return {
+    month,
+    days: Array.from({ length: 42 }, (_, i) => addDays(start, i)),
+    prev: addMonths(first, -1).slice(0, 7),
+    next: addMonths(first, 1).slice(0, 7),
+  };
 }

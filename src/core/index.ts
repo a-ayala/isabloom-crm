@@ -1,7 +1,20 @@
+export { Refusal, refuse } from "./refusal";
 export type { IsoDate } from "./dates";
 export { addDays, addMonths } from "./dates";
 export { venueKey, venueName } from "./venue";
-export { visitDates, isPausedOn, isScheduled, type Schedule, type DateRange, type Pause, type VisitMove } from "./schedule";
+export {
+  checkSchedule,
+  checkVisitMove,
+  checkVisitSkip,
+  contractVisits,
+  visitDates,
+  isScheduled,
+  type ContractVisit,
+  type Schedule,
+  type DateRange,
+  type Pause,
+  type VisitMove,
+} from "./schedule";
 export {
   finalBalancePence,
   billsVisits,
@@ -34,6 +47,8 @@ export {
 } from "./pipeline";
 export {
   calendarEntries,
+  comingUp,
+  monthGrid,
   CHECKIN_MONTHS_BEFORE,
   type CalendarConsultation,
   type CalendarEntry,
@@ -41,8 +56,12 @@ export {
   type EntryKind,
 } from "./calendar";
 export {
-  acceptedValue,
+  proposalStatusChange,
   proposalTotals,
+  readDepositPercent,
+  valueOnSave,
+  PROPOSAL_STATUSES,
+  type ProposalStatus,
   readSections,
   sectionPrice,
   DEFAULT_DEPOSIT_PERCENT,
@@ -53,6 +72,7 @@ export {
   type ProposalTotals,
 } from "./proposal";
 export {
+  byInvoiceNumber,
   changeInvoiceStatus,
   invoiceActions,
   invoiceState,
@@ -61,6 +81,9 @@ export {
   liveTotalPence,
   type InvoiceState,
   type InvoiceStatusChange,
+  type InvoiceStatusTarget,
   type InvoiceView,
 } from "./invoice";
 export { businessSummary, type BusinessSummary, type SummaryInvoice, type SummaryJob } from "./summary";
+export { CONSULTATION_MODES, newConsultation, parseClockTime, type ConsultationMode } from "./consultation";
+export { checkNewInvoice, checkTakesProposal, jobActions, type JobActions } from "./actions";

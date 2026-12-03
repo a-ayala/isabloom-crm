@@ -9,6 +9,7 @@ export interface SummaryJob {
   stage: string | null;
   lostReason?: LostReason | null;
   valuePence?: number | null;
+  date?: IsoDate | null;
 }
 
 export interface SummaryInvoice {
@@ -21,6 +22,7 @@ export interface SummaryInvoice {
 }
 
 export interface BusinessSummary<I> {
+  /** Paid today or in the 29 days before. */
   paidLast30DaysPence: number;
   /** Sent Invoices not yet paid, overdue ones included, with their total. */
   unpaid: { invoices: I[]; totalPence: number };
@@ -43,10 +45,10 @@ export function businessSummary<I extends SummaryInvoice>(
     const state = invoiceState(i, today);
     return state === "unpaid" || state === "overdue";
   });
-  const booked = book.jobs.filter((j) => j.type === "wedding" && isBooked(j) && j.stage !== "Done");
+  const booked = book.jobs.filter((j) => j.type === "wedding" && isBooked(j) && j.stage !== "Done" && (!j.date || j.date >= today));
 
   return {
-    paidLast30DaysPence: sum(paid.filter((i) => i.paidAt!.slice(0, 10) >= addDays(today, -30))),
+    paidLast30DaysPence: sum(paid.filter((i) => i.paidAt!.slice(0, 10) >= addDays(today, -29))),
     unpaid: { invoices: unpaid, totalPence: sum(unpaid) },
     bookedWeddings: { count: booked.length, valuePence: booked.reduce((s, j) => s + (j.valuePence ?? 0), 0) },
   };

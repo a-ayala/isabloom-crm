@@ -6,7 +6,7 @@ import Stat from "@/components/app/Stat.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
-import { addDays, businessSummary, calendarEntries, invoiceState } from "@/core";
+import { businessSummary, comingUp, invoiceState } from "@/core";
 import { loadAll } from "@/lib/data";
 import { KIND_DOT, money, shortDate } from "@/lib/format";
 import { today as getToday } from "@/lib/format";
@@ -19,13 +19,15 @@ const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?
 // Every figure on this page comes from the business logic; the page only lays it out.
 const summary = businessSummary(book, today);
 const awaiting = summary.unpaid.invoices;
-const upcoming = calendarEntries(
+const next14 = comingUp(
   {
     jobs: book.jobs,
     consultations: book.consultations.map((c) => ({ ...c, title: `${c.title}, ${clientName(c.clientId)}` })),
   },
-  { from: today, to: addDays(today, 13) },
+  today,
+  14,
 );
+const upcoming = next14.entries;
 
 const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 ---
@@ -48,7 +50,7 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
         <Stat label="Paid, last 30 days" value={money(summary.paidLast30DaysPence, true)} note="across every job type" />
         <Stat label="Unpaid" value={money(summary.unpaid.totalPence, true)} note={`${awaiting.length} invoices sent, not yet paid`} />
         <Stat label="Booked weddings" value={money(summary.bookedWeddings.valuePence, true)} note={`${summary.bookedWeddings.count} with deposit taken`} />
-        <Stat label="Next 14 days" value={String(upcoming.filter((e) => e.kind !== "buy").length)} note="jobs, visits and consultations" />
+        <Stat label="Next 14 days" value={String(next14.count)} note="jobs, visits and consultations" />
       </div>
 
       <div class="grid gap-4 lg:grid-cols-2">

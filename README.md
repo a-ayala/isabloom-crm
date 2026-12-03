@@ -10,8 +10,12 @@ Astro (server mode) with React and shadcn/ui, Tailwind CSS, deployed to Cloudfla
 
 - `src/core`: business rules in plain TypeScript (schedules, billing, revenue, pipelines). No framework or database imports. Tested with Vitest.
 - `src/db/schema.ts`: D1 schema. Migrations are generated into `migrations/`.
+- `src/lib/data.ts`: every read and write. `loadAll()` loads the whole book; a write with a rule calls `src/core` first.
 - `src/lib/access.ts`: the Cloudflare Access token check used by `src/middleware.ts`.
-- `src/pages`, `src/layouts`, `src/components/ui`: the web app.
+- `src/insights`: Insights, a separate context that gathers weekly Snapshots of booked weddings ([ADR 0004](./docs/adr/0004-insights-is-its-own-context.md)).
+- `src/worker.ts`: the Worker entry. It hands requests to Astro and runs the weekly Insights cron.
+- `src/pages`, `src/layouts`, `src/components/app` (the app's own components), `src/components/ui` (shadcn/ui): the web app.
+- `e2e/`: plain-English specs. Features in `e2e/features`, their steps in `e2e/steps`, and `e2e/serve.mjs`, which starts the test server on :4322.
 
 ## Local development
 
@@ -65,7 +69,7 @@ Staging setup (once):
 
 Both deploy commands apply any new D1 migrations to their own database before deploying. Its build token needs D1 Edit access. Without it, apply migrations by hand: paste the migration SQL into **D1 > isabloom-crm > Console**, then record it with `INSERT INTO d1_migrations (name) VALUES ('<file name>');`.
 
-Open mode (early testing only): set `AUTH_MODE` to `open` under the Worker's Variables and Secrets. Sign-in is skipped and every page shows a warning banner. Remove the variable to turn sign-in back on.
+Open mode (early testing on staging only): set `AUTH_MODE` to `open` under the staging Worker's Variables and Secrets. Sign-in is skipped and every page shows a warning banner. Remove the variable to turn sign-in back on. Open mode is honoured only where `ENVIRONMENT` is `staging` (set under `env.staging` in `wrangler.jsonc`) or in local development, so on live `AUTH_MODE=open` is ignored and sign-in stays on.
 
 Sign-in setup (once):
 

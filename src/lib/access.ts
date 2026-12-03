@@ -59,3 +59,11 @@ export function createAccessVerifier(config: AccessConfig) {
     }
   };
 }
+
+/**
+ * Whether AUTH_MODE=open may turn sign-in off: only on the staging Worker (ENVIRONMENT=staging,
+ * set in wrangler.jsonc) or in local development, never on live, whatever its variables say.
+ */
+export function isOpenMode(env: { authMode: string | undefined; environment: string | undefined; dev: boolean }): boolean {
+  return env.authMode === "open" && (env.environment === "staging" || env.dev);
+}

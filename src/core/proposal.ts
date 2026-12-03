@@ -1,4 +1,6 @@
+import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
+import type { JobType } from "./pipeline";
 
 /** One priced choice within a Proposal section, such as "Large bridal bouquet, £150". */
 export interface ProposalOption {
@@ -59,16 +61,60 @@ export function proposalTotals(p: {
   }
   const feesPence = p.fees.reduce((sum, f) => sum + f.pricePence, 0);
   const totalPence = sectionsPence + feesPence;
-  if (p.depositPercent < 0 || p.depositPercent > 100) throw new Error("The deposit must be between 0% and 100%.");
+  if (!Number.isFinite(p.depositPercent) || p.depositPercent < 0 || p.depositPercent > 100) refuse("The deposit must be between 0% and 100%.");
   return { sectionsPence, feesPence, totalPence, depositPence: Math.round((totalPence * p.depositPercent) / 100), undecided };
 }
 
+/** The deposit percentage typed in the editor: a whole number from 0 to 100, or the default when blank. */
+export function readDepositPercent(raw: string): number {
+  if (!raw.trim()) return DEFAULT_DEPOSIT_PERCENT;
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw.trim()) || n > 100) refuse("The deposit should be a whole percentage from 0 to 100.");
+  return n;
+}
+
+export const PROPOSAL_STATUSES = ["draft", "generated", "sent", "accepted", "declined"] as const;
+export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
+
+/** Statuses that mean the Client has seen the Proposal. */
+const REACHED_CLIENT: readonly ProposalStatus[] = ["sent", "accepted", "declined"];
+
+/** Whether a save takes a Proposal to accepted, rather than keeping it there. */
+const accepts = (prevStatus: ProposalStatus, nextStatus: ProposalStatus) => nextStatus === "accepted" && prevStatus !== "accepted";
+
 /**
- * The Job value an accepted Proposal sets: its total so far. It is a rough guide, not an
- * account: undecided sections are left out, and Stripe holds what was really invoiced.
+ * The status and sent date to save when a Proposal's status is set, and whether this save is
+ * the one that accepts it. It counts as sent on the first day it reaches the Client, which may
+ * be when it is accepted or declined straight away.
  */
-export function acceptedValue(p: Parameters<typeof proposalTotals>[0]): number {
-  return proposalTotals(p).totalPence;
+export function proposalStatusChange(
+  existing: { status: ProposalStatus; sentOn: IsoDate | null },
+  status: ProposalStatus,
+  today: IsoDate,
+): { status: ProposalStatus; sentOn: IsoDate | null; accepted: boolean } {
+  return {
+    status,
+    sentOn: existing.sentOn ?? (REACHED_CLIENT.includes(status) ? today : null),
+    accepted: accepts(existing.status, status),
+  };
+}
+
+/**
+ * The Job value to set when a Proposal is saved, or null to leave the value alone. Only the
+ * save that accepts it sets the value, to the total so far: a rough guide, not an account
+ * (undecided sections are left out, and Stripe holds what was really invoiced). Later saves
+ * keep whatever the value is, even one typed by hand. A Contract's price lives on its
+ * Schedule, and a total of nothing sets nothing.
+ */
+export function valueOnSave(
+  prevStatus: ProposalStatus,
+  nextStatus: ProposalStatus,
+  jobType: JobType,
+  proposal: Parameters<typeof proposalTotals>[0],
+): number | null {
+  if (!accepts(prevStatus, nextStatus) || jobType === "contract") return null;
+  const { totalPence } = proposalTotals(proposal);
+  return totalPence === 0 ? null : totalPence;
 }
 
 const LEGACY_TITLES: Record<string, string> = {

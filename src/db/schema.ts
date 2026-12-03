@@ -128,23 +128,28 @@ export const invoices = sqliteTable(
   (t) => [index("invoices_job_idx").on(t.jobId), index("invoices_status_idx").on(t.status)],
 );
 
-export const proposals = sqliteTable("proposals", {
-  id: id(),
-  jobId: text("job_id").notNull().references(() => jobs.id),
-  status: text("status", { enum: ["draft", "generated", "sent", "accepted", "declined"] }).notNull().default("draft"),
-  sentOn: text("sent_on"),
-  canvaUrl: text("canva_url"),
-  // Headline, captured from the Job when the Proposal is started.
-  names: text("names"),
-  date: text("date"),
-  venue: text("venue"),
-  // Custom sections, each with optional priced options. Rows from the first version hold
-  // fixed text sections ({ palette: "…" }); read them with readSections().
-  sections: text("sections", { mode: "json" }).$type<ProposalSection[] | Record<string, string>>().notNull().default([]),
-  fees: text("fees", { mode: "json" }).$type<ProposalFee[]>().notNull().default([]),
-  depositPercent: integer("deposit_percent").notNull().default(10),
-  createdAt: createdAt(),
-});
+// A Job has one Proposal, revised in place: the unique index stops a double click making two.
+export const proposals = sqliteTable(
+  "proposals",
+  {
+    id: id(),
+    jobId: text("job_id").notNull().references(() => jobs.id),
+    status: text("status", { enum: ["draft", "generated", "sent", "accepted", "declined"] }).notNull().default("draft"),
+    sentOn: text("sent_on"),
+    canvaUrl: text("canva_url"),
+    // Headline, captured from the Job when the Proposal is started.
+    names: text("names"),
+    date: text("date"),
+    venue: text("venue"),
+    // Custom sections, each with optional priced options. Rows from the first version hold
+    // fixed text sections ({ palette: "…" }); read them with readSections().
+    sections: text("sections", { mode: "json" }).$type<ProposalSection[] | Record<string, string>>().notNull().default([]),
+    fees: text("fees", { mode: "json" }).$type<ProposalFee[]>().notNull().default([]),
+    depositPercent: integer("deposit_percent").notNull().default(10),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("proposals_job_idx").on(t.jobId)],
+);
 
 export const consultations = sqliteTable("consultations", {
   id: id(),

@@ -1,3 +1,4 @@
+import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
 import type { InvoiceStatus } from "./billing";
 
@@ -26,7 +27,10 @@ export function inInvoiceView(i: { status: InvoiceStatus; dueOn?: IsoDate | null
 export const liveTotalPence = (invoices: readonly { status: InvoiceStatus; amountPence: number }[]) =>
   invoices.reduce((sum, i) => (i.status === "void" ? sum : sum + i.amountPence), 0);
 
-const NEXT: Record<InvoiceStatus, readonly InvoiceStatus[]> = {
+/** A status an Invoice can move to. Nothing goes back to draft. */
+export type InvoiceStatusTarget = Exclude<InvoiceStatus, "draft">;
+
+const NEXT: Record<InvoiceStatus, readonly InvoiceStatusTarget[]> = {
   draft: ["sent", "void"],
   sent: ["paid", "void"],
   paid: [],
@@ -34,21 +38,29 @@ const NEXT: Record<InvoiceStatus, readonly InvoiceStatus[]> = {
 };
 
 /** The statuses an Invoice can move to next, in the order to offer them. */
-export const invoiceActions = (status: InvoiceStatus): readonly InvoiceStatus[] => NEXT[status];
+export const invoiceActions = (status: InvoiceStatus): readonly InvoiceStatusTarget[] => NEXT[status];
 
 export type InvoiceStatusChange =
   | { status: "sent"; issuedOn: IsoDate }
   | { status: "paid"; paidAt: IsoDate }
-  | { status: "void" | "draft" };
+  | { status: "void" };
 
 /** The fields to save when an Invoice changes status on a day. Throws for a change its status doesn't allow. */
 export function changeInvoiceStatus(
   i: { status: InvoiceStatus; issuedOn?: IsoDate | null },
-  to: InvoiceStatus,
+  to: InvoiceStatusTarget,
   on: IsoDate,
 ): InvoiceStatusChange {
-  if (!NEXT[i.status].includes(to)) throw new Error(`A ${i.status} invoice can't be marked ${to}.`);
+  if (!NEXT[i.status].includes(to)) refuse(`A ${i.status} invoice can't be marked ${to}.`);
   if (to === "sent") return { status: "sent", issuedOn: i.issuedOn ?? on };
   if (to === "paid") return { status: "paid", paidAt: on };
-  return { status: to };
+  return { status: "void" };
+}
+
+const numberOf = (i: { number: string }) => Number(i.number.replace(/\D/g, "")) || 0;
+
+/** Invoices in number order, compared as numbers so INV-10000 follows INV-9999. Returns a new list. */
+export function byInvoiceNumber<I extends { number: string }>(invoices: readonly I[], order: "oldest first" | "newest first"): I[] {
+  const sign = order === "oldest first" ? 1 : -1;
+  return [...invoices].sort((a, b) => sign * (numberOf(a) - numberOf(b)));
 }
