@@ -10,7 +10,8 @@ Astro (server mode) with React and shadcn/ui, Tailwind CSS, deployed to Cloudfla
 
 - `src/core`: business rules in plain TypeScript (schedules, billing, revenue, pipelines). No framework or database imports. Tested with Vitest.
 - `src/db/schema.ts`: D1 schema. Migrations are generated into `migrations/`.
-- `src/lib/data.ts`: every read and write. `loadAll()` loads the whole book; a write with a rule calls `src/core` first.
+- `src/app`: the use cases. Each reads through the `Store` port, asks `src/core`, and commits its changes in one go. `loadBook()` loads the whole book. Tested in Vitest on the in-memory store ([ADR 0006](./docs/adr/0006-actions-at-the-edge-ports-around-the-core.md)).
+- `src/adapters`: the `Store` on D1 through Drizzle (`d1.ts`), and in memory for tests (`memory.ts`).
 - `src/lib/access.ts`: the Cloudflare Access token check used by `src/middleware.ts`.
 - `src/insights`: Insights, a separate context that gathers weekly Snapshots of booked weddings ([ADR 0004](./docs/adr/0004-insights-is-its-own-context.md)).
 - `src/worker.ts`: the Worker entry. It hands requests to Astro and runs the weekly Insights cron.

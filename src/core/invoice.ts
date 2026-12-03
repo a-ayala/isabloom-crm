@@ -59,6 +59,11 @@ export function changeInvoiceStatus(
 
 const numberOf = (i: { number: string }) => Number(i.number.replace(/\D/g, "")) || 0;
 
+/** The number for the next Invoice: one after the highest so far, starting at INV-1001. */
+export function nextInvoiceNumber(numbers: readonly string[]): string {
+  return `INV-${Math.max(1000, ...numbers.map((n) => numberOf({ number: n }))) + 1}`;
+}
+
 /** Invoices in number order, compared as numbers so INV-10000 follows INV-9999. Returns a new list. */
 export function byInvoiceNumber<I extends { number: string }>(invoices: readonly I[], order: "oldest first" | "newest first"): I[] {
   const sign = order === "oldest first" ? 1 : -1;

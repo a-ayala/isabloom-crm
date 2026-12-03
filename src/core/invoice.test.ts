@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byInvoiceNumber, changeInvoiceStatus, invoiceActions, invoiceState, inInvoiceView, liveTotalPence } from "./index";
+import { byInvoiceNumber, changeInvoiceStatus, invoiceActions, invoiceState, inInvoiceView, liveTotalPence, nextInvoiceNumber } from "./index";
 
 const sent = { status: "sent" as const, dueOn: "2026-12-10", issuedOn: "2026-11-26", paidAt: null };
 
@@ -50,5 +50,13 @@ describe("invoice order", () => {
     const list = [{ number: "INV-10000" }, { number: "INV-1002" }, { number: "INV-9999" }];
     expect(byInvoiceNumber(list, "oldest first").map((i) => i.number)).toEqual(["INV-1002", "INV-9999", "INV-10000"]);
     expect(byInvoiceNumber(list, "newest first").map((i) => i.number)).toEqual(["INV-10000", "INV-9999", "INV-1002"]);
+  });
+});
+
+describe("invoice numbers", () => {
+  it("start at INV-1001 and follow the highest so far, as numbers", () => {
+    expect(nextInvoiceNumber([])).toBe("INV-1001");
+    expect(nextInvoiceNumber(["INV-1001", "INV-1003", "INV-1002"])).toBe("INV-1004");
+    expect(nextInvoiceNumber(["INV-9999", "INV-10000"])).toBe("INV-10001");
   });
 });

@@ -22,7 +22,9 @@ ADR 0003: `src/core` **computes** every status, amount, filter and suggestion th
 | --- | --- |
 | `src/core/<area>.ts` + `<area>.test.ts` | The rules, with their tests next to them |
 | `src/db/schema.ts` | D1 tables (Drizzle) |
-| `src/lib/data.ts` | Reads and writes. `loadAll()` loads the whole book and pages compute from it. A write with a rule calls core first (`setStage` → `moveStage`), so no route can skip the rule |
+| `src/app/<area>.ts` | The use cases (ADR 0006). Each reads through the `Store` port, asks core (`setStage` → `moveStage`), then commits all its changes at once, so no route can skip the rule. `loadBook()` loads the whole book and pages compute from it |
+| `src/app/use-cases.test.ts` | Use cases tested on `memoryStore()` from `src/adapters/memory.ts` |
+| `src/adapters/d1.ts` | The `Store` on D1 through Drizzle. A new table needs adding to `TABLES` in `src/app/store.ts`, and no adapter code |
 | `src/lib/forms.ts` | Turns posted fields into values (`str`, `optional`, `pence`, `isoDate`, `oneOf`). Returns `null` when a field can't be read. Tested in `forms.test.ts` |
 | `src/lib/page.ts` | `handlePost` (post, then redirect, then get; a thrown error becomes `?error=`) and `fail("...")` |
 | `src/lib/format.ts` | Display only: `money(pence)`, dates, labels |
@@ -37,7 +39,7 @@ Work one behaviour at a time:
 2. Run `npx vitest run src/core/<area>.test.ts` and watch it go **red** for the reason you expect.
 3. Write the least code that turns it green. Then take the next behaviour.
 
-Expected values are literals from a worked example (`toBe(120050)`, `"2030-05-15"`). Never compute them the way the code does. Pin every date and pass `today` in. Core has nothing to mock. `data.ts` and the pages have no unit tests: anything that only shows up through a page is proven by a spec (the `bdd-specs` skill).
+Expected values are literals from a worked example (`toBe(120050)`, `"2030-05-15"`). Never compute them the way the code does. Pin every date and pass `today` in. Core has nothing to mock. A use case in `src/app` is tested on `memoryStore()`, never with mocks. The pages have no unit tests: anything that only shows up through a page is proven by a spec (the `bdd-specs` skill).
 
 ## Forms and autosave
 
@@ -66,7 +68,7 @@ For a worked example, run `git show --stat 6ef1e9f` ("Venues autofill as you typ
    **A migration that is already merged to `staging` is frozen.** Staging and live D1 record migrations by file name, so edits to such a file never run there. Fix it with a new migration. You may edit or regenerate a migration only while it is still unmerged on your own branch.
 4. **Core**: add a function and its test for every rule the field brings (parsing, labels, its effect on the calendar or billing).
 5. **Forms**: if `str` / `optional` aren't enough to read the field, add a reader to `src/lib/forms.ts` with a test case.
-6. **Data**: `src/lib/data.ts` needs changes only when the write has a rule or touches another table.
+6. **Use case**: `src/app` needs changes only when the write has a rule or touches another table. Test it on `memoryStore()`.
 7. **Page**: add the input and render the core result.
 8. **Seed**: add the field to the sample data in `src/lib/seed.ts` when staging should show it.
 9. **Spec**: add a scenario (the `bdd-specs` skill). Then run `npm run check && npm test && npm run e2e`.
