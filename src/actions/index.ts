@@ -5,284 +5,223 @@
  */
 import { z } from "astro/zod";
 import {
-  addConsultation,
-  addPause,
+  addMeeting,
   addTimeOff,
+  answerPrompt,
   archiveClient,
-  archiveContract,
-  archiveJob,
-  createClient,
-  createConsultation,
-  createContract,
+  archiveWedding,
+  closeEnquiry,
+  convertEnquiry,
+  createEnquiry,
   createInvoice,
-  createJob,
   createProposal,
-  createQuote,
-  deleteConsultation,
-  deletePause,
+  createWedding,
   deleteTimeOff,
-  loseContract,
-  loseJob,
-  moveVisit,
-  reopenContract,
-  reopenJob,
+  loseWedding,
+  recordPayment,
+  removeMeeting,
+  reopenEnquiry,
+  reopenWedding,
   restoreClient,
-  restoreContract,
-  restoreJob,
-  saveJobDetails,
+  restoreWedding,
+  saveDayDetails,
   saveSettings,
-  setContractStage,
-  setInvoiceStatus,
-  setStage,
-  toggleSkippedVisit,
+  saveWeddingDetails,
+  sendInvoice,
+  setWeddingStage,
   updateClient,
-  updateConsultation,
-  updateContract,
+  updateEnquiry,
+  updateMeeting,
+  voidInvoice,
 } from "@/app";
-import { addDays, CONSULTATION_MODES, JOB_TYPES, KINDS, LOST_REASONS, refuse, type LostReason } from "@/core";
+import { addDays, INVOICE_KINDS, LOST_REASONS, MEETING_FORMATS, MEETING_PURPOSES, PROMPT_AFTER, refuse, SOURCES, STAGES, type StagePrompt } from "@/core";
 import { gatherInsights } from "@/insights/gather";
 import { sampleDataHere } from "@/lib/environment";
-import { INVOICE_KIND_LABEL, today, TYPE_LABEL } from "@/lib/format";
+import { INVOICE_KIND_LABEL, STAGE_LABEL, today } from "@/lib/format";
+import { payments } from "@/lib/payments";
 import { clearAll, loadSampleData } from "@/lib/seed";
 import { store } from "@/lib/store";
-import { choice, date, id, optional, optionalDate, pounds, required, text } from "./fields";
+import { choice, date, id, optional, optionalDate, pounds, posted, required, text } from "./fields";
 import { proposals } from "./proposals";
-import { quotes } from "./quotes";
-import { formAction, ownerOf } from "./run";
+import { formAction, rawFormAction, readFields } from "./run";
 
-const CLIENT_KINDS = ["individual", "couple", "business"] as const;
-const EVERY_WEEKS = ["1", "2", "4"] as const;
-const BILLING = ["monthly", "per_visit"] as const;
+/** One of a fixed list, or blank for none. */
+const optionalChoice = <const T extends string>(options: readonly T[], message: string) =>
+  text().transform((s, ctx): T | null => {
+    if (!s) return null;
+    if ((options as readonly string[]).includes(s)) return s as T;
+    ctx.issues.push({ code: "custom", message, input: s });
+    return z.NEVER;
+  });
 
-/** Hidden fields naming the Job or Contract a shared form is for. */
-const owner = { jobId: optional(), contractId: optional() };
+const lostFields = { reason: optionalChoice(LOST_REASONS, "Choose a reason, or leave it blank."), note: optional() };
 
-const clientFields = {
-  name: required("Give the client a name."),
-  kind: choice(CLIENT_KINDS, { fallback: "couple" }),
+const enquiryFields = {
+  name: required("Give the enquiry a name."),
   email: optional(),
   phone: optional(),
+  date: optionalDate(),
+  roughDate: optional(),
+  venue: optional(),
+  source: optionalChoice(SOURCES, "Choose where it came from."),
+  budget: pounds(),
   notes: optional(),
 };
+const enquiryValues = ({ budget, ...v }: z.output<z.ZodObject<typeof enquiryFields>>) => ({ ...v, budgetPence: budget });
 
-const consultationFields = {
-  mode: choice(CONSULTATION_MODES, { fallback: "video" }),
+const meetingFields = {
+  purpose: choice(MEETING_PURPOSES, "Choose what the meeting is for."),
+  format: choice(MEETING_FORMATS, "Choose how the meeting is held."),
   date: optionalDate(),
   time: text(),
-  title: text(),
   notes: optional(),
 };
 
-const termsFields = {
-  title: text(),
-  venue: optional(),
-  startDate: date("Pick the first visit."),
-  everyWeeks: choice(EVERY_WEEKS, "Choose how often the contract visits."),
-  perVisit: pounds(),
-  billing: choice(BILLING, { fallback: "monthly" }),
-  notes: optional(),
-};
+const clientFields = { name: required("Give the client a name."), email: optional(), phone: optional(), payer: optional(), notes: optional() };
 
-/** The Client a new Job or Contract is for: one chosen, or a new one by the name typed. */
-async function clientFor(v: { clientId: string | null; newClient: string }, kind: (typeof CLIENT_KINDS)[number]) {
-  if (v.clientId) return v.clientId;
-  const name = v.newClient || refuse("Choose a client or type a new client's name.");
-  return (await createClient(store(), { name, kind })).id;
-}
-
-const INVOICE_NOTICE = { sent: "Invoice marked sent.", paid: "Invoice marked paid.", void: "Invoice voided." } as const;
+/** Where to go after a key action: the Wedding's page, asking "Move to …?" when a prompt applies. */
+const weddingPage = (weddingId: string, prompt: StagePrompt | null) =>
+  `/weddings/${weddingId}${prompt ? `?prompt=${prompt.to}&after=${prompt.after}` : ""}`;
 
 export const server = {
-  clients: {
-    add: formAction(z.object(clientFields), async (v) => {
-      const c = await createClient(store(), v);
-      return { to: `/clients/${c.id}`, notice: "Client added." };
+  enquiries: {
+    add: formAction(z.object(enquiryFields), async (v) => {
+      const e = await createEnquiry(store(), enquiryValues(v));
+      return { to: `/enquiries/${e.id}`, notice: "Enquiry added." };
     }),
+    save: formAction(z.object({ enquiryId: id(), ...enquiryFields }), async ({ enquiryId, ...v }) => {
+      await updateEnquiry(store(), enquiryId, enquiryValues(v));
+      return { notice: "Enquiry saved." };
+    }),
+    convert: formAction(z.object({ enquiryId: id() }), async ({ enquiryId }) => {
+      const { weddingId } = await convertEnquiry(store(), enquiryId);
+      return { to: `/weddings/${weddingId}`, notice: "Converted to a wedding." };
+    }),
+    close: formAction(z.object({ enquiryId: id(), ...lostFields }), async (v) => {
+      await closeEnquiry(store(), v.enquiryId, { reason: v.reason, note: v.note }, today());
+      return { notice: "Enquiry closed." };
+    }),
+    reopen: formAction(z.object({ enquiryId: id() }), async (v) => {
+      await reopenEnquiry(store(), v.enquiryId);
+      return { notice: "Enquiry reopened." };
+    }),
+  },
+
+  weddings: {
+    /** Add a Wedding without an Enquiry, at any Stage: for weddings she already has. */
+    add: formAction(
+      z.object({
+        name: required("Give the couple's names."),
+        email: optional(),
+        phone: optional(),
+        stage: choice(STAGES, "Choose the stage it has reached."),
+        title: text(),
+        date: optionalDate(),
+        roughDate: optional(),
+        venue: optional(),
+      }),
+      async ({ name, email, phone, ...v }) => {
+        const w = await createWedding(store(), { ...v, client: { name, email, phone, payer: null, notes: null }, budgetPence: null, notes: null });
+        return { to: `/weddings/${w.id}`, notice: "Wedding added." };
+      },
+    ),
+    save: formAction(
+      z.object({ weddingId: id(), title: required("Give the wedding a title."), date: optionalDate(), roughDate: optional(), venue: optional(), budget: pounds(), notes: optional() }),
+      async ({ weddingId, budget, ...v }) => {
+        await saveWeddingDetails(store(), weddingId, { ...v, budgetPence: budget });
+        return { notice: "Details saved." };
+      },
+    ),
+    saveDay: rawFormAction(async (f) => {
+      const v = readFields(z.object({ weddingId: id(), ceremonyTime: text(), arrivalTime: text(), takedown: optional(), venueContact: optional(), dayNotes: optional() }), f);
+      const customDetails = [];
+      for (let i = 0; f.has(`cd${i}_label`); i++) customDetails.push({ label: posted(f, `cd${i}_label`), value: posted(f, `cd${i}_value`) });
+      await saveDayDetails(store(), v.weddingId, { ...v, customDetails });
+      return { notice: "Day details saved." };
+    }),
+    stage: formAction(z.object({ weddingId: id(), stage: choice(STAGES, "Choose a stage.") }), async (v) => {
+      await setWeddingStage(store(), v.weddingId, v.stage);
+      return { to: `/weddings/${v.weddingId}`, notice: `Moved to ${STAGE_LABEL[v.stage]}.` };
+    }),
+    answerPrompt: formAction(
+      z.object({ weddingId: id(), to: choice(STAGES, "This page is out of date."), after: choice(PROMPT_AFTER, "This page is out of date."), answer: choice(["yes", "no"] as const, "Choose yes or not now.") }),
+      async (v) => {
+        await answerPrompt(store(), v.weddingId, { after: v.after, to: v.to }, v.answer === "yes");
+        return { to: `/weddings/${v.weddingId}`, ...(v.answer === "yes" ? { notice: `Moved to ${STAGE_LABEL[v.to]}.` } : {}) };
+      },
+    ),
+    lose: formAction(z.object({ weddingId: id(), ...lostFields }), async (v) => {
+      await loseWedding(store(), v.weddingId, { reason: v.reason, note: v.note }, today());
+      return { notice: "Marked as lost." };
+    }),
+    reopen: formAction(z.object({ weddingId: id() }), async (v) => {
+      await reopenWedding(store(), v.weddingId);
+      return { notice: "Reopened." };
+    }),
+    startProposal: formAction(z.object({ weddingId: id() }), async ({ weddingId }) => {
+      const p = await createProposal(store(), weddingId);
+      return { to: `/proposals/${p.id}`, notice: "Proposal started." };
+    }),
+    archive: formAction(z.object({ weddingId: id() }), async ({ weddingId }) => {
+      await archiveWedding(store(), weddingId, today());
+      return { to: "/weddings", notice: "Wedding archived. You can restore it from Archive." };
+    }),
+  },
+
+  meetings: {
+    add: formAction(z.object({ weddingId: id(), ...meetingFields }), async ({ weddingId, ...v }) => {
+      await addMeeting(store(), weddingId, v);
+      return { notice: "Meeting added to the calendar." };
+    }),
+    save: formAction(z.object({ weddingId: id(), meetingId: id(), ...meetingFields }), async ({ weddingId, meetingId, ...v }) => {
+      await updateMeeting(store(), weddingId, meetingId, v);
+      return { notice: "Meeting saved." };
+    }),
+    remove: formAction(z.object({ weddingId: id(), meetingId: id() }), async (v) => {
+      await removeMeeting(store(), v.weddingId, v.meetingId);
+      return { notice: "Meeting removed." };
+    }),
+  },
+
+  invoices: {
+    create: formAction(
+      z.object({
+        weddingId: id(),
+        kind: choice(INVOICE_KINDS, "Choose an invoice type."),
+        amount: pounds("Enter an amount in pounds, like 1200 or 1,200.50."),
+        description: text(),
+        dueOn: optionalDate(),
+      }),
+      async ({ weddingId, amount, description, dueOn, kind }) => {
+        await createInvoice(store(), weddingId, { kind, description: description || INVOICE_KIND_LABEL[kind], amountPence: amount, dueOn: dueOn ?? addDays(today(), 14) });
+        return { notice: "Draft invoice created." };
+      },
+    ),
+    /** From a Wedding's page (only its own Invoices can change) or the Invoices page. */
+    send: formAction(z.object({ weddingId: optional(), invoiceId: id() }), async (v) => {
+      await sendInvoice(store(), payments(), v.invoiceId, today(), v.weddingId ?? undefined);
+      return { notice: "Invoice sent." };
+    }),
+    /** Marked paid by hand on a day (backfilling), or "Simulate payment" while Stripe is the stand-in. */
+    pay: formAction(z.object({ weddingId: optional(), invoiceId: id(), paidOn: optionalDate() }), async (v) => {
+      const t = today();
+      const { weddingId, prompt } = await recordPayment(store(), v.invoiceId, v.paidOn ?? t, t, v.weddingId ?? undefined);
+      return { ...(v.weddingId ? { to: weddingPage(weddingId, prompt) } : {}), notice: "Invoice marked paid." };
+    }),
+    void: formAction(z.object({ weddingId: optional(), invoiceId: id() }), async (v) => {
+      await voidInvoice(store(), v.invoiceId, today(), v.weddingId ?? undefined);
+      return { notice: "Invoice voided." };
+    }),
+  },
+
+  clients: {
     save: formAction(z.object({ clientId: id(), ...clientFields }), async ({ clientId, ...values }) => {
       await updateClient(store(), clientId, values);
       return { notice: "Client saved." };
     }),
     archive: formAction(z.object({ clientId: id() }), async ({ clientId }) => {
       await archiveClient(store(), clientId, today());
-      return { to: "/clients", notice: "Client archived, with their contracts and jobs. You can restore them from Archive." };
-    }),
-  },
-
-  jobs: {
-    create: formAction(
-      z.object({
-        type: choice(JOB_TYPES, "Choose a job type."),
-        clientId: optional(),
-        newClient: text(),
-        contractId: optional(),
-        title: text(),
-        date: date("Pick a date."),
-        venue: optional(),
-        budget: pounds(),
-        notes: optional(),
-        value: pounds(),
-      }),
-      async ({ type, clientId, newClient, budget, value, ...rest }) => {
-        const job = await createJob(store(), {
-          ...rest,
-          type,
-          clientId: await clientFor({ clientId, newClient }, type === "wedding" ? "couple" : type === "order" ? "individual" : "business"),
-          budgetPence: budget,
-          ...(KINDS[type].priceTyped ? { valuePence: value } : {}),
-        });
-        return { to: `/jobs/${job.id}`, notice: `${TYPE_LABEL[type]} created.` };
-      },
-    ),
-    saveDetails: formAction(
-      z.object({
-        jobId: id(),
-        title: required("Give the job a title."),
-        date: date("Pick a date."),
-        venue: optional(),
-        budget: pounds(),
-        notes: optional(),
-        value: pounds(),
-        deliveryTime: text(),
-        onSiteContact: optional(),
-        access: optional(),
-        hireItems: optional(),
-        freelancers: optional(),
-        dayNotes: optional(),
-      }),
-      async (v) => {
-        await saveJobDetails(store(), v.jobId, {
-          title: v.title,
-          date: v.date,
-          venue: v.venue,
-          budgetPence: v.budget,
-          notes: v.notes,
-          valuePence: v.value,
-          day: { deliveryTime: v.deliveryTime, onSiteContact: v.onSiteContact, access: v.access, hireItems: v.hireItems, freelancers: v.freelancers, notes: v.dayNotes },
-        });
-        return { notice: "Details saved." };
-      },
-    ),
-    startProposal: formAction(z.object({ jobId: id() }), async ({ jobId }) => {
-      const p = await createProposal(store(), jobId);
-      return { to: `/proposals/${p.id}`, notice: "Proposal started." };
-    }),
-    archive: formAction(z.object({ jobId: id() }), async ({ jobId }) => {
-      await archiveJob(store(), jobId, today());
-      return { to: "/jobs", notice: "Job archived. You can restore it from Archive." };
-    }),
-  },
-
-  contracts: {
-    create: formAction(z.object({ clientId: optional(), newClient: text(), ...termsFields }), async ({ clientId, newClient, everyWeeks, perVisit, ...rest }) => {
-      const contract = await createContract(store(), {
-        ...rest,
-        clientId: await clientFor({ clientId, newClient }, "business"),
-        everyDays: Number(everyWeeks) * 7,
-        perVisitPence: perVisit,
-      });
-      return { to: `/contracts/${contract.id}`, notice: "Contract created." };
-    }),
-    saveTerms: formAction(
-      z.object({ contractId: id(), ...termsFields, title: required("Give the contract a title."), endDate: optionalDate() }),
-      async ({ contractId, everyWeeks, perVisit, ...rest }) => {
-        await updateContract(store(), contractId, { ...rest, everyDays: Number(everyWeeks) * 7, perVisitPence: perVisit });
-        return { notice: "Terms saved." };
-      },
-    ),
-    pause: formAction(z.object({ contractId: id(), from: date("Pick the first day of the pause."), to: optionalDate() }), async (v) => {
-      await addPause(store(), v.contractId, v.from, v.to);
-      return { notice: "Pause added. Visits in it are left off the calendar and invoices." };
-    }),
-    unpause: formAction(z.object({ contractId: id(), pauseId: id() }), async (v) => {
-      await deletePause(store(), v.contractId, v.pauseId);
-      return { notice: "Pause removed." };
-    }),
-    moveVisit: formAction(z.object({ contractId: id(), from: date("Choose the visit to move."), to: optionalDate() }), async (v) => {
-      await moveVisit(store(), v.contractId, v.from, v.to);
-      return { notice: v.to ? `Visit moved to ${v.to}.` : "Visit back on its usual date." };
-    }),
-    skipVisit: formAction(z.object({ contractId: id(), date: date("Unknown visit.") }), async (v) => {
-      await toggleSkippedVisit(store(), v.contractId, v.date);
-      return {};
-    }),
-    archive: formAction(z.object({ contractId: id() }), async ({ contractId }) => {
-      await archiveContract(store(), contractId, today());
-      return { to: "/contracts", notice: "Contract archived, with its jobs. You can restore it from Archive." };
-    }),
-  },
-
-  /** Posts a Job's page and a Contract's page share: the Pipeline, Invoices and Quotes. The use cases refuse what the work doesn't take. */
-  work: {
-    stage: formAction(z.object({ ...owner, stage: text() }), async (v) => {
-      const o = ownerOf(v);
-      await ("jobId" in o ? setStage(store(), o.jobId, v.stage, today()) : setContractStage(store(), o.contractId, v.stage, today()));
-      return { notice: `Moved to ${v.stage}.` };
-    }),
-    lose: formAction(z.object({ ...owner, reason: choice(Object.keys(LOST_REASONS) as LostReason[], "Choose why it was lost.") }), async (v) => {
-      const o = ownerOf(v);
-      await ("jobId" in o ? loseJob(store(), o.jobId, v.reason, today()) : loseContract(store(), o.contractId, v.reason, today()));
-      return { notice: "Marked as lost." };
-    }),
-    reopen: formAction(z.object(owner), async (v) => {
-      const o = ownerOf(v);
-      await ("jobId" in o ? reopenJob(store(), o.jobId) : reopenContract(store(), o.contractId));
-      return { notice: "Reopened." };
-    }),
-    invoice: formAction(
-      z.object({
-        ...owner,
-        kind: choice(["deposit", "final", "monthly", "visit", "one_off"] as const, "Choose an invoice type."),
-        amount: pounds("Enter an amount in pounds, like 1200 or 1,200.50."),
-        description: text(),
-        dueOn: optionalDate(),
-        period: optional(),
-        visitDate: optionalDate(),
-      }),
-      async ({ jobId, contractId, amount, description, dueOn, ...rest }) => {
-        const t = today();
-        await createInvoice(
-          store(),
-          ownerOf({ jobId, contractId }),
-          { ...rest, description: description || INVOICE_KIND_LABEL[rest.kind], amountPence: amount!, dueOn: dueOn ?? addDays(t, 14) },
-          t,
-        );
-        return { notice: "Draft invoice created." };
-      },
-    ),
-    quote: formAction(z.object(owner), async (v) => {
-      const q = await createQuote(store(), ownerOf(v));
-      return { to: `/quotes/${q.id}`, notice: "Quote started." };
-    }),
-  },
-
-  invoices: {
-    /** From an Invoice row. From a Job's or Contract's page, only its own Invoices can change. */
-    setStatus: formAction(z.object({ ...owner, invoiceId: id(), to: choice(["sent", "paid", "void"] as const, "Choose what to mark the invoice.") }), async (v) => {
-      await setInvoiceStatus(store(), v.invoiceId, v.to, today(), v.jobId || v.contractId ? ownerOf(v) : undefined);
-      return { notice: INVOICE_NOTICE[v.to] };
-    }),
-  },
-
-  consultations: {
-    /** From a Client's page or the calendar. "Work" is a Job or Contract of theirs, posted as job:ID or contract:ID. */
-    add: formAction(z.object({ clientId: required("Choose a client."), work: text(), ...consultationFields }), async ({ work, ...v }) => {
-      const [kind, workId] = work.split(":");
-      await createConsultation(store(), { ...v, jobId: kind === "job" ? workId : null, contractId: kind === "contract" ? workId : null });
-      return { notice: "Consultation added to the calendar." };
-    }),
-    /** From a Job's or Contract's page, for its own Client. */
-    addToWork: formAction(z.object({ ...owner, ...consultationFields }), async ({ jobId, contractId, ...v }) => {
-      await addConsultation(store(), ownerOf({ jobId, contractId }), v);
-      return { notice: "Consultation added." };
-    }),
-    save: formAction(z.object({ ...owner, consultationId: id(), ...consultationFields }), async ({ jobId, contractId, consultationId, ...v }) => {
-      await updateConsultation(store(), consultationId, v, ownerOf({ jobId, contractId }));
-      return { notice: "Consultation saved." };
-    }),
-    /** Given whose it is (a Client, Job or Contract), so a stale page can't remove another's. */
-    remove: formAction(z.object({ ...owner, clientId: optional(), consultationId: id() }), async ({ consultationId, clientId, ...v }) => {
-      await deleteConsultation(store(), consultationId, clientId ? { clientId } : ownerOf(v));
-      return { notice: "Consultation removed." };
+      return { to: "/clients", notice: "Client archived, with their weddings. You can restore them from Archive." };
     }),
   },
 
@@ -298,11 +237,10 @@ export const server = {
   },
 
   archive: {
-    restore: formAction(z.object({ what: choice(["client", "contract", "job"] as const, "Choose what to restore."), id: id() }), async ({ what, id }) => {
+    restore: formAction(z.object({ what: choice(["client", "wedding"] as const, "Choose what to restore."), id: id() }), async ({ what, id }) => {
       if (what === "client") await restoreClient(store(), id);
-      if (what === "contract") await restoreContract(store(), id);
-      if (what === "job") await restoreJob(store(), id);
-      return { notice: what === "client" ? "Client restored, with their contracts and jobs." : what === "contract" ? "Contract restored, with its jobs." : "Job restored." };
+      else await restoreWedding(store(), id);
+      return { notice: what === "client" ? "Client restored, with their weddings." : "Wedding restored." };
     }),
   },
 
@@ -328,7 +266,6 @@ export const server = {
     }),
   },
 
-  quotes,
   proposals,
 };
 
@@ -336,4 +273,3 @@ function checkWipe(confirm: string) {
   if (!sampleDataHere()) refuse("Sample data can only be loaded or wiped on the preview site.");
   if (confirm !== "yes") refuse("Tick the box to confirm. This replaces every record.");
 }
-

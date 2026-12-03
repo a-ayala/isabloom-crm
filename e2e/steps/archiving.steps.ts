@@ -1,13 +1,13 @@
-import { expect, openJob, submit, Then, trySubmit, When } from "./fixtures";
+import { expect, openWedding, submit, Then, trySubmit, When } from "./fixtures";
 
-When("I archive the job", async ({ page, world }) => {
-  await openJob(page, world);
-  await submit(page, page.getByRole("button", { name: "Archive job" }));
+When("I archive the wedding", async ({ page, world }) => {
+  await openWedding(page, world);
+  await submit(page, page.getByRole("button", { name: "Archive wedding" }));
 });
 
-When("I try to archive the job", async ({ page, world }) => {
-  await openJob(page, world);
-  await trySubmit(page, page.getByRole("button", { name: "Archive job" }));
+When("I try to archive the wedding", async ({ page, world }) => {
+  await openWedding(page, world);
+  await trySubmit(page, page.getByRole("button", { name: "Archive wedding" }));
 });
 
 When("I archive the client", async ({ page, world }) => {

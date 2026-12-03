@@ -3,7 +3,6 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
-import TypeChip from "@/components/app/TypeChip.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { loadBook } from "@/app";
@@ -13,20 +12,18 @@ import { store } from "@/lib/store";
 const { archived, clients } = await loadBook(store());
 const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? archived.clients.find((c) => c.id === id)?.name ?? "";
 const rows = [
-  ...archived.clients.map((c) => ({ what: "client" as const, id: c.id, title: c.name, note: "Client, with their contracts and jobs", on: c.archivedOn, kind: null })),
-  ...archived.contracts.map((k) => ({ what: "contract" as const, id: k.id, title: k.title, note: `${clientName(k.clientId)}, with its jobs`, on: k.archivedOn, kind: "contract" as const })),
-  ...archived.jobs.map((j) => ({ what: "job" as const, id: j.id, title: j.title, note: clientName(j.clientId), on: j.archivedOn, kind: j.type })),
+  ...archived.clients.map((c) => ({ what: "client" as const, id: c.id, title: c.name, note: "Client, with their weddings", on: c.archivedOn })),
+  ...archived.weddings.map((w) => ({ what: "wedding" as const, id: w.id, title: w.title, note: clientName(w.clientId), on: w.archivedOn })),
 ].sort((a, b) => (b.on ?? "").localeCompare(a.on ?? ""));
 ---
 <AppLayout title="Archive">
-  <PageHeader title="Archive" subtitle="Clients, contracts and jobs taken out of every list. Paid invoices still count in the totals. Restore anything to bring it back as it was." />
+  <PageHeader title="Archive" subtitle="Clients and weddings taken out of every list. Paid invoices still count in the totals. Restore anything to bring it back as it was." />
   <Panel>
     {rows.length === 0 ? <Empty message="Nothing archived." /> : (
       <ul class="divide-y divide-border text-sm" data-archived>
         {rows.map((r) => (
           <li class="flex flex-wrap items-center justify-between gap-3 py-3">
             <span class="flex items-center gap-3">
-              {r.kind && <TypeChip kind={r.kind} />}
               <span><span class="font-medium">{r.title}</span><span class="block text-muted-foreground">{r.note}, archived {longDate(r.on)}</span></span>
             </span>
             <form method="post" action={actions.archive.restore}><input type="hidden" name="what" value={r.what} /><input type="hidden" name="id" value={r.id} /><Button type="submit" size="sm" variant="outline">Restore</Button></form>

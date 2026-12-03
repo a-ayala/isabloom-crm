@@ -3,15 +3,15 @@ import Panel from "@/components/app/Panel.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 
-/** Archives a Job, Contract or Client. */
+/** Archives a Wedding or Client. */
 interface Props {
-  what: "job" | "contract" | "client";
+  what: "wedding" | "client";
   id: string;
-  /** What else archiving takes with it, such as "its quotes and details". */
+  /** What else archiving takes with it, such as "its meetings and proposal". */
   takes: string;
 }
 const { what, id, takes } = Astro.props;
-const action = { job: actions.jobs.archive, contract: actions.contracts.archive, client: actions.clients.archive }[what];
+const action = { wedding: actions.weddings.archive, client: actions.clients.archive }[what];
 ---
 <Panel title="Archive" mobileClosed>
   <form method="post" action={action} class="space-y-3">

@@ -1,0 +1,58 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import EnquiryFields from "@/components/app/EnquiryFields.astro";
+import LostFields from "@/components/app/LostFields.astro";
+import { actions } from "astro:actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { loadBook } from "@/app";
+import { enquiryState } from "@/core";
+import { longDate, LOST_REASON_LABEL } from "@/lib/format";
+import { store } from "@/lib/store";
+
+const id = Astro.params.id!;
+const book = await loadBook(store());
+const e = book.enquiries.find((x) => x.id === id);
+if (!e) return Astro.redirect("/enquiries?error=That+enquiry+no+longer+exists.", 303);
+const state = enquiryState(e);
+const wedding = e.weddingId ? book.weddings.find((w) => w.id === e.weddingId) : undefined;
+---
+<AppLayout title={e.name}>
+  <PageHeader title={e.name} subtitle={`Enquiry from ${longDate(e.createdAt.slice(0, 10))}`} back={{ href: "/enquiries", label: "Enquiries" }}>
+    <span slot="meta" class="mt-2 block text-sm text-muted-foreground" data-enquiry-state>
+      {state === "open" ? "Open" : state === "converted" ? "Converted to a wedding" : `Closed ${longDate(e.closedOn)}${e.lostReason ? ` (${LOST_REASON_LABEL[e.lostReason].toLowerCase()})` : ""}`}
+    </span>
+    {state === "open" && (
+      <form method="post" action={actions.enquiries.convert}>
+        <input type="hidden" name="enquiryId" value={id} />
+        <Button type="submit">Convert to wedding</Button>
+      </form>
+    )}
+    {state === "converted" && wedding && <a class={buttonVariants()} href={`/weddings/${wedding.id}`}>Open {wedding.title}</a>}
+    {state === "closed" && (
+      <form method="post" action={actions.enquiries.reopen}>
+        <input type="hidden" name="enquiryId" value={id} />
+        <Button type="submit" variant="outline">Reopen</Button>
+      </form>
+    )}
+  </PageHeader>
+  <div class="mx-auto max-w-3xl space-y-4">
+    <Panel title="Details">
+      <form method="post" action={actions.enquiries.save} class="space-y-4">
+        <input type="hidden" name="enquiryId" value={id} />
+        <EnquiryFields enquiry={e} venues={book.venues} />
+        <Button type="submit" variant="outline">Save enquiry</Button>
+      </form>
+    </Panel>
+    {state === "open" && (
+      <Panel title="Close" mobileClosed>
+        <form method="post" action={actions.enquiries.close} class="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="enquiryId" value={id} />
+          <LostFields prefix="close" />
+          <Button type="submit" variant="ghost">Close enquiry</Button>
+        </form>
+      </Panel>
+    )}
+  </div>
+</AppLayout>

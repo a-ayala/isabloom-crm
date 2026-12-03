@@ -1,8 +1,8 @@
 ---
-// A Venue or site, typed freely. Venues already used are offered as the Florist types;
+// A Venue, typed freely. Venues already used are offered as the Florist types;
 // a new name is added as a Venue when the form is saved.
 interface Props { id: string; venues: readonly { name: string }[]; value?: string | null; label?: string }
-const { id, venues, value, label = "Venue or site" } = Astro.props;
+const { id, venues, value, label = "Venue" } = Astro.props;
 const listId = `${id}-venues`;
 ---
 <div>

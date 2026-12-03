@@ -1,6 +1,6 @@
 # Insights is its own context, gathered weekly as JSON
 
-Insights reads the rest of the book (Jobs, Proposals, Invoices) through the core's published functions, but nothing outside `src/insights` reads its rows, and its words (Snapshot, Insight) stay out of CONTEXT.md's other sections. A Cloudflare cron (`triggers` in `wrangler.jsonc`, Mondays 06:00 UTC) calls `scheduled` in `src/worker.ts`, which stores one Snapshot per booked Wedding per day in `insight_snapshots` as versioned JSON (`FACTS_VERSION`). We store raw facts rather than finished insights because we don't yet know which questions the Florist will ask; JSON lets the facts grow without a migration each time.
+Insights reads the rest of the book (Weddings, Proposals, Invoices) through the core's published functions, but nothing outside `src/insights` reads its rows, and its words (Snapshot, Insight) stay out of CONTEXT.md's other sections. A Cloudflare cron (`triggers` in `wrangler.jsonc`, Mondays 06:00 UTC) calls `scheduled` in `src/worker.ts`, which stores one Snapshot per booked Wedding per day in `insight_snapshots` as versioned JSON (`FACTS_VERSION`). We store raw facts rather than finished insights because we don't yet know which questions the Florist will ask; JSON lets the facts grow without a migration each time.
 
 ## Consequences
 

@@ -21,10 +21,6 @@ Then("the calendar doesn't show {string} on {string}", async ({ page }, text: st
   await expect(await dayCell(page, date)).not.toContainText(text);
 });
 
-Then("the calendar shows {string} visits on {string} and {string}", async ({ page }, where: string, a: string, b: string) => {
-  for (const date of [a, b]) await expect(await dayCell(page, date)).toContainText(`${where} visit`);
-});
-
 async function blockOut(page: Page, from: string, to: string, note: string) {
   await page.goto("/calendar");
   await page.locator("#off-from").fill(from);

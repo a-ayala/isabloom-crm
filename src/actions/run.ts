@@ -1,7 +1,6 @@
 import { ActionError, defineAction } from "astro:actions";
 import type { z } from "astro/zod";
 import { Refusal, refuse } from "@/core";
-import type { Owner } from "@/app";
 
 /** What the Florist is told when something other than a rule's refusal goes wrong. */
 export const FAULT_MESSAGE = "Something went wrong. Nothing was saved.";
@@ -32,7 +31,7 @@ export const formAction = <S extends z.ZodObject>(input: S, run: (input: z.outpu
     handler: ((values: z.output<S>) => refusals(() => run(values))) as never,
   });
 
-/** An action for a form with numbered rows (the quote and proposal editors), read from the raw form. */
+/** An action for a form with numbered rows (the proposal editor and the day's custom details), read from the raw form. */
 export const rawFormAction = <T>(run: (form: FormData) => Promise<T>) =>
   defineAction({ accept: "form", handler: (form: FormData) => refusals(() => run(form)) });
 
@@ -41,10 +40,3 @@ export function readFields<S extends z.ZodObject>(schema: S, form: FormData): z.
   const r = schema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")));
   return r.success ? r.data : refuse(r.error.issues[0]?.message ?? FAULT_MESSAGE);
 }
-
-/** The Job or Contract a form is for, from its hidden jobId or contractId. */
-export const ownerOf = (v: { jobId?: string | null; contractId?: string | null }): Owner =>
-  v.jobId ? { jobId: v.jobId } : v.contractId ? { contractId: v.contractId } : refuse("This page is out of date. Reload it and try again.");
-
-/** The page of a Job or Contract. */
-export const ownerPage = (o: Owner) => ("jobId" in o ? `/jobs/${o.jobId}` : `/contracts/${o.contractId}`);

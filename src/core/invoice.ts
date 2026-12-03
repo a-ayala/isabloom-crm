@@ -1,6 +1,6 @@
 import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
-import type { InvoiceStatus } from "./billing";
+export type InvoiceStatus = "draft" | "sent" | "paid" | "void";
 
 /**
  * What an Invoice looks like to the Florist today. Unpaid and Overdue are both a sent

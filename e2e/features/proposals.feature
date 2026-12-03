@@ -1,15 +1,16 @@
 Feature: Proposals are built from priced sections and save as you type
-  A wedding has one proposal, revised in place. Each section has a title,
-  a description and any number of priced options. The server works out the
-  totals and the suggested deposit as the Florist types.
+  A wedding has one proposal, a living document revised in place right up to
+  the final balance. Each section has a title, a description and any number of
+  priced options. The server works out the totals and the suggested deposit as
+  I type, and the total is always the wedding's value.
 
   Background:
     Given the studio book is empty
-    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens"
-    And the job's proposal is started
+    And a wedding for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
+    And the wedding's proposal is started
 
   Scenario: The headline is taken from the wedding
-    Then the proposal headline shows "Ada Lovelace", "2030-06-15" and "Kew Gardens"
+    Then the proposal headline shows "Ada & Ben", "2030-06-15" and "Kew Gardens"
 
   Scenario: Totals update as sections, options and fees are added, without pressing save
     When I add a section "Bridal bouquet" with options:
@@ -47,13 +48,12 @@ Feature: Proposals are built from priced sections and save as you type
       | Arch   | abc   |
     Then the proposal says it is not saved because "\"abc\" isn't an amount in pounds."
 
-  Scenario: Accepting the proposal sets the wedding's value to its total
+  Scenario: The wedding's value is the proposal's total
     When I add a section "Ceremony arch" with options:
       | option | price |
       | Arch   | 600   |
-    And I set the proposal status to "Accepted"
-    And I open the job
-    Then the job's "Value" is "£600.00"
+    Then the proposal total is "£600.00"
+    And the wedding's "Value" is "£600.00"
 
   Scenario: A free option can still be saved after a reload
     When I add a section "Buttonholes" with options:
@@ -79,15 +79,17 @@ Feature: Proposals are built from priced sections and save as you type
     When I reload the page
     Then the proposal total is "£600.00"
 
-  Scenario: Editing an accepted proposal leaves the wedding's value as accepted
+  Scenario: A change after the proposal was sent still changes the wedding's value
     When I add a section "Ceremony arch" with options:
       | option | price |
       | Arch   | 600   |
-    And I set the proposal status to "Accepted"
+    And the proposal is saved
+    And I mark the proposal sent
+    And I open the proposal
     And I add a fee "Travel" of "45"
     Then the proposal total is "£645.00"
-    And the job's "Value" is "£600.00"
+    And the wedding's "Value" is "£645.00"
 
   Scenario: A wedding has only one proposal
-    When I open the job
-    Then the job offers to open its proposal, not start another
+    When I open the wedding
+    Then the wedding offers to open its proposal, not start another

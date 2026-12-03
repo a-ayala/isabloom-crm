@@ -1,24 +1,18 @@
 ---
-import type { InvoiceState, ProposalStatus, QuoteStatus } from "@/core";
-import { INVOICE_STATE_LABEL, PROPOSAL_STATUS_LABEL, QUOTE_STATUS_LABEL } from "@/lib/format";
+import type { InvoiceState } from "@/core";
+import { INVOICE_STATE_LABEL } from "@/lib/format";
 
-/** Shows a state the business logic worked out, such as an InvoiceState or a Proposal or Quote status. */
+/** Shows an Invoice's state as the business logic worked it out. */
 interface Props {
-  status: InvoiceState | ProposalStatus | QuoteStatus;
+  status: InvoiceState;
 }
 const { status } = Astro.props;
-const label = ({ ...QUOTE_STATUS_LABEL, ...PROPOSAL_STATUS_LABEL, ...INVOICE_STATE_LABEL } as Record<string, string>)[status];
-const tone: Record<string, string> = {
+const tone: Record<InvoiceState, string> = {
   draft: "bg-muted text-muted-foreground",
-  sent: "bg-secondary text-kind-order",
-  unpaid: "bg-secondary text-kind-order",
-  paid: "bg-secondary text-kind-contract",
+  unpaid: "bg-secondary text-steel",
+  paid: "bg-secondary text-forest",
   void: "bg-muted text-muted-foreground line-through",
-  generated: "bg-secondary text-kind-consultation",
-  accepted: "bg-secondary text-kind-contract",
-  declined: "bg-accent text-destructive",
   overdue: "bg-accent text-destructive",
-  replaced: "bg-muted text-muted-foreground",
 };
 ---
-<span class:list={["inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", tone[status] ?? tone.draft]}>{label}</span>
+<span class:list={["inline-flex rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", tone[status]]}>{INVOICE_STATE_LABEL[status]}</span>

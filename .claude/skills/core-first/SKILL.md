@@ -14,7 +14,7 @@ ADR 0003: `src/core` **computes** every status, amount, filter and suggestion th
 - Money is whole pence in `...Pence` names. Dates are `IsoDate` strings (`YYYY-MM-DD`), compared as strings, and moved with `addDays` / `addMonths` from `core/dates.ts`.
 - Refusals are thrown as one sentence the Florist can read ("A paid invoice can't be marked void."). The action runner (`src/actions/run.ts`) carries the message back, and the page shows it as its error banner.
 - `src/core/index.ts` is the interface. Export what callers need from it, import it as `@/core`, and have tests import from `./index`.
-- Keep functions **deep**: one call answers the page's whole question (`invoiceActions(status)`, `suggestInvoice(...)`, `inJobFilter(...)`). Avoid handing the page helpers to stitch together.
+- Keep functions **deep**: one call answers the page's whole question (`invoiceActions(status)`, `suggestInvoice(...)`, `inWeddingFilter(...)`). Avoid handing the page helpers to stitch together.
 
 ## Where things go
 
@@ -22,9 +22,10 @@ ADR 0003: `src/core` **computes** every status, amount, filter and suggestion th
 | --- | --- |
 | `src/core/<area>.ts` + `<area>.test.ts` | The rules, with their tests next to them |
 | `src/db/schema.ts` | D1 tables (Drizzle) |
-| `src/app/<area>.ts` | The use cases (ADR 0006). Each reads through the `Store` port, asks core (`setStage` → `moveStage`), then commits all its changes at once, so no route can skip the rule. `loadBook()` loads the whole book and pages compute from it |
+| `src/app/<area>.ts` | The use cases (ADR 0006). Each reads through the `Store` port, asks core (`setWeddingStage` → `setStage`), then commits all its changes at once, so no route can skip the rule. `loadBook()` loads the whole book and pages compute from it |
 | `src/app/use-cases.test.ts` | Use cases tested on `memoryStore()` from `src/adapters/memory.ts` |
 | `src/adapters/d1.ts` | The `Store` on D1 through Drizzle. A new table needs adding to `TABLES` in `src/app/store.ts`, and no adapter code |
+| `src/app/payments.ts` + `src/adapters/stand-in-stripe.ts` | The `Payments` port for sending Invoices through Stripe, and its stand-in until Stripe is connected (`src/lib/payments.ts` picks it). Pages ask `payments().standIn` to offer "Simulate payment" |
 | `src/actions/index.ts` | Astro Actions, one per form (ADR 0006): a schema for the fields, then one use case. Returns `{ to?, notice? }` |
 | `src/actions/fields.ts` | Schema fields that read posted values (`text`, `optional`, `required`, `pounds`, `date`, `optionalDate`, `choice`, `id`), each refusing with a sentence for the Florist. Tested in `fields.test.ts` |
 | `src/middleware.ts` | Runs a posted form's action, then redirects (post, then redirect, then get) with `?notice=` or `?error=` |
@@ -47,16 +48,18 @@ Expected values are literals from a worked example (`toBe(120050)`, `"2030-05-15
 A form posts to an Astro Action. Add it to `src/actions/index.ts` with `formAction(schema, run)`: the schema reads the fields with `src/actions/fields.ts`, and `run` calls one use case with `store()` and returns where to go and what to say. On the page:
 
 ```astro
-<form method="post" action={actions.jobs.archive}><input type="hidden" name="jobId" value={id} />…</form>
+<form method="post" action={actions.weddings.archive}><input type="hidden" name="weddingId" value={id} />…</form>
 ```
 
-Hidden fields name the record (`jobId`, `contractId`, `clientId`…); shared components on Job and Contract pages take an `owner` and render `OwnerFields`. A second button in the same form uses `formAction={actions.x.y.toString()}`. Editors with numbered rows (the quote and proposal editors) use `rawFormAction` and read the raw `FormData` with a tested reader (`quote-form.ts`, `proposal-form.ts`).
+Hidden fields name the record (`weddingId`, `enquiryId`, `clientId`…). A second button in the same form uses `formAction={actions.x.y.toString()}`. Forms with numbered rows (the proposal editor, and the day's own details) use `rawFormAction` and read the raw `FormData` with a tested reader (`proposal-form.ts`, `readCustomDetails` in core).
+
+After a key action (proposal sent, deposit paid, final balance paid), the use case returns core's `stagePrompt(...)` and the action redirects to the Wedding with `?prompt=<stage>&after=<action>`. The page asks "Move to …?" and `weddings.answerPrompt` logs the answer in `stage_prompts`. Nothing moves a Wedding on by itself: record first, automate once patterns show.
 
 For autosave, follow the proposal editor (`src/pages/proposals/[id].astro`). The browser waits about 800 ms after typing stops, then calls the `proposals.autosave` action with the whole form. It runs the same `save()` as the normal post and returns the figures, computed by core and already formatted on the server; a refusal comes back as `error.message`. The script only copies that text into the page.
 
 ## Adding a field end to end
 
-For a worked example, run `git show --stat 6ef1e9f` ("Venues autofill as you type; jobs get a budget and notes; weekly Insights"): Venue and Budget go through the glossary, schema, migration `0004`, core (`venue.ts`), data, a component (`VenueField.astro`), the seed and the specs. The same commit starts Insights as its own context under `src/insights`.
+For a worked example, run `git show --stat 6ef1e9f` ("Venues autofill as you type; jobs get a budget and notes; weekly Insights"): Venue and Budget go through the glossary, schema, migration `0004`, core (`venue.ts`), data, a component (`VenueField.astro`), the seed and the specs. It predates the weddings-only cut (ADR 0007), so its Jobs are Weddings now.
 
 1. **Glossary**: if the field is a new concept, add it to `CONTEXT.md` (the `domain-language` skill).
 2. **Schema**: edit `src/db/schema.ts`. For a new table, also add it to `clearAll()` in `src/lib/seed.ts`. Otherwise `Given the studio book is empty` leaves its rows behind.

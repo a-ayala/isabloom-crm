@@ -15,26 +15,28 @@ export async function gatherInsights(today: IsoDate): Promise<{ snapshots: numbe
   const d = db();
   const book = await loadBook(store());
   const seen = new Set(
-    (await d.selectDistinct({ jobId: t.insightSnapshots.jobId }).from(t.insightSnapshots)).map((r) => r.jobId),
+    (await d.selectDistinct({ weddingId: t.insightSnapshots.weddingId }).from(t.insightSnapshots)).map((r) => r.weddingId),
   );
-  const rows = book.jobs
-    .filter((job) => takesSnapshot(job, today, seen.has(job.id)))
-    .map((job) => ({
+  const rows = book.weddings
+    .filter((w) => takesSnapshot(w, today, seen.has(w.id)))
+    .map((w) => ({
       kind: "booked_wedding" as const,
-      jobId: job.id,
+      weddingId: w.id,
       takenOn: today,
-      data: { ...bookedWeddingFacts({
-        job,
-        invoices: book.invoices.filter((i) => i.jobId === job.id),
-        proposal: book.proposals.find((p) => p.jobId === job.id) ?? null,
-      }) },
+      data: {
+        ...bookedWeddingFacts({
+          wedding: w,
+          invoices: book.invoices.filter((i) => i.weddingId === w.id),
+          proposal: book.proposals.find((p) => p.weddingId === w.id) ?? null,
+        }),
+      },
     }));
   for (const row of rows) {
     await d
       .insert(t.insightSnapshots)
       .values(row)
       .onConflictDoUpdate({
-        target: [t.insightSnapshots.jobId, t.insightSnapshots.kind, t.insightSnapshots.takenOn],
+        target: [t.insightSnapshots.weddingId, t.insightSnapshots.kind, t.insightSnapshots.takenOn],
         set: { data: sql`excluded.data` },
       });
   }
@@ -46,7 +48,7 @@ export async function insightsSummary(): Promise<{ snapshots: number; weddings: 
   const [row] = await db()
     .select({
       snapshots: sql<number>`count(*)`,
-      weddings: sql<number>`count(distinct ${t.insightSnapshots.jobId})`,
+      weddings: sql<number>`count(distinct ${t.insightSnapshots.weddingId})`,
       lastTakenOn: sql<string | null>`max(${t.insightSnapshots.takenOn})`,
     })
     .from(t.insightSnapshots);

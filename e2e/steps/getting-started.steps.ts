@@ -3,6 +3,10 @@ import { expect, Then, When } from "./fixtures";
 /** The buttons an empty dashboard offers, in order. */
 const firstSteps = (page: import("@playwright/test").Page) => page.locator("main section a");
 
+When("I open the dashboard", async ({ page }) => {
+  await page.goto("/");
+});
+
 Then("the dashboard's first step is {string}", async ({ page }, label: string) => {
   await expect(firstSteps(page).first()).toHaveText(label);
 });
@@ -20,30 +24,15 @@ Then("I'm on the {string} form", async ({ page }, title: string) => {
   await expect(panel.locator("form")).toBeInViewport();
 });
 
-When("I start a new job", async ({ page }) => {
-  await page.goto("/jobs/new");
+Then("the dashboard's {string} is {string}", async ({ page }, label: string, value: string) => {
+  await expect(page.locator(`[data-stat="${label}"]`)).toContainText(value);
 });
 
-When("I choose {string} as the client", async ({ page }, name: string) => {
-  await page.getByLabel("Client", { exact: true }).selectOption({ label: name });
+Then("the dashboard's pipeline has {int} wedding(s) at {string}", async ({ page }, count: number, stage: string) => {
+  const box = page.locator("[data-section=pipeline] a").filter({ hasText: stage });
+  await expect(box.locator(".num").first()).toHaveText(String(count));
 });
 
-Then("I'm asked for the new client's name", async ({ page }) => {
-  await expect(page.getByLabel("New client's name")).toBeVisible();
-});
-
-Then("I'm not asked for a new client's name", async ({ page }) => {
-  await expect(page.getByLabel("New client's name")).toBeHidden();
-});
-
-When("I pick {string} as the type", async ({ page }, type: string) => {
-  await page.locator("label").filter({ hasText: new RegExp(`^${type}$`) }).click();
-});
-
-When("I type {string} as the new client's name", async ({ page }, name: string) => {
-  await page.getByLabel("New client's name").fill(name);
-});
-
-Then("the job title says {string}", async ({ page }, title: string) => {
-  await expect(page.getByLabel("Job title")).toHaveValue(title);
+Then("the dashboard needs attention for {string}", async ({ page }, name: string) => {
+  await expect(page.locator("[data-section=attention]")).toContainText(name);
 });

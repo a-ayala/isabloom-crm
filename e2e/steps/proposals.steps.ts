@@ -1,20 +1,24 @@
 import type { DataTable } from "playwright-bdd";
 import type { Locator, Page } from "@playwright/test";
-import { expect, openJob, Given, submit, Then, When } from "./fixtures";
+import { expect, Given, openWedding, panel, submit, Then, When } from "./fixtures";
 
 /** The autosave line once the server has saved ("All changes saved.", or "Saved. Accepted: …"), not "Unsaved changes…". */
 const SAVED = /^(all changes saved|saved)\b/i;
 
-Given("the job's proposal is started", async ({ page, world }) => {
-  await openJob(page, world);
+Given("the wedding's proposal is started", async ({ page, world }) => {
+  await openWedding(page, world);
   await submit(page, page.getByRole("button", { name: "Start proposal" }));
 });
 
 When("I open the proposal", async ({ page, world }) => {
-  await openJob(page, world);
-  const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Proposal", exact: true }) });
-  await panel.getByRole("link", { name: "Open", exact: true }).click();
+  await openWedding(page, world);
+  await panel(page, "Proposal").getByRole("link", { name: "Open", exact: true }).click();
   await page.waitForURL(/\/proposals\//);
+});
+
+When("I mark the proposal sent", async ({ page, world }) => {
+  await openWedding(page, world);
+  await submit(page, panel(page, "Proposal").getByRole("button", { name: "Mark sent" }));
 });
 
 /** An empty section to fill: the first one with no title, or a new one. */
@@ -103,11 +107,6 @@ When("I set the deposit to {string} percent", async ({ page }, pct: string) => {
   await page.locator("#depositPercent").fill(pct);
 });
 
-When("I set the proposal status to {string}", async ({ page }, status: string) => {
-  await page.locator("#status").selectOption({ label: status });
-  await expect(page.locator("#save-state")).toHaveText(SAVED, { timeout: 10_000 });
-});
-
 Then("the proposal total is {string}", async ({ page }, total: string) => {
   await expect(page.locator('[data-total="total"]')).toHaveText(total, { timeout: 10_000 });
   await expect(page.locator("#save-state")).not.toContainText(/Saving|Unsaved/, { timeout: 10_000 });
@@ -139,7 +138,7 @@ Then(
   },
 );
 
-Then("the job offers to open its proposal, not start another", async ({ page }) => {
+Then("the wedding offers to open its proposal, not start another", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Open" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start proposal" })).toHaveCount(0);
 });

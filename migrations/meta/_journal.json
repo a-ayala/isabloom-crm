@@ -71,6 +71,13 @@
       "when": 1796263623313,
       "tag": "0009_day_delivery_only",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796295394548,
+      "tag": "0010_weddings_only",
+      "breakpoints": true
     }
   ]
 }

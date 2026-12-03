@@ -72,68 +72,13 @@ export function readDepositPercent(raw: string): number {
   return n;
 }
 
-export const PROPOSAL_STATUSES = ["draft", "generated", "sent", "accepted", "declined"] as const;
-export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number];
-
-/** Statuses that mean the Client has seen the Proposal. */
-const REACHED_CLIENT: readonly ProposalStatus[] = ["sent", "accepted", "declined"];
-
-/** Whether a save takes a Proposal to accepted, rather than keeping it there. */
-const accepts = (prevStatus: ProposalStatus, nextStatus: ProposalStatus) => nextStatus === "accepted" && prevStatus !== "accepted";
-
 /**
- * The status and sent date to save when a Proposal's status is set, and whether this save is
- * the one that accepts it. It counts as sent on the first day it reaches the Client, which may
- * be when it is accepted or declined straight away.
+ * A Wedding's Value: its Proposal total as it stands today, or null before there is a
+ * Proposal. Never typed, and never locked (ADR 0007). Sections still waiting for a choice
+ * are left out until one is chosen.
  */
-export function proposalStatusChange(
-  existing: { status: ProposalStatus; sentOn: IsoDate | null },
-  status: ProposalStatus,
-  today: IsoDate,
-): { status: ProposalStatus; sentOn: IsoDate | null; accepted: boolean } {
-  return {
-    status,
-    sentOn: existing.sentOn ?? (REACHED_CLIENT.includes(status) ? today : null),
-    accepted: accepts(existing.status, status),
-  };
-}
-
-/**
- * The Wedding's value to set when its Proposal is saved, or null to leave the value alone. Only
- * the save that accepts it sets the value, to the total so far: a rough guide, not an account
- * (undecided sections are left out, and Stripe holds what was really invoiced). A total of
- * nothing sets nothing.
- */
-export function valueOnSave(
-  prevStatus: ProposalStatus,
-  nextStatus: ProposalStatus,
-  proposal: Parameters<typeof proposalTotals>[0],
-): number | null {
-  if (!accepts(prevStatus, nextStatus)) return null;
-  const { totalPence } = proposalTotals(proposal);
-  return totalPence === 0 ? null : totalPence;
-}
-
-const LEGACY_TITLES: Record<string, string> = {
-  palette: "Colour palette and style",
-  ceremony: "Ceremony flowers",
-  reception: "Reception flowers",
-  personal: "Personal flowers",
-  notes: "Notes and terms",
-};
-
-/**
- * Read stored sections, accepting the first version's fixed text sections
- * ({ palette: "…", ceremony: "…" }) as descriptive sections.
- */
-export function readSections(raw: unknown): ProposalSection[] {
-  if (Array.isArray(raw)) return raw as ProposalSection[];
-  if (raw && typeof raw === "object") {
-    return Object.entries(raw as Record<string, string>)
-      .filter(([, text]) => typeof text === "string" && text.trim())
-      .map(([key, text]) => ({ title: LEGACY_TITLES[key] ?? key, description: text, options: [], chosen: null }));
-  }
-  return [];
+export function weddingValue(p: Parameters<typeof proposalTotals>[0] | null | undefined): number | null {
+  return p ? proposalTotals(p).totalPence : null;
 }
 
 /** The headline a Proposal opens with, captured when it is started and editable after. */
