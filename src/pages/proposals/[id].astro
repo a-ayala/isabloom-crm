@@ -29,7 +29,8 @@ const sections: ProposalSection[] = saved.length ? saved : [{ title: "", descrip
 // Saved fees, and one blank row to add another; "+ Add a fee" adds more.
 const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
-const canvaReady = !!canvaConfig() && !!(await canvaSignIn(store()));
+const canvaConnected = !!canvaConfig() && !!(await canvaSignIn(store()));
+const canvaReady = canvaConnected && !!canvaConfig()?.brandTemplateId;
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
 <AppLayout title={`Proposal: ${couple.names}`} crumbs={binderCrumbs(couple, { href: `/proposals/${id}`, label: "Proposal" })}>
@@ -93,7 +94,9 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
           </div>
           {!proposal.canvaUrl && (canvaReady
             ? <div><button type="submit" formaction={actions.proposals.makeCanvaCopy} class="h-10 w-full rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">Make the Canva copy</button><p class="mt-1 text-xs text-muted-foreground">Makes a new design from your template, filled in from this proposal. Photos and swatches are added in Canva.</p></div>
-            : <p class="text-xs text-muted-foreground">Connect Canva in <a href="/settings" class="underline">Settings</a> to make the Canva copy from here.</p>)}
+            : canvaConnected
+              ? <p class="text-xs text-muted-foreground">Canva is connected. The Canva copy can be made here once the Brand template is set up.</p>
+              : <p class="text-xs text-muted-foreground">Connect Canva in <a href="/settings" class="underline">Settings</a> to make the Canva copy from here.</p>)}
           <p class="text-xs text-muted-foreground">There is one proposal per couple, and it can change right up to the final balance. Its total is always the couple's value.</p>
           <Button type="submit" className="w-full">Save proposal</Button>
         </div>

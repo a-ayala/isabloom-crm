@@ -9,7 +9,8 @@ import { refuse } from "@/core";
 export interface CanvaConfig {
   clientId: string;
   clientSecret: string;
-  brandTemplateId: string;
+  /** Null until the template is published as a Brand template. */
+  brandTemplateId: string | null;
 }
 
 const API = "https://api.canva.com/rest/v1";
@@ -50,17 +51,19 @@ export function exchangeCode(config: CanvaConfig, code: string, verifier: string
   return token(config, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri });
 }
 
-export const canvaConnect = (config: CanvaConfig): Canva => ({
+export const canvaConnect = (config: CanvaConfig): Canva => {
+  const template = () => config.brandTemplateId ?? refuse("Canva is connected, but the Brand template isn't set yet (CANVA_BRAND_TEMPLATE_ID).");
+  return {
   renew: (refreshToken) => token(config, { grant_type: "refresh_token", refresh_token: refreshToken }),
 
   async templateFields(accessToken) {
-    const body = await call<{ dataset?: Record<string, unknown> }>(accessToken, `/brand-templates/${encodeURIComponent(config.brandTemplateId)}/dataset`);
+    const body = await call<{ dataset?: Record<string, unknown> }>(accessToken, `/brand-templates/${encodeURIComponent(template())}/dataset`);
     return Object.keys(body.dataset ?? {});
   },
 
   async autofill(accessToken, title, fields) {
     const data = Object.fromEntries(Object.entries(fields).map(([k, text]) => [k, { type: "text", text }]));
-    let { job } = await call<{ job: AutofillJob }>(accessToken, "/autofills", { brand_template_id: config.brandTemplateId, title, data });
+    let { job } = await call<{ job: AutofillJob }>(accessToken, "/autofills", { brand_template_id: template(), title, data });
     for (let i = 0; job.status === "in_progress" && i < AUTOFILL_TRIES; i++) {
       await new Promise((r) => setTimeout(r, AUTOFILL_WAIT_MS));
       ({ job } = await call<{ job: AutofillJob }>(accessToken, `/autofills/${encodeURIComponent(job.id)}`));
@@ -69,7 +72,8 @@ export const canvaConnect = (config: CanvaConfig): Canva => ({
     if (job.status !== "success" || !job.result?.design?.url) throw new Error(`Canva autofill failed: ${JSON.stringify(job.error ?? job.status)}`);
     return job.result.design.url;
   },
-});
+  };
+};
 
 interface AutofillJob {
   id: string;
