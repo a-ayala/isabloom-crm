@@ -192,9 +192,9 @@ Then("a new enquiry offers {int} venue(s)", async ({ page }, count: number) => {
 
 const entriesBeside = (page: Page) => page.getByRole("navigation", { name: "Entries" });
 
-Then("the entries beside it are {string} and {string}", async ({ page }, first: string, second: string) => {
+Then("the entries beside it are {string} and {string}, with {string} open", async ({ page }, first: string, second: string, open: string) => {
   await expect(entriesBeside(page).getByRole("link")).toHaveText([new RegExp(first), new RegExp(second)]);
-  await expect(entriesBeside(page).getByRole("link", { name: first })).toHaveAttribute("aria-current", "page");
+  await expect(entriesBeside(page).getByRole("link", { name: open })).toHaveAttribute("aria-current", "page");
 });
 
 When("I go to {string} from the entries beside it", async ({ page }, title: string) => {
