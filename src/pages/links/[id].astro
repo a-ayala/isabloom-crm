@@ -24,7 +24,7 @@ const { link, couple: c } = opened;
 const binder = await loadBinder(store(), c.id);
 ---
 <AppLayout title={`${c.names}: ${link.title}`} crumbs={binderCrumbs(c, { href: `/links/${id}`, label: link.title })}>
-  <BinderPage coupleId={c.id} entries={binder.entries} valuePence={binder.valuePence}>
+  <BinderPage couple={c} entries={binder.entries} valuePence={binder.valuePence}>
   <Sheet kind="Link" band={ENTRY_BAND.link}>
     <div data-link>
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Link</p>

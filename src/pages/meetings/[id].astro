@@ -1,11 +1,11 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import BackToBinder from "@/components/entries/BackToBinder.astro";
+import BinderPage from "@/components/entries/BinderPage.astro";
 import Sheet from "@/components/entries/Sheet.astro";
 import MeetingFields from "@/components/entries/MeetingFields.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { loadBook } from "@/app";
+import { loadBinder, loadBook } from "@/app";
 import { binderCrumbs } from "@/lib/crumbs";
 import { FORMAT_LABEL, PURPOSE_LABEL, weekday } from "@/lib/format";
 import { richTextHtml } from "@/lib/rich-text";
@@ -19,10 +19,10 @@ const w = m && book.couples.find((x) => x.id === m.coupleId);
 if (!m || !w) return Astro.redirect("/?error=That+meeting+no+longer+exists.", 303);
 const when = new Date(`${m.date}T12:00:00Z`);
 const month = when.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+const binder = await loadBinder(store(), w.id);
 ---
 <AppLayout title={`${w.names}: ${PURPOSE_LABEL[m.purpose]}`} crumbs={binderCrumbs(w, { href: `/meetings/${id}`, label: PURPOSE_LABEL[m.purpose] })}>
-  <BackToBinder coupleId={w.id} />
-  <div class="mt-5">
+  <BinderPage couple={w} entries={binder.entries} valuePence={binder.valuePence}>
   <Sheet kind="Meeting" band="bg-folder-prospect-tab">
     <div class="flex flex-wrap items-start gap-6 @md:gap-10" data-meeting={PURPOSE_LABEL[m.purpose]}>
       <div class="w-28 shrink-0 overflow-hidden rounded-md border border-border text-center">
@@ -50,5 +50,5 @@ const month = when.toLocaleDateString("en-GB", { month: "long", year: "numeric",
       <Button type="submit" variant="ghost" size="sm">Remove this meeting</Button>
     </form>
   </Sheet>
-  </div>
+  </BinderPage>
 </AppLayout>

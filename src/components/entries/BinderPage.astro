@@ -1,32 +1,34 @@
 ---
-import type { BinderEntry } from "@/core";
+import type { BinderEntry, Folder } from "@/core";
 import { ENTRY_BAND } from "@/components/app/folder-tone";
 import BackToBinder from "@/components/entries/BackToBinder.astro";
 import { entryLook } from "@/components/entries/entry-look";
 import { ENTRY_LABEL } from "@/lib/format";
 
 /**
- * An open Entry, with the way back to its binder at the top and the binder's other Entries down
- * the side as small sheets, so the Florist can leaf through them. On a narrow screen the Entries
- * run across the top instead.
+ * Anything opened from a Couple's binder: an Entry, a Meeting, a new-entry form or their details.
+ * The way back to the binder and the binder's Entries, as small sheets to leaf through, stay down
+ * the side as the page scrolls. On a narrow screen they run across the top instead.
  */
 interface Props {
-  coupleId: string;
+  couple: { id: string; names: string; folder: Folder };
   entries: readonly BinderEntry[];
   /** The Couple's Value, which titles the Proposal. */
   valuePence: number | null;
 }
-const { coupleId, entries, valuePence } = Astro.props;
+const { couple, entries, valuePence } = Astro.props;
 const here = Astro.url.pathname;
 ---
-<BackToBinder coupleId={coupleId} />
-<div class="mt-5 grid gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start">
-  <nav aria-label="Entries" data-entries-nav class="min-w-0 lg:sticky lg:top-6">
+<div class="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start">
+  <div class="min-w-0 space-y-5 lg:sticky lg:top-24">
+  <BackToBinder couple={couple} />
+  {entries.length > 0 && (
+  <nav aria-label="Entries" data-entries-nav class="min-w-0">
     <h2 class="font-sans text-xs font-semibold uppercase tracking-wide text-muted-foreground">Entries</h2>
     <ul class="mt-2 flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
       {
         entries.map((entry) => {
-          const look = entryLook(entry, coupleId, valuePence);
+          const look = entryLook(entry, couple.id, valuePence);
           const current = look.href === here;
           return (
             <li class="w-40 shrink-0 lg:w-auto">
@@ -52,5 +54,7 @@ const here = Astro.url.pathname;
       }
     </ul>
   </nav>
+  )}
+  </div>
   <div class="min-w-0"><slot /></div>
 </div>

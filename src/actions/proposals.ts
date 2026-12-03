@@ -1,9 +1,9 @@
 import { z } from "astro/zod";
 import { updateProposal } from "@/app";
-import { proposalTotals, readDepositPercent, refuse, sectionPrice } from "@/core";
+import { proposalTotals, readDepositPercent, readPaletteColours, refuse, sectionPrice } from "@/core";
 import { money, sectionPriceLabel } from "@/lib/format";
 import { store } from "@/lib/store";
-import { id, optional, optionalDate, text } from "./fields";
+import { id, optional, optionalDate, richText, text } from "./fields";
 import { readProposalForm } from "./proposal-form";
 import { rawFormAction, readFields } from "./run";
 
@@ -14,6 +14,7 @@ const proposalFields = z.object({
   date: optionalDate(),
   venue: optional(),
   depositPercent: text(),
+  palette: richText(),
 });
 
 /** Saves the editor's fields. The business logic checks them and works out every figure. */
@@ -21,8 +22,9 @@ async function save(f: FormData) {
   const { proposalId, canvaUrl, depositPercent, ...fields } = readFields(proposalFields, f);
   if (canvaUrl && !/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(canvaUrl)) refuse("The design link should be a canva.com link.");
   const deposit = readDepositPercent(depositPercent);
+  const paletteColours = readPaletteColours(f.getAll("palette_colour").map(String));
   const { sections, fees, postedAt } = readProposalForm(f);
-  await updateProposal(store(), proposalId, { ...fields, canvaUrl: canvaUrl || null, depositPercent: deposit, sections, fees });
+  await updateProposal(store(), proposalId, { ...fields, canvaUrl: canvaUrl || null, depositPercent: deposit, paletteColours, sections, fees });
   return { sections, fees, deposit, postedAt };
 }
 

@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button";
 import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
 import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro";
 import ProposalFeeRow from "@/components/app/ProposalFeeRow.astro";
+import PaletteSwatch from "@/components/app/PaletteSwatch.astro";
 import { loadBinder, loadBook } from "@/app";
-import { proposalTotals, sectionPrice, type ProposalSection } from "@/core";
+import { PALETTE_MAX_COLOURS, proposalTotals, sectionPrice, type ProposalSection } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { longDate, money } from "@/lib/format";
 import { store } from "@/lib/store";
@@ -29,7 +30,7 @@ const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
 <AppLayout title={`Proposal: ${couple.names}`} crumbs={binderCrumbs(couple, { href: `/proposals/${id}`, label: "Proposal" })}>
-  <BinderPage coupleId={couple.id} entries={binder.entries} valuePence={binder.valuePence}>
+  <BinderPage couple={couple} entries={binder.entries} valuePence={binder.valuePence}>
   <PageHeader title={proposal.names || couple.names} subtitle={`${couple.names}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} />
   <form method="post" action={actions.proposals.save} id="proposal-form" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <input type="hidden" name="proposalId" value={id} />
@@ -41,6 +42,15 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
           <div><label class="label" for="date">Wedding date</label><input class="field" id="date" name="date" type="date" value={proposal.date ?? ""} /></div>
           <div><label class="label" for="venue">Venue</label><input class="field" id="venue" name="venue" value={proposal.venue ?? ""} /></div>
         </div>
+      </Panel>
+
+      <Panel title="Colour palette" id="palette-panel">
+        <div class="flex flex-wrap items-center gap-3" data-palette data-max={PALETTE_MAX_COLOURS}>
+          {proposal.paletteColours.map((colour) => <PaletteSwatch colour={colour} />)}
+          <button type="button" id="add-colour" hidden={proposal.paletteColours.length >= PALETTE_MAX_COLOURS} class="grid size-12 place-items-center rounded-full border border-dashed border-border text-xl text-muted-foreground hover:bg-muted" aria-label="Add a colour">+</button>
+        </div>
+        <template id="swatch-template"><PaletteSwatch /></template>
+        <div class="mt-4"><label class="label" for="palette">In words</label><textarea class="field" id="palette" name="palette" rows="2" data-rich placeholder="e.g. Peach, cream and dusty sage">{proposal.palette ?? ""}</textarea></div>
       </Panel>
 
       <div class="space-y-4" id="sections">
@@ -111,6 +121,28 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         const row = fill("fee-template", fees.querySelectorAll("[data-fee]").length);
         fees.append(row);
         row.querySelector("input")?.focus();
+      });
+      // The palette: "+" adds a colour and opens its picker; × takes one out. Both save like any edit.
+      const palette = document.querySelector("[data-palette]");
+      const addColour = document.getElementById("add-colour");
+      const max = Number(palette.dataset.max);
+      const swatchCount = () => palette.querySelectorAll("[data-swatch]").length;
+      addColour.addEventListener("click", () => {
+        const swatch = fill("swatch-template", 0);
+        addColour.before(swatch);
+        addColour.hidden = swatchCount() >= max;
+        const input = swatch.querySelector("input");
+        input.focus();
+        input.click();
+        form.dispatchEvent(new Event("change"));
+      });
+      palette.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-remove-colour]");
+        if (!btn) return;
+        btn.closest("[data-swatch]").remove();
+        addColour.hidden = swatchCount() >= max;
+        addColour.focus();
+        form.dispatchEvent(new Event("change"));
       });
       // Removing a section hides it and marks it removed, keeping the numbering of the rest;
       // the next save leaves it out.

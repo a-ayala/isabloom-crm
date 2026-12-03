@@ -45,6 +45,14 @@ Feature: A couple's binder opens on its contents, then its entries
     When I go back to the binder
     Then their binder holds a "Their Pinterest"
 
+  Scenario: Everything that hangs off the binder leads back to it, by their names
+    Given I add a link "pinterest.com/ada-ben" called "Their Pinterest"
+    And I add a meeting:
+      | field    | value                |
+      | What for | Initial consultation |
+      | Date     | 2030-01-10           |
+    Then their details, the day sheet, the meeting, the link and each new entry form lead back to "Ada & Ben"'s binder
+
   Scenario: The binder shows one kind of entry at a time if I like
     Given I add a link "pinterest.com/ada-ben" called "Their Pinterest"
     And I add a link "instagram.com/ada-ben" called "Their Instagram"

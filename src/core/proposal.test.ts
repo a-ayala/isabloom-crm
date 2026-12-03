@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { proposalTotals, readDepositPercent, coupleValue, type ProposalSection } from "./index";
+import { proposalTotals, readDepositPercent, readPaletteColours, coupleValue, PALETTE_MAX_COLOURS, type ProposalSection } from "./index";
 
 const bouquet: ProposalSection = {
   title: "Bridal bouquet",
@@ -54,5 +54,24 @@ describe("proposal totals", () => {
     expect(() => readDepositPercent("12.5")).toThrow("The deposit should be a whole percentage from 0 to 100.");
     expect(() => readDepositPercent("abc")).toThrow("The deposit should be a whole percentage from 0 to 100.");
     expect(() => readDepositPercent("101")).toThrow("The deposit should be a whole percentage from 0 to 100.");
+  });
+});
+
+describe("the colour palette", () => {
+  it("keeps the colours picked, in order, in one spelling, once each", () => {
+    expect(readPaletteColours(["#F4C9A8", "#efe6d2", "#f4c9a8", "#9AA58E"])).toEqual(["#f4c9a8", "#efe6d2", "#9aa58e"]);
+  });
+
+  it("is empty until a colour is picked", () => {
+    expect(readPaletteColours([])).toEqual([]);
+  });
+
+  it("refuses something that isn't a colour", () => {
+    expect(() => readPaletteColours(["peach"])).toThrow("Pick each palette colour from the colour picker.");
+  });
+
+  it("holds at most a handful of colours", () => {
+    const many = Array.from({ length: PALETTE_MAX_COLOURS + 1 }, (_, i) => `#0000${String(i).padStart(2, "0")}`);
+    expect(() => readPaletteColours(many)).toThrow(`A palette holds up to ${PALETTE_MAX_COLOURS} colours.`);
   });
 });

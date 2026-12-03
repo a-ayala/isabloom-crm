@@ -25,7 +25,7 @@ const binder = await loadBinder(store(), couple.id);
 const title = noteTitle(note.title);
 ---
 <AppLayout title={title} crumbs={binderCrumbs(couple, { href: `/notes/${id}`, label: title })}>
-  <BinderPage coupleId={couple.id} entries={binder.entries} valuePence={binder.valuePence}>
+  <BinderPage couple={couple} entries={binder.entries} valuePence={binder.valuePence}>
   <Sheet kind="Note" band={ENTRY_BAND.note}>
     <form method="post" action={actions.notes.save} data-note>
       <input type="hidden" name="noteId" value={id} />

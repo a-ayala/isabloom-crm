@@ -24,7 +24,7 @@ const binder = await loadBinder(store(), couple.id);
 const from = [couple.email, couple.phone].filter(Boolean).join(" · ");
 ---
 <AppLayout title={`${couple.names}: their enquiry`} crumbs={binderCrumbs(couple, { href: `/enquiries/${id}`, label: "Their enquiry" })}>
-  <BinderPage coupleId={couple.id} entries={binder.entries} valuePence={binder.valuePence}>
+  <BinderPage couple={couple} entries={binder.entries} valuePence={binder.valuePence}>
   <Sheet kind="Enquiry" band={ENTRY_BAND.enquiry}>
     <div data-enquiry>
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Their enquiry</p>

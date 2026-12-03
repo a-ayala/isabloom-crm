@@ -1,11 +1,11 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import BackToBinder from "@/components/entries/BackToBinder.astro";
+import BinderPage from "@/components/entries/BinderPage.astro";
 import Sheet from "@/components/entries/Sheet.astro";
 import { ENTRY_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { loadBook } from "@/app";
+import { loadBinder, loadBook } from "@/app";
 import { addDays, INVOICE_KINDS, suggestInvoice } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { INVOICE_KIND_LABEL, today } from "@/lib/format";
@@ -18,10 +18,10 @@ const w = book.couples.find((x) => x.id === coupleId);
 if (!w) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
 const suggestion = suggestInvoice(w.valuePence, book.invoices.filter((i) => i.coupleId === coupleId));
 const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
+const binder = await loadBinder(store(), w.id);
 ---
 <AppLayout title={`${w.names}: new invoice`} crumbs={binderCrumbs(w, { href: `/invoices/new?couple=${coupleId}`, label: "New invoice" })}>
-  <BackToBinder coupleId={coupleId} />
-  <div class="mt-5">
+  <BinderPage couple={w} entries={binder.entries} valuePence={binder.valuePence}>
   <Sheet kind="Invoice" band={ENTRY_BAND.invoice}>
     <form method="post" action={actions.invoices.create} data-section="new-invoice">
       <input type="hidden" name="coupleId" value={coupleId} />
@@ -41,5 +41,5 @@ const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).t
       </div>
     </form>
   </Sheet>
-  </div>
+  </BinderPage>
 </AppLayout>

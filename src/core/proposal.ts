@@ -80,6 +80,24 @@ export function coupleValue(p: Parameters<typeof proposalTotals>[0] | null | und
   return p ? proposalTotals(p).totalPence : null;
 }
 
+/** Most colours a Proposal's palette holds: enough for a florist's palette, few enough to read at a glance. */
+export const PALETTE_MAX_COLOURS = 8;
+
+/**
+ * The colours of a Proposal's palette, as picked in the editor: kept in order, written one way
+ * (lower-case #rrggbb) and each once.
+ */
+export function readPaletteColours(raw: readonly string[]): string[] {
+  const colours: string[] = [];
+  for (const r of raw) {
+    const c = r.trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(c)) refuse("Pick each palette colour from the colour picker.");
+    if (!colours.includes(c)) colours.push(c);
+  }
+  if (colours.length > PALETTE_MAX_COLOURS) refuse(`A palette holds up to ${PALETTE_MAX_COLOURS} colours.`);
+  return colours;
+}
+
 /** The headline a Proposal opens with, captured when it is started and editable after. */
 export interface ProposalHeadline {
   names: string;

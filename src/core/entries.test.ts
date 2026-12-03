@@ -28,7 +28,7 @@ describe("the entries in a couple's binder", () => {
       { id: "palette", body: "<p>Peach and sage.</p>" },
       { id: "someone-else", body: null },
     ],
-    proposals: [{ id: "proposal" }],
+    proposals: [{ id: "proposal", paletteColours: ["#f2c4a6", "#a3ad94"] }],
     invoices: [{ id: "deposit", number: "INV-1001", kind: "deposit", status: "paid", amountPence: 40000, dueOn: "2030-02-15" }],
     daySheets: [{ id: "day", ceremonyTime: "13:00" }],
     links: [{ id: "board", url: "https://www.pinterest.com/hart/flowers" }],
@@ -43,7 +43,7 @@ describe("the entries in a couple's binder", () => {
     expect(entries.map((p) => p.id)).toEqual(["day", "deposit", "proposal", "board", "palette", "enquiry"]);
     expect(entries[0]).toMatchObject({ kind: "day", ceremonyTime: "13:00" });
     expect(entries[1]).toMatchObject({ kind: "invoice", number: "INV-1001", invoiceKind: "deposit", status: "paid", amountPence: 40000 });
-    expect(entries[2]).toMatchObject({ kind: "proposal" });
+    expect(entries[2]).toMatchObject({ kind: "proposal", paletteColours: ["#f2c4a6", "#a3ad94"] });
     expect(entries[3]).toMatchObject({ kind: "link", title: "pinterest.com", url: "https://www.pinterest.com/hart/flowers" });
     expect(entries[4]).toMatchObject({ kind: "note", title: "Palette", body: "<p>Peach and sage.</p>" });
     expect(entries[5]).toMatchObject({ kind: "enquiry", message: "<p>About 40 guests.</p>" });

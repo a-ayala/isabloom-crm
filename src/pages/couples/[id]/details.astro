@@ -1,12 +1,12 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import BackToBinder from "@/components/entries/BackToBinder.astro";
+import BinderPage from "@/components/entries/BinderPage.astro";
 import Panel from "@/components/app/Panel.astro";
 import VenueField from "@/components/app/VenueField.astro";
 import ArchivePanel from "@/components/work/ArchivePanel.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { loadBook } from "@/app";
+import { loadBinder, loadBook } from "@/app";
 import { SOURCES } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { SOURCE_LABEL } from "@/lib/format";
@@ -18,10 +18,11 @@ const book = await loadBook(store());
 const c = book.couples.find((x) => x.id === id);
 if (!c) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
 const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
+const binder = await loadBinder(store(), id);
 ---
 <AppLayout title={`${c.names}: details`} crumbs={binderCrumbs(c, { href: `/couples/${id}/details`, label: "Their details" })}>
-  <BackToBinder coupleId={id} />
-  <div class="mx-auto mt-5 max-w-3xl space-y-4">
+  <BinderPage couple={c} entries={binder.entries} valuePence={binder.valuePence}>
+  <div class="max-w-3xl space-y-4">
     <h1 class="font-display text-3xl font-medium md:text-4xl">Their details</h1>
     <Panel title="Details" id="details">
       <form method="post" action={actions.couples.save} class="grid gap-3 @md:grid-cols-2" data-section="details">
@@ -48,4 +49,5 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
     </Panel>
     <ArchivePanel coupleId={id} />
   </div>
+  </BinderPage>
 </AppLayout>

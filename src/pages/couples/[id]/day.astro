@@ -23,7 +23,7 @@ const row = "grid gap-1 border-b border-dashed border-border py-3 @md:grid-cols-
 const bare = "field border-transparent bg-transparent shadow-none hover:border-border focus:border-border";
 ---
 <AppLayout title={`${w.names}: the day`} crumbs={binderCrumbs(w, { href: `/couples/${id}/day`, label: "Day sheet" })}>
-  <BinderPage coupleId={id} entries={binder.entries} valuePence={binder.valuePence}>
+  <BinderPage couple={w} entries={binder.entries} valuePence={binder.valuePence}>
   <Sheet kind="Day sheet" band={ENTRY_BAND.day}>
     <form method="post" action={actions.couples.saveDay} data-section="day">
       <input type="hidden" name="coupleId" value={id} />
