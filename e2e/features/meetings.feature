@@ -1,7 +1,7 @@
 Feature: Meetings with the couple sit on their wedding
   A wedding has any number of meetings: an initial consultation, follow-ups,
-  and a pre-wedding check-in about a month before the day. Each is a call, at
-  the studio or at the venue, with its own notes. Once a wedding is booked the
+  and a pre-wedding check-in about a month before the day. Each is a call or
+  at the venue, with its own notes. Once a wedding is booked the
   calendar reminds me when the check-in is due, but never books it for me.
 
   Background:
@@ -13,13 +13,13 @@ Feature: Meetings with the couple sit on their wedding
     When I add a meeting:
       | field    | value                |
       | What for | Initial consultation |
-      | How      | Studio               |
+      | How      | Call                 |
       | Date     | 2030-01-10           |
       | Time     | 14:00                |
       | Notes    | Peach and cream      |
     Then the wedding's meetings are:
       | meeting              | when                         |
-      | Initial consultation | Studio · 10 Jan 2030 · 14:00 |
+      | Initial consultation | Call · 10 Jan 2030 · 14:00   |
     And the next meeting offered is "Follow-up"
     And the calendar shows "Initial consultation: Ada & Ben wedding" on "2030-01-10"
 

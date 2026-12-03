@@ -50,7 +50,7 @@ export const PURPOSE_LABEL: Record<MeetingPurpose, string> = {
   check_in: "Pre-wedding check-in",
 };
 
-export const FORMAT_LABEL: Record<MeetingFormat, string> = { call: "Call", studio: "Studio", venue: "At the venue" };
+export const FORMAT_LABEL: Record<MeetingFormat, string> = { call: "Call", venue: "At the venue" };
 
 export const KIND_LABEL: Record<EntryKind, string> = {
   wedding: "Wedding",

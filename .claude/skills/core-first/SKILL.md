@@ -27,9 +27,11 @@ ADR 0003: `src/core` **computes** every status, amount, filter and suggestion th
 | `src/adapters/d1.ts` | The `Store` on D1 through Drizzle. A new table needs adding to `TABLES` in `src/app/store.ts`, and no adapter code |
 | `src/app/payments.ts` + `src/adapters/stand-in-stripe.ts` | The `Payments` port for sending Invoices through Stripe, and its stand-in until Stripe is connected (`src/lib/payments.ts` picks it). Pages ask `payments().standIn` to offer "Simulate payment" |
 | `src/actions/index.ts` | Astro Actions, one per form (ADR 0006): a schema for the fields, then one use case. Returns `{ to?, notice? }` |
-| `src/actions/fields.ts` | Schema fields that read posted values (`text`, `optional`, `required`, `pounds`, `date`, `optionalDate`, `choice`, `id`), each refusing with a sentence for the Florist. Tested in `fields.test.ts` |
+| `src/actions/fields.ts` | Schema fields that read posted values (`text`, `optional`, `richText`, `required`, `pounds`, `date`, `optionalDate`, `choice`, `id`), each refusing with a sentence for the Florist. Tested in `fields.test.ts` |
 | `src/middleware.ts` | Runs a posted form's action, then redirects (post, then redirect, then get) with `?notice=` or `?error=` |
 | `src/lib/format.ts` | Display only: `money(pence)`, dates, labels |
+| `src/lib/rich-text.ts` | Rich text (notes, section descriptions): `cleanRichText` on the way in, `richTextHtml` to show it. Only p, br, bold, italic, lists and links survive |
+| `src/components/app/ItemBox.astro` | The box around each of a record's repeated items (Meetings, Invoices, Time off, the day's own details, proposal Options and Fees) |
 | `src/pages/**` | Load the book with `loadBook(store())`, call core, render. Forms post to an action: `<form method="post" action={actions.area.name}>` |
 | `src/insights/` | Insights, a separate context (ADR 0004): it reads the book through core, and nothing outside it reads its Snapshots. Its own rules and tests live here, not in `src/core` |
 

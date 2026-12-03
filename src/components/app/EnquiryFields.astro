@@ -27,5 +27,5 @@ const pounds = (p: number | null | undefined) => (p != null ? (p / 100).toFixed(
     </select>
   </div>
   <div><label class="label" for="e-budget">Budget (£)</label><input class="field" id="e-budget" name="budget" inputmode="decimal" value={pounds(e?.budgetPence)} placeholder="If they mentioned one" /></div>
-  <div class="sm:col-span-2"><label class="label" for="e-notes">Notes</label><textarea class="field" id="e-notes" name="notes" rows="3" placeholder="Paste their message, or what they asked for">{e?.notes ?? ""}</textarea></div>
+  <div class="sm:col-span-2"><label class="label" for="e-notes">Notes</label><textarea class="field" id="e-notes" name="notes" rows="3" data-rich placeholder="Paste their message, or what they asked for">{e?.notes ?? ""}</textarea></div>
 </div>

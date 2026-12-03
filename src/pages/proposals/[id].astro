@@ -6,6 +6,7 @@ import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
 import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro";
+import ProposalFeeRow from "@/components/app/ProposalFeeRow.astro";
 import { loadBook } from "@/app";
 import { proposalTotals, sectionPrice, type ProposalSection } from "@/core";
 import { longDate, money } from "@/lib/format";
@@ -20,7 +21,8 @@ const client = book.clients.find((c) => c.id === wedding.clientId);
 const saved = proposal.sections;
 // A new proposal opens with one empty section to fill in.
 const sections: ProposalSection[] = saved.length ? saved : [{ title: "", description: "", options: [], chosen: null }];
-const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }, { label: "", pricePence: 0 }];
+// Saved fees, and one blank row to add another; "+ Add a fee" adds more.
+const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
@@ -60,12 +62,11 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         <p class="mt-2 text-xs text-muted-foreground" id="save-state" role="status" aria-live="polite"></p>
         <div class="mt-4 space-y-2">
           <h3 class="font-sans text-sm font-semibold">Fees</h3>
-          {fees.map((fee, i) => (
-            <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-              <div><label class="sr-only" for={`f${i}_label`}>Fee</label><input class="field" id={`f${i}_label`} name={`f${i}_label`} value={fee.label} placeholder={i === 0 ? "e.g. Travel" : i === 1 ? "e.g. Set-up and breakdown" : "Add a fee"} /></div>
-              <div><label class="sr-only" for={`f${i}_price`}>Amount (£)</label><input class="field num" id={`f${i}_price`} name={`f${i}_price`} inputmode="decimal" value={pounds(fee.pricePence)} placeholder="£" /></div>
-            </div>
-          ))}
+          <div class="space-y-2" id="fees">
+            {fees.map((fee, i) => <ProposalFeeRow f={i} label={fee.label} price={pounds(fee.pricePence)} />)}
+          </div>
+          <button type="button" id="add-fee" class="text-sm font-medium text-accent-foreground hover:underline">+ Add a fee</button>
+          <template id="fee-template"><ProposalFeeRow f="__F__" /></template>
           <div><label class="label" for="depositPercent">Deposit (%)</label><input class="field" id="depositPercent" name="depositPercent" inputmode="numeric" value={proposal.depositPercent} /></div>
         </div>
       </Panel>
@@ -94,7 +95,7 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
     (() => {
       const list = document.getElementById("sections");
       const fill = (id, s, o) => {
-        const html = document.getElementById(id).innerHTML.replaceAll("__S__", String(s)).replaceAll("__O__", String(o ?? 0));
+        const html = document.getElementById(id).innerHTML.replaceAll("__S__", String(s)).replaceAll("__O__", String(o ?? 0)).replaceAll("__F__", String(s));
         const t = document.createElement("template");
         t.innerHTML = html.trim();
         return t.content.firstElementChild;
@@ -103,6 +104,12 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         const el = fill("section-template", list.querySelectorAll("[data-section]").length);
         list.append(el);
         el.querySelector("input")?.focus();
+      });
+      const fees = document.getElementById("fees");
+      document.getElementById("add-fee").addEventListener("click", () => {
+        const row = fill("fee-template", fees.querySelectorAll("[data-fee]").length);
+        fees.append(row);
+        row.querySelector("input")?.focus();
       });
       // Removing a section hides it and marks it removed, keeping the numbering of the rest;
       // the next save leaves it out.

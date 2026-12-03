@@ -1,0 +1,11 @@
+---
+/**
+ * The box around one of a record's repeated items: a Meeting, an Invoice, Time off, one of the
+ * day's own details, or a proposal Option or Fee. A list of them stacks with `space-y-2`.
+ */
+import type { HTMLAttributes } from "astro/types";
+
+type Props = HTMLAttributes<"div"> & { as?: "div" | "li" };
+const { as: Tag = "div", class: className, ...rest } = Astro.props;
+---
+<Tag class:list={["rounded-lg border border-border bg-background/70 p-3", className]} {...rest}><slot /></Tag>

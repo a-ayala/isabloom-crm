@@ -3,6 +3,7 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Stat from "@/components/app/Stat.astro";
+import ItemBox from "@/components/app/ItemBox.astro";
 import VenueField from "@/components/app/VenueField.astro";
 import LostFields from "@/components/app/LostFields.astro";
 import Meetings from "@/components/wedding/Meetings.astro";
@@ -50,18 +51,6 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
       <span>{w.date ? longDate(w.date) : w.roughDate || "No date yet"}</span>
       {enquiry && <a href={`/enquiries/${enquiry.id}`} class="hover:text-foreground hover:underline">From the enquiry</a>}
     </div>
-    {lost ? (
-      <form method="post" action={actions.weddings.reopen}>
-        <input type="hidden" name="weddingId" value={id} />
-        <Button type="submit" variant="outline">Reopen</Button>
-      </form>
-    ) : (
-      <form method="post" action={actions.weddings.stage} class="flex w-full items-end gap-2 sm:w-auto">
-        <input type="hidden" name="weddingId" value={id} />
-        <div class="flex-1"><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{STAGES.map((s) => <option value={s} selected={s === w.stage}>{STAGE_LABEL[s]}</option>)}</select></div>
-        <Button type="submit" variant="outline">Move</Button>
-      </form>
-    )}
   </PageHeader>
 
   {prompt && (
@@ -82,7 +71,7 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
     {gap ? <Stat label={gap > 0 ? "Unbilled" : "Over"} value={money(Math.abs(gap))} note={gap > 0 ? "The proposal grew after the final balance" : "The proposal shrank after the final balance"} /> : <Stat label="Outstanding" value={money(money_.outstandingPence)} />}
   </div>
 
-  <div class="mx-auto max-w-4xl space-y-4">
+  <div class="space-y-4">
     <Panel title="Details">
       <form method="post" action={actions.weddings.save} class="grid gap-3 sm:grid-cols-2" data-section="details">
         <input type="hidden" name="weddingId" value={id} />
@@ -91,9 +80,26 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
         <div><label class="label" for="w-roughDate">Or roughly</label><input class="field" id="w-roughDate" name="roughDate" value={w.roughDate ?? ""} placeholder="e.g. summer 2028" /></div>
         <VenueField id="w-venue" venues={book.venues} value={w.venue} />
         <div><label class="label" for="w-budget">Their budget (£)</label><input class="field" id="w-budget" name="budget" inputmode="decimal" value={pounds(w.budgetPence)} /></div>
-        <div class="sm:col-span-2"><label class="label" for="w-notes">Notes</label><textarea class="field" id="w-notes" name="notes" rows="3">{w.notes ?? ""}</textarea></div>
+        <div class="sm:col-span-2"><label class="label" for="w-notes">Notes</label><textarea class="field" id="w-notes" name="notes" rows="3" data-rich>{w.notes ?? ""}</textarea></div>
         <div><Button type="submit" variant="outline">Save details</Button></div>
       </form>
+    </Panel>
+
+    <Panel title="Actions">
+      {lost ? (
+        <form method="post" action={actions.weddings.reopen} class="flex flex-wrap items-center justify-between gap-3">
+          <input type="hidden" name="weddingId" value={id} />
+          <p class="text-sm text-muted-foreground">Reopening puts it back at {STAGE_LABEL[w.stage]}.</p>
+          <Button type="submit" variant="outline">Reopen</Button>
+        </form>
+      ) : (
+        <form method="post" action={actions.weddings.stage} class="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="weddingId" value={id} />
+          <div class="w-full sm:w-56"><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{STAGES.map((s) => <option value={s} selected={s === w.stage}>{STAGE_LABEL[s]}</option>)}</select></div>
+          <Button type="submit" variant="outline">Move</Button>
+          <p class="w-full text-xs text-muted-foreground">Move it yourself at any time, in either direction.</p>
+        </form>
+      )}
     </Panel>
 
     <Panel title="Meetings" note={meetings.length ? `${meetings.length}` : "None yet"}>
@@ -129,15 +135,15 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
           <legend class="label">Your own details</legend>
           <div class="grid gap-2">
             {customRows.map((r, i) => (
-              <div class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+              <ItemBox class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
                 <input class="field" name={`cd${i}_label`} value={r.label} placeholder="Label, e.g. Florist access" aria-label={`Detail ${i + 1} label`} />
                 <input class="field" name={`cd${i}_value`} value={r.value} aria-label={`Detail ${i + 1} value`} />
-              </div>
+              </ItemBox>
             ))}
           </div>
           <p class="mt-1 text-xs text-muted-foreground">Add anything this day needs. Save to get more rows.</p>
         </fieldset>
-        <div class="sm:col-span-2"><label class="label" for="d-dayNotes">Day notes</label><textarea class="field" id="d-dayNotes" name="dayNotes" rows="3" placeholder="Parking, access, the planner, anything else">{w.dayNotes ?? ""}</textarea></div>
+        <div class="sm:col-span-2"><label class="label" for="d-dayNotes">Day notes</label><textarea class="field" id="d-dayNotes" name="dayNotes" rows="3" data-rich placeholder="Parking, access, the planner, anything else">{w.dayNotes ?? ""}</textarea></div>
         <div><Button type="submit" variant="outline">Save the day</Button></div>
       </form>
     </Panel>

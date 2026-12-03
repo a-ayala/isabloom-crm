@@ -1,3 +1,4 @@
+import { cleanRichText } from "@/lib/rich-text";
 import { refuse, type ProposalFee, type ProposalOption, type ProposalSection } from "@/core";
 import { posted as str } from "./fields";
 
@@ -31,7 +32,7 @@ export function readProposalForm(f: FormData): { sections: ProposalSection[]; fe
       if (chosenField === String(j)) chosen = options.length;
       options.push({ label: label || "Option", description: str(f, `s${i}_o${j}_desc`), pricePence: price });
     }
-    const description = str(f, `s${i}_desc`);
+    const description = cleanRichText(str(f, `s${i}_desc`)) ?? "";
     if (!title && !description) continue;
     sections.push({ title: title || "Untitled section", description, options, chosen: options.length > 1 ? chosen : null });
     postedAt.push(i);
