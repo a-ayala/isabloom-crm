@@ -62,7 +62,7 @@ Staging Worker (`isabloom-crm-staging`):
 
 Staging setup (once):
 
-1. Create the D1 database: **Storage & Databases > D1 > Create**, named `isabloom-crm-staging`. Copy its ID (shown on the database's page, or by `npx wrangler d1 list`) into `env.staging` in `wrangler.jsonc` in place of `REPLACE_WITH_STAGING_D1_ID`, and push that to `staging`. Until then every staging deploy fails at the migrations step.
+1. Create the D1 database: **Storage & Databases > D1 > Create**, named `isabloom-crm-staging`. Its ID is in `env.staging` in `wrangler.jsonc` (find it on the database's page, or with `npx wrangler d1 list`).
 2. Create the Worker: **Workers & Pages > Create > Import a repository**, pick `a-ayala/isabloom-crm`, name it `isabloom-crm-staging`, and use the staging settings above.
 3. Set its variables under **Settings > Variables and Secrets**, as for the live Worker (for now, `AUTH_MODE` = `open`).
 4. Load sample data from the staging Settings page.

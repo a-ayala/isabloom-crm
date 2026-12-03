@@ -32,8 +32,6 @@
   // deployed with `npm run deploy:staging`.
   // Bindings are not inherited by environments, so D1 is declared again here.
   // Routes are inherited, so staging must name its own domain or it would claim live's.
-  // database_id must be the real ID of the isabloom-crm-staging D1 (`npx wrangler d1 list`);
-  // until it is, `npm run deploy:staging` fails and the staging Worker is never deployed.
   "env": {
     "staging": {
       "name": "isabloom-crm-staging",
@@ -43,7 +41,7 @@
         {
           "binding": "DB",
           "database_name": "isabloom-crm-staging",
-          "database_id": "REPLACE_WITH_STAGING_D1_ID",
+          "database_id": "ffbe530e-b698-4fb6-9230-1b91a1c26818",
           "migrations_dir": "migrations"
         }
       ]
