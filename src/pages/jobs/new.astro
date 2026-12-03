@@ -4,52 +4,58 @@ import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import VenueField from "@/components/app/VenueField.astro";
 import { Button } from "@/components/ui/button";
-import { addDays, type JobType } from "@/core";
+import { addDays, JOB_TYPES, KINDS, type JobType } from "@/core";
 import { createClient, createJob, loadAll } from "@/lib/data";
 import { TYPE_LABEL, today } from "@/lib/format";
 import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 
-const TYPES = ["wedding", "contract", "event", "order"] as const;
 const res = await handlePost(Astro, async (f) => {
-  const type = oneOf(f, "type", TYPES) ?? fail("Choose a job type.");
+  const type = oneOf(f, "type", JOB_TYPES) ?? fail("Choose a job type.");
   let clientId = str(f, "clientId");
   if (!clientId) {
     const name = str(f, "newClient") || fail("Choose a client or type a new client's name.");
     clientId = (await createClient({ name, kind: type === "wedding" ? "couple" : type === "order" ? "individual" : "business" })).id;
   }
-  const title = str(f, "title") || fail("Give the job a title.");
-  const date = isoDate(f, "date") ?? fail("Pick a date.");
-  const amount = pence(f, "amount");
-  const base = { clientId, type, title, venue: optional(f, "venue"), budgetPence: pence(f, "budget"), notes: optional(f, "notes") };
-  const job =
-    type === "contract"
-      ? await createJob({
-          ...base,
-          startDate: date,
-          everyDays: Number(oneOf(f, "everyWeeks", ["1", "2", "4"] as const) ?? fail("Choose how often the contract visits.")) * 7,
-          perVisitPence: amount ?? fail("Enter the price per visit."),
-          billing: oneOf(f, "billing", ["monthly", "per_visit"] as const) ?? "monthly",
-        })
-      : await createJob({ ...base, date, valuePence: amount });
+  const job = await createJob({
+    clientId,
+    contractId: optional(f, "contractId"),
+    type,
+    title: str(f, "title"),
+    date: isoDate(f, "date") ?? fail("Pick a date."),
+    venue: optional(f, "venue"),
+    budgetPence: pence(f, "budget"),
+    notes: optional(f, "notes"),
+    ...(KINDS[type].priceTyped ? { valuePence: pence(f, "value") } : {}),
+  });
   return { to: `/jobs/${job.id}`, notice: `${TYPE_LABEL[type]} created.` };
 });
 if (res) return res;
 
 const book = await loadAll();
-const preType = (Astro.url.searchParams.get("type") as JobType | null) ?? "wedding";
-const preClient = Astro.url.searchParams.get("client") ?? "";
+const contract = book.contracts.find((k) => k.id === Astro.url.searchParams.get("contract"));
+// A Contract's own Jobs are its extras: Events or One-off orders for the same Client.
+const types = contract ? JOB_TYPES.filter((t) => t !== "wedding") : JOB_TYPES;
+const rawType = Astro.url.searchParams.get("type") as JobType | null;
+const preType = rawType && types.includes(rawType) ? rawType : types[0]!;
+const preClient = contract?.clientId ?? Astro.url.searchParams.get("client") ?? "";
+const clients = contract ? book.clients.filter((c) => c.id === contract.clientId) : book.clients;
 ---
 <AppLayout title="New job">
-  <PageHeader title="New job" subtitle="Weddings, contracts and events start at the first stage of their pipeline." back={{ href: "/jobs", label: "Jobs" }} />
+  <PageHeader
+    title={contract ? `New job for ${contract.title}` : "New job"}
+    subtitle={contract ? "An extra on top of the usual visits, such as a Christmas display. It is quoted and invoiced on its own." : "A wedding, an event or a one-off order. Weddings and events start at the first stage of their pipeline."}
+    back={contract ? { href: `/contracts/${contract.id}`, label: contract.title } : { href: "/jobs", label: "Jobs" }}
+  />
   <Panel class="max-w-2xl">
-    <form method="post" class="grid gap-4 sm:grid-cols-2">
+    <form method="post" class="grid gap-4 sm:grid-cols-2" data-new-job>
+      {contract && <input type="hidden" name="contractId" value={contract.id} />}
       <fieldset class="sm:col-span-2">
         <legend class="label">Type</legend>
         <div class="flex flex-wrap gap-2">
-          {TYPES.map((t) => (
+          {types.map((t) => (
             <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground">
-              <input type="radio" name="type" value={t} checked={t === preType} class="sr-only peer" data-type-radio />{TYPE_LABEL[t]}
+              <input type="radio" name="type" value={t} checked={t === preType} class="sr-only peer" data-type-radio data-price-typed={KINDS[t].priceTyped ? "1" : undefined} />{TYPE_LABEL[t]}
             </label>
           ))}
         </div>
@@ -57,47 +63,55 @@ const preClient = Astro.url.searchParams.get("client") ?? "";
       <div>
         <label class="label" for="clientId">Client</label>
         <select class="field" id="clientId" name="clientId">
-          <option value="">New client…</option>
-          {book.clients.map((c) => <option value={c.id} selected={c.id === preClient}>{c.name}</option>)}
+          {!contract && <option value="">New client…</option>}
+          {clients.map((c) => <option value={c.id} selected={c.id === preClient}>{c.name}</option>)}
         </select>
       </div>
       <div data-new-client><label class="label" for="newClient">New client's name</label><input class="field" id="newClient" name="newClient" placeholder="e.g. Harriet Hart" /></div>
-      <div class="sm:col-span-2"><label class="label" for="title">Job title</label><input class="field" id="title" name="title" required placeholder="e.g. Hart wedding" /></div>
-      <div><label class="label" for="date">Date <span class="font-normal text-muted-foreground">(first visit for contracts)</span></label><input class="field" id="date" name="date" type="date" required value={addDays(today(), 30)} /></div>
-      <VenueField id="venue" venues={book.venues} />
-      <div><label class="label" for="amount">Value, or price per visit (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" placeholder="e.g. 3,500" /></div>
+      <div class="sm:col-span-2">
+        <label class="label" for="title">Job title</label>
+        <input class="field" id="title" name="title" placeholder="The client's name and the kind of job" />
+      </div>
+      <div><label class="label" for="date">Date</label><input class="field" id="date" name="date" type="date" required value={addDays(today(), 30)} /></div>
+      <VenueField id="venue" venues={book.venues} value={contract?.venue ?? null} />
       <div><label class="label" for="budget">Client's budget (£)</label><input class="field" id="budget" name="budget" inputmode="decimal" placeholder="What they said they'd spend" /></div>
-      <div data-contract-only>
-        <label class="label" for="everyWeeks">Contract: every</label>
-        <select class="field" id="everyWeeks" name="everyWeeks"><option value="1">week</option><option value="2" selected>2 weeks</option><option value="4">4 weeks</option></select>
-      </div>
-      <div data-contract-only>
-        <label class="label" for="billing">Contract billing</label>
-        <select class="field" id="billing" name="billing"><option value="monthly">Monthly</option><option value="per_visit">Per visit</option></select>
-      </div>
-      <div class="sm:col-span-2"><label class="label" for="notes">Notes</label><textarea class="field" id="notes" name="notes" rows="3" placeholder="e.g. arrive 08:00, side gate"></textarea></div>
+      <div data-price-typed-only><label class="label" for="value">Value (£)</label><input class="field" id="value" name="value" inputmode="decimal" placeholder="e.g. 85" /></div>
+      <p class="sm:col-span-2 text-xs text-muted-foreground" data-offer-note>The value is set when its proposal or quote is accepted.</p>
+      <div class="sm:col-span-2"><label class="label" for="notes">Notes</label><textarea class="field" id="notes" name="notes" rows="3" placeholder="What they asked for, how they found you"></textarea></div>
       <div class="sm:col-span-2"><Button type="submit">Create job</Button></div>
     </form>
   </Panel>
   <script>
-    const sync = () => {
-      const t = document.querySelector<HTMLInputElement>("[data-type-radio]:checked")?.value;
-      document.querySelectorAll<HTMLElement>("[data-contract-only]").forEach((el) => (el.hidden = t !== "contract"));
-    };
-    document.querySelectorAll("[data-type-radio]").forEach((r) => r.addEventListener("change", sync));
-    sync();
-
-    // The new client's name is only asked for when "New client…" is chosen.
-    const client = document.querySelector<HTMLElement & { value: string }>("#clientId")!;
-    const newClient = document.querySelector<HTMLElement>("[data-new-client]")!;
+    import { defaultTitle, type JobType } from "@/core/kinds";
+    type Field = HTMLElement & { value: string; required: boolean; disabled: boolean };
+    const form = document.querySelector<HTMLElement>("[data-new-job]")!;
+    const client = form.querySelector<Field>("#clientId")!;
+    const newClient = form.querySelector<HTMLElement>("[data-new-client]")!;
     const newClientName = newClient.querySelector("input")!;
-    const syncClient = () => {
+    const title = form.querySelector<Field>("#title")!;
+    const checkedType = () => form.querySelector<HTMLElement & { value: string }>("[data-type-radio]:checked");
+
+    // The title starts as the client's name and the kind of job, kept in step until the Florist types their own.
+    let titleTyped = false;
+    title.addEventListener("input", () => (titleTyped = title.value.trim() !== ""));
+    const clientName = () =>
+      client.value === "" ? newClientName.value.trim() : (client.querySelector<HTMLElement>(`option[value="${client.value}"]`)?.textContent ?? "");
+
+    const sync = () => {
+      const type = checkedType();
+      const priced = type?.dataset.priceTyped === "1";
+      form.querySelector<HTMLElement>("[data-price-typed-only]")!.hidden = !priced;
+      form.querySelector<HTMLElement>("[data-offer-note]")!.hidden = priced;
       const isNew = client.value === "";
       newClient.hidden = !isNew;
       newClientName.required = isNew;
       newClientName.disabled = !isNew;
+      const name = clientName();
+      if (!titleTyped) title.value = name && type ? defaultTitle(name, type.value as JobType) : "";
     };
-    client.addEventListener("change", syncClient);
-    syncClient();
+    form.querySelectorAll("[data-type-radio]").forEach((r) => r.addEventListener("change", sync));
+    client.addEventListener("change", sync);
+    newClientName.addEventListener("input", sync);
+    sync();
   </script>
 </AppLayout>

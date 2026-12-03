@@ -1,7 +1,8 @@
 Feature: Contracts visit on a schedule that can be paused or moved
-  A contract supplies flowers every few weeks. Single visits can be skipped
-  or moved, for example while the Florist is on holiday, and a contract can
-  be paused for a stretch of dates.
+  A contract is an agreement to supply flowers every few weeks. Single visits
+  can be skipped or moved, for example while the Florist is on holiday, and a
+  contract can be paused for a stretch of dates. Extras, such as a Christmas
+  display, are jobs of their own added to the contract.
 
   Background:
     Given the studio book is empty
@@ -63,7 +64,7 @@ Feature: Contracts visit on a schedule that can be paused or moved
   Scenario: Finished months are ready to invoice, priced per visit, and offered once
     Given a contract "Bar flowers" for "The Copper Kettle" starting "2020-03-05" every "1 week" at "50" per visit
     And I move the job to "Active"
-    And I save the job details with:
+    And I save the contract terms with:
       | field | value      |
       | Ends  | 2020-04-30 |
     Then "Visits in 2020-03 (4)" is ready to invoice for "£200.00"
@@ -75,3 +76,17 @@ Feature: Contracts visit on a schedule that can be paused or moved
 
   Scenario: A contract's stages use Quoted
     Then the job's stages are "Enquiry, Quoted, Active, Ended"
+
+  Scenario: An extra job is added to the contract and invoiced on its own
+    Given an event "Christmas display" on "2030-12-01" added to the contract
+    Then the job shows "Part of Lobby flowers"
+    And the suggested invoice is a "One-off" with no amount filled in
+    When I open the contract
+    Then the page shows "Christmas display"
+
+  Scenario: Accepting a quote sets the price per visit
+    When I quote:
+      | line                   | price |
+      | Lobby flowers, a visit | 210   |
+    And I save the quote as "Accepted"
+    Then the job's "Per visit" is "£210.00"

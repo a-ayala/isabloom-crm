@@ -1,0 +1,36 @@
+---
+import { Button } from "@/components/ui/button";
+import { LOST_REASONS, type JobActions } from "@/core";
+
+/** Moves a Job or Contract through its Pipeline, marks it lost, or reopens it, as the business logic allows. */
+interface Props {
+  actions: JobActions;
+  stage: string | null;
+  statusText: string;
+}
+const { actions, stage, statusText } = Astro.props;
+---
+{actions.canReopen ? (
+  <form method="post" class="flex items-center gap-3">
+    <input type="hidden" name="intent" value="reopen" />
+    <span class="rounded-full bg-muted px-3 py-1.5 text-sm">{statusText}</span>
+    <Button type="submit" variant="outline">Reopen</Button>
+  </form>
+) : actions.stages ? (
+  <div class="flex flex-wrap items-end gap-2">
+    <form method="post" class="flex items-end gap-2">
+      <input type="hidden" name="intent" value="stage" />
+      <div><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{actions.stages.map((s) => <option selected={s === stage}>{s}</option>)}</select></div>
+      <Button type="submit" variant="outline">Move</Button>
+    </form>
+    {actions.canMarkLost && (
+      <form method="post" class="flex items-end gap-2">
+        <input type="hidden" name="intent" value="lost" />
+        <div><label class="label" for="reason">Lost because</label><select class="field" id="reason" name="reason">{Object.entries(LOST_REASONS).map(([k, label]) => <option value={k}>{label}</option>)}</select></div>
+        <Button type="submit" variant="ghost">Mark lost</Button>
+      </form>
+    )}
+  </div>
+) : (
+  <span class="rounded-full bg-muted px-3 py-1.5 text-sm">No pipeline · {statusText}</span>
+)}

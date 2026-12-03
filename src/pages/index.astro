@@ -14,7 +14,11 @@ import { sampleDataHere } from "@/lib/environment";
 
 const today = getToday();
 const book = await loadAll();
-const jobById = new Map(book.jobs.map((j) => [j.id, j]));
+// An Invoice is a Job's or a Contract's; this is the work it belongs to and where to find it.
+const workOf = (i: { jobId: string | null; contractId: string | null }) => {
+  const work = i.jobId ? book.jobs.find((j) => j.id === i.jobId) : book.contracts.find((k) => k.id === i.contractId);
+  return { clientId: work?.clientId ?? "", href: i.jobId ? `/jobs/${i.jobId}` : `/contracts/${i.contractId}` };
+};
 const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
 
 // Every figure on this page comes from the business logic; the page only lays it out.
@@ -23,6 +27,8 @@ const awaiting = summary.unpaid.invoices;
 const next14 = comingUp(
   {
     jobs: book.jobs,
+    contracts: book.contracts,
+    timeOff: book.timeOff,
     consultations: book.consultations.map((c) => ({ ...c, title: `${c.title}, ${clientName(c.clientId)}` })),
   },
   today,
@@ -62,7 +68,7 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
             <ul class="divide-y divide-border">
               {upcoming.map((e) => (
                 <li>
-                  <a href={e.jobId ? `/jobs/${e.jobId}` : "/calendar"} class="flex gap-3 py-2.5 hover:bg-muted/60 rounded-md px-1">
+                  <a href={e.jobId ? `/jobs/${e.jobId}` : e.contractId ? `/contracts/${e.contractId}` : "/calendar"} class="flex gap-3 py-2.5 hover:bg-muted/60 rounded-md px-1">
                     <span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span>
                     <span class:list={["mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span>
                     <span class="text-sm">{e.title}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span>
@@ -79,7 +85,7 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
             <ul class="divide-y divide-border">
               {awaiting.map((i) => (
                 <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <a href={`/jobs/${i.jobId}`} class="hover:underline">{clientName(jobById.get(i.jobId)?.clientId ?? "")} <span class="text-muted-foreground">{i.number}</span></a>
+                  <a href={workOf(i).href} class="hover:underline">{clientName(workOf(i).clientId)} <span class="text-muted-foreground">{i.number}</span></a>
                   <span class="flex items-center gap-2"><span class="num">{money(i.amountPence)}</span><StatusBadge status={invoiceState(i, today)} /></span>
                 </li>
               ))}

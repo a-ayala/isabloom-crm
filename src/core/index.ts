@@ -2,6 +2,8 @@ export { Refusal, refuse } from "./refusal";
 export type { IsoDate } from "./dates";
 export { addDays, addMonths } from "./dates";
 export { venueKey, venueName } from "./venue";
+export { aKind, defaultTitle, JOB_TYPES, KINDS, type KindRules, type WorkKind } from "./kinds";
+export { checkQuoteRemovable, QUOTE_CHOICES, QUOTE_STATUSES, quoteStatusChange, quoteTotal, type QuoteChoice, type QuoteLine, type QuoteStatus } from "./quote";
 export {
   checkSchedule,
   checkVisitMove,
@@ -47,10 +49,13 @@ export {
 } from "./pipeline";
 export {
   calendarEntries,
+  checkTimeOff,
   comingUp,
   monthGrid,
   CHECKIN_MONTHS_BEFORE,
   type CalendarConsultation,
+  type CalendarContract,
+  type TimeOff,
   type CalendarEntry,
   type CalendarJob,
   type EntryKind,
@@ -86,6 +91,6 @@ export {
 } from "./invoice";
 export { businessSummary, type BusinessSummary, type SummaryInvoice, type SummaryJob } from "./summary";
 export { CONSULTATION_MODES, newConsultation, parseClockTime, type ConsultationMode } from "./consultation";
-export { dayPlanTimes } from "./day-plan";
-export { checkNewInvoice, checkTakesProposal, jobActions, type JobActions } from "./actions";
+export { deliveryTime } from "./day-plan";
+export { checkContractJob, checkNewInvoice, checkPriceTyped, checkTakesProposal, checkTakesQuote, jobActions, type JobActions } from "./actions";
 export { checkArchive, withoutArchived } from "./archive";

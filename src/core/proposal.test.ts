@@ -38,8 +38,8 @@ describe("proposal totals", () => {
   });
 
   it("sets a job value from the total so far when accepted, leaving undecided sections out", () => {
-    expect(valueOnSave("sent", "accepted", "wedding", { sections: [bouquet, arch], fees: [], depositPercent: 10 })).toBe(60000);
-    expect(valueOnSave("draft", "accepted", "event", { sections: [{ ...bouquet, chosen: 0 }], fees, depositPercent: 10 })).toBe(31500);
+    expect(valueOnSave("sent", "accepted", { sections: [bouquet, arch], fees: [], depositPercent: 10 })).toBe(60000);
+    expect(valueOnSave("draft", "accepted", { sections: [{ ...bouquet, chosen: 0 }], fees, depositPercent: 10 })).toBe(31500);
   });
 
   it("refuses a deposit outside 0 to 100%", () => {
@@ -60,13 +60,12 @@ describe("job value on saving a proposal", () => {
   const p = { sections: [arch], fees: [], depositPercent: 10 };
 
   it("sets the value only on the save that accepts it, so a later edit or a value typed by hand is kept", () => {
-    expect(valueOnSave("accepted", "accepted", "wedding", p)).toBeNull();
-    expect(valueOnSave("sent", "sent", "wedding", p)).toBeNull();
+    expect(valueOnSave("accepted", "accepted", p)).toBeNull();
+    expect(valueOnSave("sent", "sent", p)).toBeNull();
   });
 
-  it("leaves a contract's price on its schedule, and skips a total of nothing", () => {
-    expect(valueOnSave("sent", "accepted", "contract", p)).toBeNull();
-    expect(valueOnSave("sent", "accepted", "wedding", { sections: [palette], fees: [], depositPercent: 10 })).toBeNull();
+  it("skips a total of nothing", () => {
+    expect(valueOnSave("sent", "accepted", { sections: [palette], fees: [], depositPercent: 10 })).toBeNull();
   });
 });
 

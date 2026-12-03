@@ -1,6 +1,6 @@
 # Isabloom CRM
 
-The back office for Isabloom, a one-person floristry business that does weddings, recurring contracts and events. It tracks clients, the jobs done for them, and the money each job earns.
+The back office for Isabloom, a one-person floristry business that does weddings, recurring contracts and events. It tracks clients, the jobs and contracts done for them, and the money each earns.
 
 ## People
 
@@ -15,22 +15,30 @@ _Avoid_: Admin, staff, user
 ## Work
 
 **Job**:
-A single piece of paid work delivered to a Client. Every Wedding, Contract, Event and One-off order is a Job, and revenue is always counted per Job.
+One dated piece of paid work for a Client: a Wedding, an Event or a One-off order. A Job can belong to a Contract, as an extra on top of its Visits. Revenue is counted per Job and per Contract.
 _Avoid_: Booking, order, project, deal
 
+**Work**:
+A Job or a Contract, when a rule applies to both: each has its own Pipeline, Quotes, Invoices and Consultations.
+_Avoid_: Engagement
+
 **Venue**:
-A place the Florist delivers to or works at, such as a hotel, church or barn. A Job has at most one. Each Venue is typed once and then offered as the Florist types it again; "The Grove Hotel" and "grove hotel" are the same Venue.
+A place the Florist delivers to or works at, such as a hotel, church or barn. A Job or Contract has at most one. Each Venue is typed once and then offered as the Florist types it again; "The Grove Hotel" and "grove hotel" are the same Venue.
 _Avoid_: Location, address, site (when meaning the record)
 
 **Budget**:
-What the Client said they want to spend on a Job, noted at the start. It is not the Job value, which is what was agreed, nor the Proposal total.
+What the Client said they want to spend on a Job, noted at the enquiry. It is not the Job's Value, which is what was agreed, nor the Proposal total.
 _Avoid_: Price, quote
+
+**Value**:
+What a Job is agreed to be worth. A Wedding's comes from its accepted Proposal and an Event's from its accepted Quote; neither is typed. A One-off order's can be typed, or set by a Quote.
+_Avoid_: Price, total (when meaning the agreed amount)
 
 **Wedding**:
 A Job for a couple's wedding day, usually preceded by a Consultation and a Proposal and billed as a Deposit then a Final balance.
 
 **Contract**:
-A Job where Isabloom supplies flowers to a Client on a repeating Schedule, such as every two weeks on a Thursday.
+An agreement with a Client for recurring Visits on a Schedule, such as every two weeks on a Thursday, at a price per Visit. The price is typed or set by an accepted Quote. Extras quoted on top, such as a Christmas display, are Jobs of their own (Events or One-off orders) that belong to the Contract and are invoiced on their own. A Contract is not a Job.
 _Avoid_: Subscription, retainer
 
 **Schedule**:
@@ -53,7 +61,7 @@ A single small Job, such as a bouquet or sympathy wreath, with no Pipeline.
 _Avoid_: Order (on its own), sale
 
 **Pipeline**:
-The ordered list of Stages a type of Job moves through. Each Job type has its own Pipeline or none. A Job can move back a Stage, such as from Proposal to Consultation when a Proposal needs refining.
+The ordered list of Stages a kind of Work moves through. Each kind has its own Pipeline or none. A Job can move back a Stage, such as from Proposal to Consultation when a Proposal needs refining.
 Wedding: Enquiry, Consultation, Proposal, Deposit taken & booked, Final details, Done.
 Contract: Enquiry, Quoted, Active, Ended.
 Event: Enquiry, Quoted, Booked, Done.
@@ -69,7 +77,7 @@ The outcome of a Job that will not go ahead, reachable from any Stage before the
 _Avoid_: Cancelled, dead, closed
 
 **Archived**:
-A Client or Job put away for good, such as a duplicate, a test or a mistake. It and everything that belongs to it (Proposal, Invoices, Day plan, Consultations) are left out of every list, total and the calendar; an archived Client takes all their Jobs with them. Only allowed while none of its Invoices still counts, so totals stay true. Restored from Settings. Unlike Lost, it says nothing about the work.
+A Client, Contract or Job put away, such as finished work, a duplicate or a test. It and everything that belongs to it (Proposal, Quotes, Details, Consultations) leave every list and the calendar; an archived Client takes their Contracts and Jobs with them, and an archived Contract takes its Jobs. Paid Invoices stay in the money totals. Only allowed once nothing is outstanding: no draft Invoices, and no sent ones still unpaid. Restored from the Archive page. Unlike Lost, it says nothing about the work.
 _Avoid_: Deleted, hidden
 
 **Booked**:
@@ -79,21 +87,29 @@ _Avoid_: Confirmed, secured
 **Final details**:
 The Wedding Stage in the weeks before the day when final numbers are agreed and the Final balance is invoiced. It starts with the Pre-wedding check-in.
 
-**Day plan**:
-The practical plan for a Wedding or Event day: delivery, set-up (from and until) and breakdown times of day, the on-site contact, access, hire items going out, and any freelancers helping.
-_Avoid_: Run sheet, schedule (which belongs to Contracts)
+**Details**:
+Everything known about a Job, filled in as it comes, in the order it usually arrives: the Enquiry (date, Venue, Budget, notes), then its Consultations, then the day. The day part, for Weddings and Events, is the delivery and arrival time, the on-site contact, access, hire items going out, and any freelancers helping. Collection is always the next day, so it has no time of its own.
+_Avoid_: Day plan, run sheet, schedule (which belongs to Contracts)
 
 **Pre-wedding check-in**:
 A calendar entry one month before a Booked Wedding to confirm its final details. A Booked Wedding has two calendar entries: the check-in and the day itself.
 _Avoid_: Final meeting
 
 **Consultation**:
-A conversation with a Client, usually before a Proposal, held in person, by video call, or over email. Only in-person and video Consultations have a slot in the calendar.
+A dated conversation with a Client about a Job or Contract, held in person or by video call, usually before a Proposal or Quote. It is on the calendar. Talk over email is not a Consultation.
 _Avoid_: Meeting, call, appointment
 
+**Time off**:
+Days the Florist blocks out, such as a holiday. Shown on the calendar for planning; work can still be booked on them, as a freelancer may cover it.
+_Avoid_: Holiday (as the record), unavailable
+
 **Proposal**:
-A designed document sent to a Client describing the flowers and price for a Job. A Job has one Proposal, revised in place until it is accepted. It opens with a headline (names, date, venue), then custom Sections, then Fees, the total and the suggested Deposit. Accepting it sets the Job's value to its total so far, as a rough guide. The Canva design may be edited afterwards, so the two can differ.
+A designed document sent to a couple describing the flowers and price for their Wedding. Only Weddings have one, revised in place until it is accepted. It opens with a headline (names, date, venue), then custom Sections, then Fees, the total and the suggested Deposit. Accepting it sets the Wedding's Value to its total. The Canva design may be edited afterwards, so the two can differ.
 _Avoid_: Quote, estimate
+
+**Quote**:
+A priced list of lines offered for an Event, One-off order or Contract. Work can have several over time. Accepting one sets the price (a Job's Value, a Contract's price per Visit) to its total, and the Quote accepted before it becomes Replaced. The accepted Quote can't be removed.
+_Avoid_: Estimate, proposal
 
 **Section**:
 A titled part of a Proposal with a description and up to several priced Options, such as a Bridal bouquet offered as Large or Extra large. A Section with no Options only describes, such as the palette.
@@ -110,7 +126,7 @@ _Avoid_: Extra, surcharge
 ## Money
 
 **Invoice**:
-A request for payment for one Job, sent through Stripe and marked paid by the Florist. A Job can have several Invoices as it changes over time. The CRM's money figures are a rough guide; Stripe holds the exact record.
+A request for payment for one Job, or for a Contract's Visits, sent through Stripe and marked paid by the Florist. Each can have several Invoices as it changes over time. A Job that belongs to a Contract is invoiced on its own. The CRM's money figures are a rough guide; Stripe holds the exact record.
 _Avoid_: Bill
 
 **Unpaid**:
@@ -125,7 +141,7 @@ The Invoice for a Wedding's value less every Deposit already invoiced.
 _Avoid_: Balance due, remainder
 
 **Revenue**:
-The sum of paid Invoices for a Job. Invoiced and outstanding amounts are reported beside it.
+The sum of paid Invoices for a Job or Contract. Invoiced and outstanding amounts are reported beside it.
 _Avoid_: Income, sales
 
 **Buy list**:
@@ -137,7 +153,7 @@ _Avoid_: Shopping list, purchase order
 A separate context. It reads the book above but nothing above reads or depends on it. Its terms don't leak into Jobs or Money.
 
 **Snapshot**:
-The facts about one booked Wedding on one day, stored as versioned JSON: Budget against Proposal total and Job value, the Proposal's Sections, money paid, and how long each step took. Taken weekly from when the Deposit is taken until a week after the day.
+The facts about one booked Wedding on one day, stored as versioned JSON: Budget against Proposal total and Value, the Proposal's Sections, money paid, and how long each step took. Taken weekly from when the Deposit is taken until a week after the day.
 _Avoid_: Report, metric
 
 **Insight**:

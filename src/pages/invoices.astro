@@ -24,15 +24,17 @@ const filter: Filter = raw && filters.includes(raw) ? raw : "all";
 const book = await loadAll();
 const list = byInvoiceNumber(book.invoices.filter((i) => inInvoiceView(i, filter, t)), "newest first");
 const total = liveTotalPence(list);
-const ctx = (jobId: string) => {
-  const j = book.jobs.find((x) => x.id === jobId);
-  const c = j && book.clients.find((x) => x.id === j.clientId);
-  return j ? `${c?.name ?? "Unknown client"} · ${TYPE_LABEL[j.type]}: ${j.title}` : "";
+// Paid Invoices of archived work stay in the totals, so their work may not be in the book.
+const ctx = (i: { jobId: string | null; contractId: string | null }) => {
+  const work = i.jobId ? book.jobs.find((x) => x.id === i.jobId) : book.contracts.find((x) => x.id === i.contractId);
+  if (!work) return { text: "Archived", href: "/archive" };
+  const c = book.clients.find((x) => x.id === work.clientId);
+  return { text: `${c?.name ?? "Unknown client"} · ${TYPE_LABEL[work.type]}: ${work.title}`, href: i.jobId ? `/jobs/${i.jobId}` : `/contracts/${i.contractId}` };
 };
 const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
 ---
 <AppLayout title="Invoices">
-  <PageHeader title="Invoices" subtitle="Every invoice belongs to a job, so each job knows what it has earned. Send them through Stripe, then mark them paid here." />
+  <PageHeader title="Invoices" subtitle="Every invoice belongs to a job or a contract, so each knows what it has earned. Send them through Stripe, then mark them paid here." />
   <nav aria-label="Invoice status" class="mb-6 flex flex-wrap gap-2">
     {filters.map((f) => (
       <a href={f === "all" ? "/invoices" : `/invoices?status=${f}`} aria-current={f === filter ? "page" : undefined}
@@ -42,7 +44,7 @@ const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
   <Panel>
     {list.length === 0 ? <Empty message="No invoices here." /> : (
       <>
-        <ul class="divide-y divide-border">{list.map((i) => <InvoiceRow invoice={i} today={t} context={ctx(i.jobId)} contextHref={`/jobs/${i.jobId}`} />)}</ul>
+        <ul class="divide-y divide-border">{list.map((i) => <InvoiceRow invoice={i} today={t} context={ctx(i).text} contextHref={ctx(i).href} />)}</ul>
         <p class="mt-4 text-sm text-muted-foreground">{list.length} invoices · <span class="num font-medium text-foreground">{money(total)}</span> {filter === "unpaid" || filter === "overdue" ? "still to be paid" : "excluding voided"}</p>
       </>
     )}

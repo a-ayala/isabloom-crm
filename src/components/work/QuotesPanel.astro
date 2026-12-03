@@ -1,0 +1,31 @@
+---
+import Panel from "@/components/app/Panel.astro";
+import StatusBadge from "@/components/app/StatusBadge.astro";
+import { Button } from "@/components/ui/button";
+import { quoteTotal } from "@/core";
+import type { Quote } from "@/lib/data";
+import { longDate, money } from "@/lib/format";
+
+/** A Job's or Contract's Quotes, oldest first. The accepted one sets the price. Posts quote (see workAction). */
+interface Props {
+  quotes: Quote[];
+  /** What the accepted total sets, such as "the job's value" or "the price per visit". */
+  sets: string;
+}
+const { quotes, sets } = Astro.props;
+---
+<Panel title="Quotes">
+  {quotes.length === 0 ? <p class="mb-3 text-sm text-muted-foreground">No quotes yet. The accepted quote sets {sets}.</p> : (
+    <ul class="mb-3 divide-y divide-border">
+      {quotes.map((q) => (
+        <li>
+          <a href={`/quotes/${q.id}`} class="flex flex-wrap items-center justify-between gap-3 rounded-md px-2 -mx-2 py-2.5 hover:bg-muted/60">
+            <span class="text-sm"><span class="font-medium">{q.title}</span><span class="block text-muted-foreground">{q.sentOn ? `Sent ${longDate(q.sentOn)}` : "Not sent"}</span></span>
+            <span class="flex items-center gap-3 text-sm"><span class="num font-medium">{money(quoteTotal(q.lines))}</span><StatusBadge status={q.status} /></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )}
+  <form method="post"><input type="hidden" name="intent" value="quote" /><Button type="submit" variant="outline">New quote</Button></form>
+</Panel>

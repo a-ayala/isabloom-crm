@@ -61,6 +61,10 @@ Then("the list shows an invoice for {string} marked {string}", async ({ page }, 
   await expect(badge(page.locator("main li").filter({ hasText: amount }))).toHaveText(state);
 });
 
+Then("the list shows {string}", async ({ page }, text: string) => {
+  await expect(page.locator("main ul")).toContainText(text);
+});
+
 Then("the list is empty", async ({ page }) => {
   await expect(page.locator("main")).toContainText("No invoices here.");
 });

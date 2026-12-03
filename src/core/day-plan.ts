@@ -2,17 +2,9 @@ import { parseClockTime } from "./consultation";
 import { refuse } from "./refusal";
 
 /**
- * The times on a Day plan, as the Florist entered them: delivery, set-up from and until, and
- * breakdown or collection. Each is a time of day (HH:MM) or blank.
+ * The delivery and arrival time on a Job's day, as the Florist entered it: a time of day
+ * (HH:MM) or blank. It is the one time the day needs; collection is always the next day.
  */
-export function dayPlanTimes(input: { delivery: string; setupFrom: string; setupUntil: string; breakdown: string }) {
-  const time = (raw: string) => (raw.trim() ? (parseClockTime(raw) ?? refuse("Enter times like 14:30.")) : null);
-  const times = {
-    deliveryTime: time(input.delivery),
-    setupTime: time(input.setupFrom),
-    setupUntil: time(input.setupUntil),
-    breakdownTime: time(input.breakdown),
-  };
-  if (times.setupTime && times.setupUntil && times.setupUntil <= times.setupTime) refuse("Set-up must finish after it starts.");
-  return times;
+export function deliveryTime(raw: string): string | null {
+  return raw.trim() ? (parseClockTime(raw) ?? refuse("Enter the time like 14:30.")) : null;
 }

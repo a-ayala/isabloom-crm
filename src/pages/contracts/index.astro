@@ -1,0 +1,48 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import Empty from "@/components/app/Empty.astro";
+import { buttonVariants } from "@/components/ui/button";
+import { inJobFilter, jobFilters } from "@/core";
+import { loadAll, revenueOf } from "@/lib/data";
+import { jobStatus, longDate, money, today } from "@/lib/format";
+
+const book = await loadAll();
+const t = today();
+const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
+const filters = jobFilters("contract");
+const rawShow = Astro.url.searchParams.get("show") ?? "all";
+const show = filters.includes(rawShow) ? rawShow : "all";
+const list = book.contracts.filter((k) => inJobFilter(k, show, t)).sort((a, b) => b.startDate.localeCompare(a.startDate));
+const FILTER_LABEL: Record<string, string> = { all: "All", open: "Open", lost: "Lost", upcoming: "Upcoming", done: "Done" };
+const everyText = (days: number) => (days === 7 ? "Weekly" : `Every ${days / 7} weeks`);
+---
+<AppLayout title="Contracts">
+  <PageHeader title="Contracts" subtitle="Agreements for recurring visits, such as a restaurant's fortnightly displays, with any extra jobs quoted on top.">
+    <a class={buttonVariants()} href="/contracts/new">New contract</a>
+  </PageHeader>
+
+  <nav aria-label="Show" class="mb-4 flex flex-wrap gap-2">
+    {filters.map((f) => (
+      <a href={f === "all" ? "/contracts" : `/contracts?show=${f}`} aria-current={f === show ? "page" : undefined}
+        class:list={["inline-flex min-h-9 items-center rounded-full px-3 text-sm", f === show ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:bg-muted"]}>{FILTER_LABEL[f] ?? f}</a>
+    ))}
+  </nav>
+
+  {list.length === 0 ? <Panel><Empty message="No contracts here." /></Panel> : (
+    <Panel>
+      <ul class="divide-y divide-border">
+        {list.map((k) => (
+          <li>
+            <a href={`/contracts/${k.id}`} class="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_10rem_9rem] items-center gap-3 py-3 px-2 -mx-2 rounded-md hover:bg-muted/60">
+              <span><span class="font-medium">{k.title}</span><span class="block text-sm text-muted-foreground">{clientName(k.clientId)}</span></span>
+              <span class="hidden sm:block text-sm"><span>{jobStatus(k, t)}</span><span class="block text-muted-foreground num">{everyText(k.everyDays)} from {longDate(k.startDate)}</span></span>
+              <span class="text-right text-sm num"><span class="font-medium">{money(revenueOf(book, { contractId: k.id }).paidPence, true)}</span><span class="block text-xs text-muted-foreground">{k.perVisitPence == null ? "not priced yet" : `${money(k.perVisitPence)} / visit`}</span></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  )}
+</AppLayout>

@@ -1,0 +1,19 @@
+---
+import Panel from "@/components/app/Panel.astro";
+import { Button } from "@/components/ui/button";
+
+/** Archives a Job, Contract or Client. Posts archive. */
+interface Props {
+  what: "job" | "contract" | "client";
+  /** What else archiving takes with it, such as "its quotes and details". */
+  takes: string;
+}
+const { what, takes } = Astro.props;
+---
+<Panel title="Archive">
+  <form method="post" class="space-y-3">
+    <input type="hidden" name="intent" value="archive" />
+    <p class="text-sm text-muted-foreground">Archiving takes this {what} and {takes} out of every list. Paid invoices stay in the totals. You can archive once no invoice is outstanding, and restore it from Archive.</p>
+    <Button type="submit" variant="ghost">Archive {what}</Button>
+  </form>
+</Panel>

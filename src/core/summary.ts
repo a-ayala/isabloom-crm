@@ -1,7 +1,8 @@
 import { addDays, type IsoDate } from "./dates";
 import type { InvoiceKind, InvoiceStatus } from "./billing";
 import { invoiceState } from "./invoice";
-import { isBooked, type JobType, type LostReason } from "./pipeline";
+import type { JobType } from "./kinds";
+import { isBooked, type LostReason } from "./pipeline";
 
 export interface SummaryJob {
   id: string;
@@ -13,7 +14,7 @@ export interface SummaryJob {
 }
 
 export interface SummaryInvoice {
-  jobId: string;
+  jobId: string | null;
   kind: InvoiceKind;
   status: InvoiceStatus;
   amountPence: number;

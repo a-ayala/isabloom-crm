@@ -25,18 +25,22 @@ const rows = book.clients
   .filter((c) => !q || c.name.toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q))
   .map((c) => {
     const jobs = book.jobs.filter((j) => j.clientId === c.id);
-    return { c, jobs, paid: jobs.reduce((s, j) => s + revenueOf(book, j.id).paidPence, 0) };
+    const contracts = book.contracts.filter((k) => k.clientId === c.id);
+    const paid =
+      jobs.reduce((s, j) => s + revenueOf(book, { jobId: j.id }).paidPence, 0) +
+      contracts.reduce((s, k) => s + revenueOf(book, { contractId: k.id }).paidPence, 0);
+    return { c, kinds: [...new Set([...jobs.map((j) => j.type), ...contracts.map((k) => k.type)])], paid };
   })
   .sort((a, b) => b.paid - a.paid || a.c.name.localeCompare(b.c.name));
 ---
 <AppLayout title="Clients">
-  <PageHeader title="Clients" subtitle="People and businesses, with every job they've booked." />
+  <PageHeader title="Clients" subtitle="People and businesses, with every job and contract they've booked." />
   <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
     <Panel>
       <form method="get" class="mb-4"><label class="sr-only" for="q">Search clients</label><input class="field" id="q" name="q" type="search" value={q} placeholder="Search by name or email" /></form>
       {rows.length === 0 ? <Empty message={q ? "No clients match that search." : "No clients yet."} /> : (
         <ul class="divide-y divide-border">
-          {rows.map(({ c, jobs, paid }) => (
+          {rows.map(({ c, kinds, paid }) => (
             <li>
               <a href={`/clients/${c.id}`} class="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-muted/60 rounded-md px-2 -mx-2">
                 <span>
@@ -44,7 +48,7 @@ const rows = book.clients
                   <span class="block text-sm text-muted-foreground">{CLIENT_KIND_LABEL[c.kind]}{c.email && ` · ${c.email}`}</span>
                 </span>
                 <span class="flex items-center gap-3">
-                  <span class="hidden sm:flex flex-wrap gap-1">{[...new Set(jobs.map((j) => j.type))].map((t) => <TypeChip kind={t} />)}</span>
+                  <span class="hidden sm:flex flex-wrap gap-1">{kinds.map((t) => <TypeChip kind={t} />)}</span>
                   <span class="text-right text-sm num"><span class="font-medium">{money(paid, true)}</span><span class="block text-xs text-muted-foreground">paid to date</span></span>
                 </span>
               </a>

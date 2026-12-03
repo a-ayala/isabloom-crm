@@ -17,8 +17,15 @@ Feature: Getting started
     Then I'm on the "Add a client" form
 
   Scenario: A new job asks for the client's name only when the client is new
-    Given a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens" worth "4,000"
+    Given a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens"
     When I start a new job
     Then I'm asked for the new client's name
     When I choose "Ada Lovelace" as the client
     Then I'm not asked for a new client's name
+
+  Scenario: A new job's title starts with the client's name
+    When I start a new job
+    And I type "Ada Lovelace" as the new client's name
+    Then the job title says "Ada Lovelace wedding"
+    When I pick "Event" as the type
+    Then the job title says "Ada Lovelace event"
