@@ -1,7 +1,7 @@
 Feature: Proposals are built from priced sections and save as you type
   A couple has one proposal, a living document revised in place right up to
   the final balance. Each section has a title, a description and any number of
-  priced options. The server works out the totals and the suggested deposit as
+  options, each a price with a description if it needs one. The server works out the totals and the suggested deposit as
   I type, and the total is always the couple's value.
 
   Background:
@@ -14,12 +14,12 @@ Feature: Proposals are built from priced sections and save as you type
 
   Scenario: Totals update as sections, options and fees are added, without pressing save
     When I add a section "Bridal bouquet" with options:
-      | option      | price |
-      | Large       | 150   |
-      | Extra large | 200   |
+      | price | description |
+      | 150   | Large       |
+      | 200   | Extra large |
     And I add a section "Ceremony arch" with options:
-      | option | price |
-      | Arch   | 600   |
+      | price |
+      | 600   |
     And I add a fee "Travel" of "45"
     Then the proposal total is "£645.00"
     And the proposal says "Not in the total until an option is chosen: Bridal bouquet."
@@ -29,6 +29,12 @@ Feature: Proposals are built from priced sections and save as you type
     When I reload the page
     Then the proposal total is "£845.00"
     And "Bridal bouquet" shows "£200.00"
+
+  Scenario: An option needs a price, and a description only if it helps
+    When I add a section "Bridal bouquet" with options:
+      | price | description         |
+      |       | A small posy        |
+    Then the proposal says it is not saved because "Give \"A small posy\" in Bridal bouquet a price."
 
   Scenario: As many fees as I need can be added
     When I add a fee "Travel" of "45"
@@ -40,8 +46,8 @@ Feature: Proposals are built from priced sections and save as you type
 
   Scenario: The deposit percentage can be changed
     When I add a section "Ceremony arch" with options:
-      | option | price |
-      | Arch   | 600   |
+      | price |
+      | 600   |
     And I set the deposit to "25" percent
     Then the suggested deposit is "£150.00"
 
@@ -52,21 +58,21 @@ Feature: Proposals are built from priced sections and save as you type
 
   Scenario: A mistake in a price is reported and nothing is lost
     When I add a section "Ceremony arch" with options:
-      | option | price |
-      | Arch   | abc   |
+      | price |
+      | abc   |
     Then the proposal says it is not saved because "\"abc\" isn't an amount in pounds."
 
   Scenario: The couple's value is the proposal's total
     When I add a section "Ceremony arch" with options:
-      | option | price |
-      | Arch   | 600   |
+      | price |
+      | 600   |
     Then the proposal total is "£600.00"
     And the couple's "Value" is "£600.00"
 
   Scenario: A free option can still be saved after a reload
     When I add a section "Buttonholes" with options:
-      | option   | price |
-      | Included | 0     |
+      | price | description |
+      | 0     | Included    |
     Then the proposal total is "£0.00"
     When I reload the page
     And I add a fee "Travel" of "45"
@@ -75,11 +81,11 @@ Feature: Proposals are built from priced sections and save as you type
 
   Scenario: A removed section leaves the total
     When I add a section "Bridal bouquet" with options:
-      | option | price |
-      | Large  | 150   |
+      | price |
+      | 150   |
     And I add a section "Ceremony arch" with options:
-      | option | price |
-      | Arch   | 600   |
+      | price |
+      | 600   |
     Then the proposal total is "£750.00"
     When I remove the section "Bridal bouquet"
     Then the proposal doesn't show the section "Bridal bouquet"
@@ -89,8 +95,8 @@ Feature: Proposals are built from priced sections and save as you type
 
   Scenario: A later change to the proposal still changes the couple's value
     When I add a section "Ceremony arch" with options:
-      | option | price |
-      | Arch   | 600   |
+      | price |
+      | 600   |
     And the proposal is saved
     And I open the proposal
     And I add a fee "Travel" of "45"

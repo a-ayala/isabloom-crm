@@ -21,7 +21,7 @@ export async function clearAll() {
   ]);
 }
 
-const option = (label: string, pounds: number, description = "") => ({ label, description, pricePence: pounds * 100 });
+const option = (pounds: number, description = "") => ({ description, pricePence: pounds * 100 });
 const section = (title: string, description: string, options: ReturnType<typeof option>[] = [], chosen: number | null = null): ProposalSection => ({ title, description, options, chosen });
 
 /** Replaces everything with believable sample data, dated around today. */
@@ -79,9 +79,9 @@ export async function loadSampleData(today: IsoDate) {
       id: entry(w.hart, "proposal", -175), coupleId: w.hart, canvaUrl: "https://www.canva.com/", names: "Sophie & James", date: on(32), venue: "The Old Rectory, Bath",
       sections: [
         section("Colour palette", "White and soft green, garden style"),
-        section("Ceremony", "Arch installation, two pedestals, aisle meadow", [option("Ceremony flowers", 2600)]),
-        section("Reception", "12 low table centres, top table garland", [option("Reception flowers", 1500)]),
-        section("Personal flowers", "Bridal bouquet, 4 bridesmaids, 10 buttonholes", [option("Personal flowers", 700)]),
+        section("Ceremony", "Arch installation, two pedestals, aisle meadow", [option(2600)]),
+        section("Reception", "12 low table centres, top table garland", [option(1500)]),
+        section("Personal flowers", "Bridal bouquet, 4 bridesmaids, 10 buttonholes", [option(700)]),
       ],
       fees: [{ label: "Set-up and breakdown", pricePence: 15000 }],
     },
@@ -89,15 +89,15 @@ export async function loadSampleData(today: IsoDate) {
       id: entry(w.nair, "proposal", -10), coupleId: w.nair, canvaUrl: "https://www.canva.com/", names: "Priya & Tom", date: on(262), venue: "Hampton Barn",
       sections: [
         section("Colour palette", "Deep plum, blush and copper"),
-        section("Ceremony installation", "Hanging installation over the barn floor", [option("Hanging cloud", 1800, "Dried and fresh blooms on a suspended frame")]),
-        section("Bridal bouquet", "Loose and trailing", [option("Large", 150, "Garden roses, dahlias and ribbon"), option("Extra large", 200, "As large, with trailing amaranthus")]),
-        section("Reception centres", "16 tables", [option("Tall and low mix", 2880, "8 tall, 8 low")]),
+        section("Ceremony installation", "Hanging installation over the barn floor", [option(1800, "Dried and fresh blooms on a suspended frame")]),
+        section("Bridal bouquet", "Loose and trailing", [option(150, "Large: garden roses, dahlias and ribbon"), option(200, "Extra large, with trailing amaranthus")]),
+        section("Reception centres", "16 tables", [option(2880, "8 tall, 8 low")]),
       ],
       fees: [{ label: "Travel", pricePence: 4500 }, { label: "Set-up and breakdown", pricePence: 25000 }],
     },
     {
       id: entry(w.doyle, "proposal", -285), coupleId: w.doyle, canvaUrl: "https://www.canva.com/", names: "Hannah & Mark", date: on(-46), venue: "Longmead Farm",
-      sections: [section("Colour palette", "Peach, cream and dusty sage"), section("All flowers", "Ceremony, reception and personal flowers", [option("Wedding flowers", 4030)])],
+      sections: [section("Colour palette", "Peach, cream and dusty sage"), section("All flowers", "Ceremony, reception and personal flowers", [option(4030)])],
     },
   ];
 

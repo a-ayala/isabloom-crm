@@ -41,8 +41,8 @@ When("I add a section {string} with options:", async ({ page }, title: string, t
   for (let j = 0; j < rows.length; j++) {
     if (j > 0) await section.getByRole("button", { name: "+ Add an option" }).click();
     const row = section.locator("[data-option]").nth(j);
-    await row.locator('input[name$="_label"]').fill(rows[j]!["option"]!);
     await row.locator('input[name$="_price"]').fill(rows[j]!["price"]!);
+    await row.locator('input[name$="_desc"]').fill(rows[j]!["description"] ?? "");
   }
 });
 
@@ -68,7 +68,7 @@ When("I add a fee {string} of {string}", async ({ page }, label: string, amount:
   await rows.last().locator('input[name$="_price"]').fill(amount);
 });
 
-When("I choose {string} for {string}", async ({ page }, option: string, title: string) => {
+When("I choose {string} for {string}", async ({ page }, description: string, title: string) => {
   // Titles typed in this visit aren't in the value attribute, so match by the input's value.
   const sections = page.locator("[data-section]");
   for (let i = 0; i < (await sections.count()); i++) {
@@ -76,13 +76,13 @@ When("I choose {string} for {string}", async ({ page }, option: string, title: s
     if ((await s.locator('input[name$="_title"]').inputValue()) !== title) continue;
     const rows = s.locator("[data-option]");
     for (let j = 0; j < (await rows.count()); j++) {
-      if ((await rows.nth(j).locator('input[name$="_label"]').inputValue()) === option) {
+      if ((await rows.nth(j).locator('input[name$="_desc"]').inputValue()) === description) {
         await rows.nth(j).locator('input[type="radio"]').check();
         return;
       }
     }
   }
-  throw new Error(`No option "${option}" in "${title}".`);
+  throw new Error(`No option "${description}" in "${title}".`);
 });
 
 When("I remove the section {string}", async ({ page }, title: string) => {

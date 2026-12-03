@@ -14,8 +14,8 @@ const proposal = {
   depositPercent: 25,
   fees: [{ label: "Travel", pricePence: 5000 }],
   sections: [
-    { title: "Bridal bouquet", description: "", options: [{ label: "Bouquet", description: "", pricePence: 15000 }], chosen: null },
-    { title: "Arch", description: "", options: [{ label: "Full", description: "", pricePence: 90000 }, { label: "Half", description: "", pricePence: 50000 }], chosen: null },
+    { title: "Bridal bouquet", description: "", options: [{ description: "", pricePence: 15000 }], chosen: null },
+    { title: "Arch", description: "", options: [{ description: "Full", pricePence: 90000 }, { description: "Half", pricePence: 50000 }], chosen: null },
     { title: "Palette", description: "Peach and cream", options: [], chosen: null },
   ],
 };

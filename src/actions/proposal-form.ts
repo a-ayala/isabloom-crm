@@ -10,8 +10,8 @@ const money = (raw: string): number | null => {
 };
 
 /**
- * Read the Proposal editor's numbered fields: s0_title, s0_desc, s0_o0_label, s0_o0_desc,
- * s0_o0_price, s0_chosen, s0_remove, and f0_label, f0_price for fees. Blank rows are dropped.
+ * Read the Proposal editor's numbered fields: s0_title, s0_desc, s0_o0_price, s0_o0_desc,
+ * s0_chosen, s0_remove, and f0_label, f0_price for fees. Blank rows are dropped.
  * `postedAt` gives the posted number (the `s0` in s0_title) of each section kept.
  */
 export function readProposalForm(f: FormData): { sections: ProposalSection[]; fees: ProposalFee[]; postedAt: number[] } {
@@ -23,14 +23,14 @@ export function readProposalForm(f: FormData): { sections: ProposalSection[]; fe
     const options: ProposalOption[] = [];
     let chosen: number | null = null;
     const chosenField = str(f, `s${i}_chosen`);
-    for (let j = 0; f.has(`s${i}_o${j}_label`); j++) {
-      const label = str(f, `s${i}_o${j}_label`);
+    for (let j = 0; f.has(`s${i}_o${j}_price`); j++) {
+      const description = str(f, `s${i}_o${j}_desc`);
       const price = money(str(f, `s${i}_o${j}_price`));
-      if (!label && price == null) continue;
+      if (!description && price == null) continue;
       if (!title) refuse("Give every section with options a title.");
-      if (price == null) refuse(`Give "${label}" in ${title} a price.`);
+      if (price == null) refuse(`Give "${description}" in ${title} a price.`);
       if (chosenField === String(j)) chosen = options.length;
-      options.push({ label: label || "Option", description: str(f, `s${i}_o${j}_desc`), pricePence: price });
+      options.push({ description, pricePence: price });
     }
     const description = cleanRichText(str(f, `s${i}_desc`)) ?? "";
     if (!title && !description) continue;

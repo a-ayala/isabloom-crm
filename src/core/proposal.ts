@@ -1,11 +1,10 @@
 import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
 
-/** One priced choice within a Proposal section, such as "Large bridal bouquet, £150". */
+/** One price within a Proposal section, with an optional description, such as "£100, a small bouquet". */
 export interface ProposalOption {
-  label: string;
-  description: string;
   pricePence: number;
+  description: string;
 }
 
 /**

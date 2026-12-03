@@ -39,7 +39,7 @@ const enquiry = (names = "Sophie & James Hart", venue: string | null = "The Grov
   createCouple(store, { ...details, names, venue, folder, message: "<p>Loves sweet peas</p>" });
 
 const aCouple = async () => (await enquiry("Sophie & James Hart", "The Grove Hotel", "prospect")).id;
-const section = (pounds: number) => ({ title: "Bridal bouquet", description: "", options: [{ label: "Large", description: "", pricePence: pounds * 100 }], chosen: null });
+const section = (pounds: number) => ({ title: "Bridal bouquet", description: "", options: [{ description: "", pricePence: pounds * 100 }], chosen: null });
 const kinds = async (coupleId: string) => (await loadBinder(store, coupleId)).entries.map((p) => p.kind);
 const folderOf = async () => (await loadBook(store)).couples[0]!.folder;
 
