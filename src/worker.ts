@@ -11,7 +11,7 @@ export default {
     const today = new Date(controller.scheduledTime).toISOString().slice(0, 10);
     ctx.waitUntil(
       gatherInsights(today).then(
-        ({ snapshots }) => console.log(`Insights: ${snapshots} wedding snapshot(s) for ${today}.`),
+        ({ snapshots }) => console.log(`Insights: ${snapshots} couple snapshot(s) for ${today}.`),
         (e) => console.error("Insights failed", e),
       ),
     );

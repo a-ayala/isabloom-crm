@@ -1,0 +1,33 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Sheet from "@/components/papers/Sheet.astro";
+import { PAPER_BAND } from "@/components/app/folder-tone";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { loadBook } from "@/app";
+import { binderCrumbs } from "@/lib/crumbs";
+import { store } from "@/lib/store";
+
+// A new Link for a Couple's binder, from + New paper: a web address, and what to call it.
+const coupleId = Astro.url.searchParams.get("couple") ?? "";
+const book = await loadBook(store());
+const c = book.couples.find((x) => x.id === coupleId);
+if (!c) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
+---
+<AppLayout title={`${c.names}: new link`} crumbs={binderCrumbs(c, { href: `/links/new?couple=${coupleId}`, label: "New link" })}>
+  <Sheet kind="Link" band={PAPER_BAND.link}>
+    <form method="post" action={actions.links.add} data-section="new-link">
+      <input type="hidden" name="coupleId" value={coupleId} />
+      <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">New link</p>
+      <h1 class="mt-1 mb-6 font-display text-3xl font-medium md:text-4xl">{c.names}</h1>
+      <div class="grid gap-3">
+        <div><label class="label" for="l-url">Address</label><input class="field" id="l-url" name="url" required inputmode="url" placeholder="e.g. pinterest.com/their-board" autofocus /></div>
+        <div><label class="label" for="l-title">Call it (optional)</label><input class="field" id="l-title" name="title" placeholder="e.g. Their Pinterest board" /></div>
+      </div>
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Button type="submit">Add link</Button>
+        <a href={`/couples/${coupleId}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
+      </div>
+    </form>
+  </Sheet>
+</AppLayout>

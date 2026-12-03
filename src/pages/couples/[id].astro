@@ -1,0 +1,123 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PaperTile from "@/components/studio/PaperTile.astro";
+import LostFields from "@/components/app/LostFields.astro";
+import { FOLDER_FACE, FOLDER_TAB, PAPER_BAND } from "@/components/app/folder-tone";
+import { actions } from "astro:actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { loadBinder, loadBook, revenueOf } from "@/app";
+import { expectedIncome, FOLDERS, isLost } from "@/core";
+import { binderCrumbs } from "@/lib/crumbs";
+import { FOLDER_LABEL, FORMAT_LABEL, LOST_REASON_LABEL, money, PURPOSE_LABEL, shortDate, SOURCE_LABEL, today, weddingDate } from "@/lib/format";
+import { store } from "@/lib/store";
+
+// A Couple's binder (ADR 0009). It opens on a contents page: the wedding, how to reach them,
+// the money and their meetings, none of which are Papers. Then the Papers, each opening as itself.
+const id = Astro.params.id!;
+const book = await loadBook(store());
+const c = book.couples.find((x) => x.id === id);
+if (!c) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
+const proposal = book.proposals.find((p) => p.coupleId === id);
+const meetings = book.meetings.filter((m) => m.coupleId === id);
+const money_ = revenueOf(book, id);
+const toInvoice = expectedIncome({ label: c.names, valuePence: c.valuePence, lost: isLost(c) }, book.invoices.filter((i) => i.coupleId === id)).pence;
+const { papers } = await loadBinder(store(), id);
+const t = today();
+
+const figures = [
+  { label: "Value", value: c.valuePence != null ? money(c.valuePence) : "No proposal yet" },
+  { label: "Budget", value: c.budgetPence != null ? money(c.budgetPence) : "Not given" },
+  { label: "Invoiced", value: money(money_.invoicedPence) },
+  { label: "Paid", value: money(money_.paidPence) },
+  { label: "Waiting", value: money(money_.outstandingPence) },
+  { label: "Still to invoice", value: money(toInvoice) },
+];
+const newItem = "grid w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-secondary";
+const swatch = (band: string) => ["size-3.5 rounded-[3px] ring-1 ring-border", band];
+---
+<AppLayout title={c.names} crumbs={binderCrumbs(c)}>
+  <span aria-hidden="true" class:list={["block h-5 w-[34%] max-w-72 rounded-t-[12px]", FOLDER_TAB[c.folder]]}></span>
+  <section aria-labelledby="binder-title" class:list={["rounded-[0_18px_18px_18px] p-4 shadow-[0_2px_0_rgba(33,36,29,0.06)] md:p-8", FOLDER_FACE[c.folder]]} data-binder-open>
+    <header class="flex flex-wrap items-start justify-between gap-4">
+      <div class="min-w-0">
+        <h1 id="binder-title" class="font-display text-3xl font-medium leading-tight md:text-5xl">{c.names}</h1>
+        <p class="mt-1 text-accent-foreground">{[c.date || c.roughDate ? weddingDate(c) : "No date yet", c.venue].filter(Boolean).join(" · ")}</p>
+      </div>
+      <details class="relative" data-move>
+        <summary class="flex cursor-pointer list-none items-center gap-2 rounded-full bg-card/70 px-4 py-2 text-sm hover:bg-card [&::-webkit-details-marker]:hidden">
+          <span class="text-muted-foreground">Filed in</span> <b class="font-medium" data-folder-name>{FOLDER_LABEL[c.folder]}</b>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"></path></svg>
+        </summary>
+        <form method="post" action={actions.folders.move} class="@container absolute right-0 z-20 mt-2 grid w-80 gap-3 rounded-xl border border-border bg-popover p-4 shadow-lg">
+          <input type="hidden" name="coupleId" value={id} />
+          <div><label class="label" for="folder">Move to</label><select class="field" id="folder" name="folder">{FOLDERS.map((f) => <option value={f} selected={f === c.folder}>{FOLDER_LABEL[f]}</option>)}</select></div>
+          <p class="text-xs text-muted-foreground">If they're going in Lost, you can say why.</p>
+          <LostFields prefix="lost" />
+          <Button type="submit" variant="outline">Move</Button>
+        </form>
+      </details>
+    </header>
+
+    <section aria-labelledby="contents-heading" class="mt-6 grid gap-4 rounded-xl bg-card/80 p-4 md:grid-cols-3 md:p-6" data-section="contents">
+      <h2 id="contents-heading" class="sr-only">Contents</h2>
+      <div>
+        <h3 class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Them</h3>
+        <dl class="mt-2 grid gap-1 text-sm">
+          {c.email && <div><dt class="sr-only">Email</dt><dd><a class="hover:underline" href={`mailto:${c.email}`}>{c.email}</a></dd></div>}
+          {c.phone && <div><dt class="sr-only">Phone</dt><dd><a class="hover:underline" href={`tel:${c.phone}`}>{c.phone}</a></dd></div>}
+          {c.payer && <div class="flex gap-1"><dt class="text-muted-foreground">Paying:</dt><dd>{c.payer}</dd></div>}
+          {c.source && <div class="flex gap-1"><dt class="text-muted-foreground">Came from:</dt><dd>{SOURCE_LABEL[c.source]}</dd></div>}
+          {c.folder === "lost" && (c.lostReason || c.lostNote) && <div class="flex gap-1"><dt class="text-muted-foreground">Lost:</dt><dd>{[c.lostReason && LOST_REASON_LABEL[c.lostReason], c.lostNote].filter(Boolean).join(". ")}</dd></div>}
+        </dl>
+        <a href={`/couples/${id}/details`} class="mt-3 inline-block text-sm text-accent-foreground hover:underline">Their details</a>
+      </div>
+      <div>
+        <h3 class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Money</h3>
+        <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
+          {figures.map((f) => (
+            <div data-stat={f.label}><dt class="text-xs text-muted-foreground">{f.label}</dt><dd class="num font-medium">{f.value}</dd></div>
+          ))}
+        </dl>
+      </div>
+      <div>
+        <h3 class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Meetings</h3>
+        {meetings.length === 0 ? <p class="mt-2 text-sm text-muted-foreground">None yet.</p> : (
+          <ul class="mt-2 grid gap-1 text-sm" data-section="meetings">
+            {meetings.map((m) => (
+              <li data-meeting={PURPOSE_LABEL[m.purpose]}>
+                <a href={`/meetings/${m.id}`} class:list={["grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 hover:underline", m.date < t && "text-muted-foreground"]}>
+                  <span class="num">{shortDate(m.date)}</span>
+                  <span>{PURPOSE_LABEL[m.purpose]} <span class="text-muted-foreground">· {FORMAT_LABEL[m.format]}{m.time && `, ${m.time}`}</span></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <a href={`/meetings/new?couple=${id}`} class="mt-3 inline-block text-sm text-accent-foreground hover:underline">+ Meeting</a>
+      </div>
+    </section>
+
+    <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
+      <h2 class="font-display text-2xl font-semibold">Papers</h2>
+      <details class="relative" data-new-paper>
+        <summary class={`${buttonVariants()} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>+ New paper</summary>
+        <div class="absolute right-0 z-20 mt-2 w-72 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
+          <form method="post" action={actions.notes.add}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(PAPER_BAND.note)}></span><span><b class="font-medium">Note</b> <span class="text-xs text-muted-foreground">a blank page to write on</span></span></button></form>
+          {proposal
+            ? <a href={`/proposals/${proposal.id}`} class={newItem}><span class:list={swatch(PAPER_BAND.proposal)}></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">open the one there is</span></span></a>
+            : <form method="post" action={actions.couples.startProposal}><input type="hidden" name="coupleId" value={id} /><button type="submit" class={newItem}><span class:list={swatch(PAPER_BAND.proposal)}></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">one per couple</span></span></button></form>}
+          <a href={`/invoices/new?couple=${id}`} class={newItem}><span class:list={swatch(PAPER_BAND.invoice)}></span><span><b class="font-medium">Invoice</b> <span class="text-xs text-muted-foreground">deposit, final or extra</span></span></a>
+          <a href={`/couples/${id}/day`} class={newItem}><span class:list={swatch(PAPER_BAND.day)}></span><span><b class="font-medium">Day sheet</b> <span class="text-xs text-muted-foreground">times and contacts</span></span></a>
+          <a href={`/links/new?couple=${id}`} class={newItem}><span class:list={swatch(PAPER_BAND.link)}></span><span><b class="font-medium">Link</b> <span class="text-xs text-muted-foreground">their Pinterest, a supplier, anything online</span></span></a>
+        </div>
+      </details>
+    </div>
+    {papers.length === 0 ? (
+      <p class="mt-4 rounded-xl border border-dashed border-foreground/20 bg-card/40 p-8 text-center text-accent-foreground">No papers yet. Start with a note from + New paper.</p>
+    ) : (
+      <ul class="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5" data-section="papers">
+        {papers.map((p) => <PaperTile paper={p} coupleId={id} valuePence={c.valuePence} names={proposal?.names ?? c.names} today={t} />)}
+      </ul>
+    )}
+  </section>
+</AppLayout>

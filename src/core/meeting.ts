@@ -1,7 +1,7 @@
 import { addDays, type IsoDate } from "./dates";
 import { refuse } from "./refusal";
 import { clockTime } from "./time";
-import { isBooked, type Stage } from "./wedding";
+import type { Folder } from "./couple";
 
 export const MEETING_PURPOSES = ["initial_consultation", "follow_up", "check_in"] as const;
 export type MeetingPurpose = (typeof MEETING_PURPOSES)[number];
@@ -24,15 +24,15 @@ export function newMeeting(input: { purpose: MeetingPurpose; format: MeetingForm
 }
 
 /**
- * Whether a Wedding's Pre-wedding check-in is due: it is Booked, the day is at most five weeks
+ * Whether a Couple's Pre-wedding check-in is due: they are in Booked, the day is at most five weeks
  * away and not yet here, and no check-in Meeting is booked. The CRM only shows it; it never books one.
  */
 export function checkInDue(
-  w: { stage: Stage; lostOn: IsoDate | null; date: IsoDate | null },
+  w: { folder: Folder; date: IsoDate | null },
   meetings: readonly { purpose: MeetingPurpose }[],
   today: IsoDate,
 ): boolean {
-  if (!isBooked(w) || w.stage === "done" || !w.date) return false;
+  if (w.folder !== "booked" || !w.date) return false;
   if (today >= w.date || today < addDays(w.date, -CHECK_IN_DUE_DAYS)) return false;
   return !meetings.some((m) => m.purpose === "check_in");
 }

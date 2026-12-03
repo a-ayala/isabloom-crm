@@ -1,19 +1,13 @@
-import { expect, openWedding, submit, Then, trySubmit, When } from "./fixtures";
+import { expect, submit, Then, trySubmit, When } from "./fixtures";
 
-When("I archive the wedding", async ({ page, world }) => {
-  await openWedding(page, world);
-  await submit(page, page.getByRole("button", { name: "Archive wedding" }));
+When("I archive the couple", async ({ page, world }) => {
+  await page.goto(`${world.coupleUrl}/details`);
+  await submit(page, page.getByRole("button", { name: "Archive couple" }));
 });
 
-When("I try to archive the wedding", async ({ page, world }) => {
-  await openWedding(page, world);
-  await trySubmit(page, page.getByRole("button", { name: "Archive wedding" }));
-});
-
-When("I archive the client", async ({ page, world }) => {
-  await page.goto("/clients");
-  await page.getByRole("link", { name: world.clientName! }).click();
-  await submit(page, page.getByRole("button", { name: "Archive client" }));
+When("I try to archive the couple", async ({ page, world }) => {
+  await page.goto(`${world.coupleUrl}/details`);
+  await trySubmit(page, page.getByRole("button", { name: "Archive couple" }));
 });
 
 const archivedRow = (page: import("@playwright/test").Page, name: string) =>
@@ -29,14 +23,15 @@ When("I restore {string} from the archive", async ({ page }, name: string) => {
   await submit(page, archivedRow(page, name).getByRole("button", { name: "Restore" }));
 });
 
-Then("the clients list includes {string}", async ({ page }, name: string) => {
-  await page.goto("/clients");
-  await expect(page.locator("main")).toContainText(name);
+Then("the {string} folder on the Studio holds {string}", async ({ page }, folder: string, names: string) => {
+  await page.goto(`/folders/${folder.toLowerCase()}`);
+  await expect(page.locator("[data-section=folder]")).toContainText(names);
 });
 
-Then("the clients list doesn't include {string}", async ({ page }, name: string) => {
-  await page.goto("/clients");
-  await expect(page.locator("main")).not.toContainText(name);
+Then("the {string} folder on the Studio doesn't hold {string}", async ({ page }, folder: string, names: string) => {
+  await page.goto(`/folders/${folder.toLowerCase()}`);
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(names);
 });
 
 When("I open the archive from the menu", async ({ page }) => {

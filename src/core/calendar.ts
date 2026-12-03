@@ -2,7 +2,7 @@ import { addDays, addMonths, type IsoDate } from "./dates";
 import type { MeetingPurpose } from "./meeting";
 import type { MoneyInvoice } from "./money";
 import { refuse } from "./refusal";
-import { isBooked, isLost, type Stage } from "./wedding";
+import { isBooked, type Folder } from "./couple";
 
 export interface DateRange {
   from: IsoDate;
@@ -16,24 +16,23 @@ export interface CalendarEntry {
   date: IsoDate;
   time?: string;
   kind: EntryKind;
-  /** The Wedding's title, or Time off's note. */
+  /** The Couple's names, or Time off's note. */
   title: string;
-  weddingId?: string;
+  coupleId?: string;
   purpose?: MeetingPurpose;
   /** A wedding day pencilled in but not yet booked. */
   tentative?: true;
 }
 
-export interface CalendarWedding {
+export interface CalendarCouple {
   id: string;
-  title: string;
-  stage: Stage;
-  lostOn: IsoDate | null;
+  names: string;
+  folder: Folder;
   date: IsoDate | null;
 }
 
 export interface CalendarMeeting {
-  weddingId: string;
+  coupleId: string;
   purpose: MeetingPurpose;
   date: IsoDate;
   time: string | null;
@@ -52,27 +51,27 @@ export function checkTimeOff(t: { from: IsoDate; to: IsoDate }): void {
   if (t.to < t.from) refuse("Time off must end on or after its first day.");
 }
 
-/** Months before a booked Wedding that the Pre-wedding check-in and the Final balance fall. */
+/** Months before a booked wedding that the Pre-wedding check-in and the Final balance fall. */
 export const MONTHS_BEFORE = 1;
 
 export interface CalendarInput {
-  weddings: readonly CalendarWedding[];
+  couples: readonly CalendarCouple[];
   meetings: readonly CalendarMeeting[];
-  invoices: readonly (MoneyInvoice & { weddingId: string })[];
+  invoices: readonly (MoneyInvoice & { coupleId: string })[];
   timeOff?: readonly TimeOff[];
 }
 
 /**
- * Everything on the Florist's calendar in a range: wedding days (pencilled in until booked),
- * Meetings, and Time off. A booked Wedding still to come also shows, a month before the day,
- * that its Pre-wedding check-in is due (until one is booked) and that its Final balance is due
- * (until one is invoiced). Lost Weddings are left out, and so are Enquiries' days: asking about
- * a date doesn't pencil it in.
+ * Everything on the Florist's calendar in a range: wedding days (pencilled in for Prospects,
+ * booked for Booked and Done), Meetings, and Time off. A Booked wedding still to come also
+ * shows, a month before the day, that its Pre-wedding check-in is due (until one is booked)
+ * and that its Final balance is due (until one is invoiced). Enquiring and Lost Couples' days
+ * are left out: asking about a date doesn't pencil it in.
  */
 export function calendarEntries(input: CalendarInput, range: DateRange): CalendarEntry[] {
   const out: CalendarEntry[] = [];
   const add = (e: CalendarEntry) => e.date >= range.from && e.date <= range.to && out.push(e);
-  const titles = new Map(input.weddings.map((w) => [w.id, w.title]));
+  const titles = new Map(input.couples.map((w) => [w.id, w.names]));
 
   for (const off of input.timeOff ?? []) {
     for (let d = off.from > range.from ? off.from : range.from; d <= off.to && d <= range.to; d = addDays(d, 1)) {
@@ -80,21 +79,21 @@ export function calendarEntries(input: CalendarInput, range: DateRange): Calenda
     }
   }
 
-  for (const w of input.weddings) {
-    if (isLost(w) || !w.date || w.stage === "enquiry") continue;
+  for (const w of input.couples) {
+    if (!w.date || w.folder === "enquiring" || w.folder === "lost") continue;
     const booked = isBooked(w);
-    if (booked && w.stage !== "done") {
+    if (w.folder === "booked") {
       const before = addMonths(w.date, -MONTHS_BEFORE);
-      if (!input.meetings.some((m) => m.weddingId === w.id && m.purpose === "check_in")) add({ date: before, kind: "check_in_due", title: w.title, weddingId: w.id });
-      if (!input.invoices.some((i) => i.weddingId === w.id && i.kind === "final" && i.status !== "void")) add({ date: before, kind: "final_due", title: w.title, weddingId: w.id });
+      if (!input.meetings.some((m) => m.coupleId === w.id && m.purpose === "check_in")) add({ date: before, kind: "check_in_due", title: w.names, coupleId: w.id });
+      if (!input.invoices.some((i) => i.coupleId === w.id && i.kind === "final" && i.status !== "void")) add({ date: before, kind: "final_due", title: w.names, coupleId: w.id });
     }
-    add({ date: w.date, kind: "wedding", title: w.title, weddingId: w.id, ...(booked ? {} : { tentative: true as const }) });
+    add({ date: w.date, kind: "wedding", title: w.names, coupleId: w.id, ...(booked ? {} : { tentative: true as const }) });
   }
 
   for (const m of input.meetings) {
-    const title = titles.get(m.weddingId);
+    const title = titles.get(m.coupleId);
     if (title == null) continue;
-    add({ date: m.date, ...(m.time ? { time: m.time } : {}), kind: "meeting", purpose: m.purpose, title, weddingId: m.weddingId });
+    add({ date: m.date, ...(m.time ? { time: m.time } : {}), kind: "meeting", purpose: m.purpose, title, coupleId: m.coupleId });
   }
 
   return out

@@ -1,7 +1,7 @@
-import { expect, openWedding, submit, Then, When } from "./fixtures";
+import { expect, openCouple, papers, submit, Then, When } from "./fixtures";
 
-/** A Client's folder in the open Folder, by its title. */
-const filed = (page: import("@playwright/test").Page, title: string) => page.locator("[data-section=folder] [data-client]").filter({ hasText: title });
+/** A Couple's binder in the open Folder, by their names. */
+const filed = (page: import("@playwright/test").Page, names: string) => page.locator("[data-section=folder] [data-binder]").filter({ hasText: names });
 
 When("I open the {string} folder", async ({ page }, folder: string) => {
   await page.goto("/");
@@ -14,9 +14,9 @@ Then("the folder holds {string}", async ({ page }, title: string) => {
 });
 
 When("I move {string} to {string}", async ({ page }, title: string, folder: string) => {
-  const client = filed(page, title);
-  await client.getByRole("button", { name: `Move ${title}` }).or(client.locator("summary")).first().click();
-  await submit(page, client.locator("[data-move-to]").filter({ hasText: folder }));
+  const binder = filed(page, title);
+  await binder.getByRole("button", { name: `Move ${title}` }).or(binder.locator("summary")).first().click();
+  await submit(page, binder.locator("[data-move-to]").filter({ hasText: folder }));
 });
 
 When("I drag {string} onto the {string} tab", async ({ page }, title: string, folder: string) => {
@@ -27,24 +27,10 @@ When("I drag {string} onto the {string} tab", async ({ page }, title: string, fo
   await page.waitForLoadState();
 });
 
-/** The Papers in the open Wedding's folder. */
-const papers = (page: import("@playwright/test").Page) => page.locator("[data-section=papers] [data-paper]");
-
-Then("its folder holds a {string}", async ({ page, world }, text: string) => {
-  await openWedding(page, world);
-  await expect(papers(page).filter({ hasText: text }).first()).toBeVisible();
-});
-
-Then("its folder doesn't hold {string}", async ({ page, world }, text: string) => {
-  await openWedding(page, world);
-  await expect(page.locator("main h1")).toBeVisible();
-  await expect(papers(page).filter({ hasText: text })).toHaveCount(0);
-});
-
 // Notes
 
 When("I start a new note", async ({ page, world }) => {
-  await openWedding(page, world);
+  await openCouple(page, world);
   await page.locator("[data-new-paper] summary").click();
   await submit(page, page.locator("[data-new-paper]").getByRole("button", { name: /^Note/ }));
 });
@@ -61,7 +47,7 @@ Then("the note is called {string}", async ({ page }, title: string) => {
 });
 
 When("I open the note {string}", async ({ page, world }, title: string) => {
-  await openWedding(page, world);
+  await openCouple(page, world);
   await papers(page).filter({ hasText: title }).getByRole("link").click();
   await expect(page.locator("[data-note]")).toBeVisible();
 });

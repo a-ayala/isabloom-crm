@@ -1,19 +1,36 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createBdd, test as base } from "playwright-bdd";
 
-/** What a scenario remembers between steps: the Wedding it is working on, and the couple's name. */
-type World = { weddingUrl: string | null; clientName: string | null; title: string | null };
+/** What a scenario remembers between steps: the Couple it is working on, by their binder's address and their names. */
+type World = { coupleUrl: string | null; names: string | null };
 
 export const test = base.extend<{ world: World }>({
-  world: async ({}, use) => use({ weddingUrl: null, clientName: null, title: null }),
+  world: async ({}, use) => use({ coupleUrl: null, names: null }),
 });
 export const { Given, When, Then } = createBdd(test);
 export { expect };
 
-/** Opens the Wedding the scenario is working on. */
-export async function openWedding(page: Page, world: World) {
-  if (!world.weddingUrl) throw new Error("No wedding yet: add one first.");
-  await page.goto(world.weddingUrl);
+/** Opens the binder of the Couple the scenario is working on. */
+export async function openCouple(page: Page, world: World) {
+  if (!world.coupleUrl) throw new Error("No couple yet: add one first.");
+  await page.goto(world.coupleUrl);
+}
+
+/** The id of the Couple the scenario is working on, for pages that take it, such as a new invoice. */
+export function coupleId(world: World) {
+  if (!world.coupleUrl) throw new Error("No couple yet: add one first.");
+  return world.coupleUrl.split("/").at(-1)!;
+}
+
+/** The Papers in the open binder. */
+export const papers = (page: Page) => page.locator("[data-section=papers] [data-paper]");
+
+/** Opens the binder, then the Paper of a kind (Note, Invoice, Link…) that shows this text, and waits for it to open. */
+export async function openPaper(page: Page, world: World, kind: string, text = "") {
+  await openCouple(page, world);
+  await papers(page).and(page.locator(`[data-paper="${kind}"]`)).filter({ hasText: text }).last().getByRole("link").click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/couples/") || url.pathname.endsWith("/day"));
+  await page.waitForLoadState();
 }
 
 /** The current page's path, to remember a record by. */

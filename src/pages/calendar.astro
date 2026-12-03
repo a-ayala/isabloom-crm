@@ -18,7 +18,7 @@ const entries = calendarEntries(calendarInput(book), { from: days[0]!, to: days[
 const upcomingOff = book.timeOff.filter((o) => o.to >= t);
 const monthEntries = entries.filter((e) => e.date.startsWith(m));
 const kinds: EntryKind[] = ["wedding", "meeting", "check_in_due", "final_due", "off"];
-const href = (e: CalendarEntry) => (e.weddingId ? `/weddings/${e.weddingId}` : "#time-off");
+const href = (e: CalendarEntry) => (e.coupleId ? `/couples/${e.coupleId}` : "#time-off");
 /** What an entry says on the calendar. */
 const text = (e: CalendarEntry) =>
   e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "check_in_due" ? `Check-in due: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title;
@@ -73,7 +73,7 @@ const text = (e: CalendarEntry) =>
 
   <div class="mt-6 grid gap-4 lg:grid-cols-2">
   <Panel title="Time off" id="time-off" mobileClosed note={upcomingOff.length ? `${upcomingOff.length} coming up` : undefined}>
-    <p class="mb-3 text-sm text-muted-foreground">Block out days such as a holiday. They show on the calendar for planning; a wedding can still be booked on them.</p>
+    <p class="mb-3 text-sm text-muted-foreground">Block out days such as a holiday. They show on the calendar for planning; a couple can still be booked on them.</p>
     {upcomingOff.length > 0 && (
       <ul class="mb-3 space-y-2" data-time-off>
         {upcomingOff.map((o) => (

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { FOLDERS, STAGES, studioFolders, type FolderBook } from "./index";
+import { studioFolders, type FolderBook } from "./index";
 
-const wedding = (id: string, over: Partial<FolderBook["weddings"][number]> = {}): FolderBook["weddings"][number] => ({
+const couple = (id: string, over: Partial<FolderBook["couples"][number]> = {}): FolderBook["couples"][number] => ({
   id,
-  title: `${id} wedding`,
-  stage: "booked",
-  lostOn: null,
+  names: `${id} names`,
+  folder: "booked",
   date: "2030-06-15",
   roughDate: null,
   venue: null,
@@ -16,47 +15,50 @@ const wedding = (id: string, over: Partial<FolderBook["weddings"][number]> = {})
 
 describe("the Studio's folders", () => {
   const book: FolderBook = {
-    weddings: [
-      wedding("older", { stage: "enquiry", createdAt: "2030-01-01T10:00:00Z", date: "2030-05-01" }),
-      wedding("newer", { stage: "enquiry", createdAt: "2030-02-01T10:00:00Z", date: "2031-05-01" }),
-      wedding("closed", { stage: "enquiry", lostOn: "2030-01-05" }),
-      wedding("later", { date: "2031-01-01" }),
-      wedding("undated", { date: null }),
-      wedding("sooner", { date: "2030-07-01" }),
-      wedding("lost", { lostOn: "2030-01-01" }),
-      wedding("ward", { stage: "consultation" }),
-      wedding("old", { stage: "done", date: "2029-01-01" }),
-      wedding("recent", { stage: "done", date: "2029-09-01" }),
+    couples: [
+      couple("older", { folder: "enquiring", createdAt: "2030-01-01T10:00:00Z", date: "2030-05-01", valuePence: null }),
+      couple("newer", { folder: "enquiring", createdAt: "2030-02-01T10:00:00Z", date: "2031-05-01", valuePence: null }),
+      couple("later", { date: "2031-01-01" }),
+      couple("undated", { date: null }),
+      couple("sooner", { date: "2030-07-01" }),
+      couple("gone", { folder: "lost" }),
+      couple("ward", { folder: "prospect" }),
+      couple("old", { folder: "done", date: "2029-01-01" }),
+      couple("recent", { folder: "done", date: "2029-09-01" }),
     ],
     invoices: [
-      { weddingId: "sooner", kind: "deposit", status: "paid", amountPence: 40000 },
-      { weddingId: "sooner", kind: "final", status: "sent", amountPence: 360000 },
+      { coupleId: "sooner", kind: "deposit", status: "paid", amountPence: 40000 },
+      { coupleId: "sooner", kind: "final", status: "sent", amountPence: 360000 },
+      { coupleId: "later", kind: "deposit", status: "paid", amountPence: 50000 },
     ],
   };
   const folders = studioFolders(book);
-  const names = (f: string) => folders.find((x) => x.folder === f)!.weddings.map((c) => c.id);
+  const ids = (f: string) => folders.find((x) => x.folder === f)!.couples.map((c) => c.id);
 
-  it("are the Stages, in order, starting with Enquiries", () => {
-    expect(FOLDERS).toEqual(STAGES);
-    expect(folders.map((f) => f.folder)).toEqual(["enquiry", "consultation", "proposal", "booked", "done"]);
+  it("are Enquiring, Prospect, Booked, Done and Lost", () => {
+    expect(folders.map((f) => f.folder)).toEqual(["enquiring", "prospect", "booked", "done", "lost"]);
   });
 
-  it("put the newest enquiry first, whatever its date, and leave lost ones out", () => {
-    expect(names("enquiry")).toEqual(["newer", "older"]);
+  it("put the newest enquiry first, whatever its date", () => {
+    expect(ids("enquiring")).toEqual(["newer", "older"]);
   });
 
-  it("file weddings by Stage, soonest first with undated ones last, and leave lost ones out", () => {
-    expect(names("booked")).toEqual(["sooner", "later", "undated"]);
-    expect(names("consultation")).toEqual(["ward"]);
-    expect(names("proposal")).toEqual([]);
+  it("put couples soonest first with undated ones last", () => {
+    expect(ids("booked")).toEqual(["sooner", "later", "undated"]);
+    expect(ids("prospect")).toEqual(["ward"]);
   });
 
-  it("put the most recent wedding first in Done", () => {
-    expect(names("done")).toEqual(["recent", "old"]);
+  it("put the most recent couple first in Done and Lost", () => {
+    expect(ids("done")).toEqual(["recent", "old"]);
+    expect(ids("lost")).toEqual(["gone"]);
   });
 
-  it("give each wedding its value and what has been paid", () => {
-    const sooner = folders.find((f) => f.folder === "booked")!.weddings[0]!;
-    expect(sooner).toMatchObject({ id: "sooner", valuePence: 400000, paidPence: 40000 });
+  it("give each couple its value and what has been paid", () => {
+    expect(folders.find((f) => f.folder === "booked")!.couples[0]).toMatchObject({ id: "sooner", valuePence: 400000, paidPence: 40000 });
+  });
+
+  it("show what each folder holds: how many, their value, and what is paid", () => {
+    expect(folders.find((f) => f.folder === "booked")!.figures).toEqual({ count: 3, valuePence: 1200000, paidPence: 90000 });
+    expect(folders.find((f) => f.folder === "enquiring")!.figures).toEqual({ count: 2, valuePence: 0, paidPence: 0 });
   });
 });

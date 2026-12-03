@@ -2,36 +2,37 @@ import type { IsoDate } from "./dates";
 import type { InvoiceKind } from "./money";
 import type { InvoiceStatus } from "./invoice";
 import { revenue } from "./money";
-import { isLost, STAGES, type Stage } from "./wedding";
-
-/** The Folders on the Studio (ADR 0008): one for each Stage, so moving a Wedding to a Folder sets its Stage. */
-export const FOLDERS = STAGES;
-export type Folder = Stage;
-export const isFolder = (s: string): s is Folder => (FOLDERS as readonly string[]).includes(s);
+import { FOLDERS, type Folder } from "./couple";
 
 export interface FolderBook {
-  weddings: readonly {
+  couples: readonly {
     id: string;
-    title: string;
-    stage: Stage;
-    lostOn: IsoDate | null;
+    names: string;
+    folder: Folder;
     date: IsoDate | null;
     roughDate: string | null;
     venue: string | null;
     valuePence: number | null;
     createdAt: string;
   }[];
-  invoices: readonly { weddingId: string; kind: InvoiceKind; status: InvoiceStatus; amountPence: number }[];
+  invoices: readonly { coupleId: string; kind: InvoiceKind; status: InvoiceStatus; amountPence: number }[];
 }
 
-/** A Wedding as filed in a Folder, with its value and what is paid. */
-export interface FiledWedding {
+/** A Couple's binder as it sits in a Folder, with its value and what is paid. */
+export interface BinderInFolder {
   id: string;
-  title: string;
+  names: string;
   date: IsoDate | null;
   roughDate: string | null;
   venue: string | null;
   valuePence: number | null;
+  paidPence: number;
+}
+
+/** What a Folder holds, at a glance: how many Couples, their value together, and what they have paid. */
+export interface FolderFigures {
+  count: number;
+  valuePence: number;
   paidPence: number;
 }
 
@@ -40,26 +41,26 @@ const soonest = (a: { date: IsoDate | null }, b: { date: IsoDate | null }) =>
 const newest = (a: { createdAt: string }, b: { createdAt: string }) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
 
 /**
- * Every Folder with the Weddings filed in it. Enquiries are newest first, like a pile of post;
- * the rest are soonest first with undated ones last, except Done, which is most recent first.
- * Lost Weddings are in no Folder.
+ * Every Folder with the Couples filed in it and its figures. Enquiring is newest first, like a
+ * pile of post; Done and Lost are most recent first; the rest are soonest first with undated
+ * ones last.
  */
-export function studioFolders(book: FolderBook): { folder: Folder; weddings: FiledWedding[] }[] {
-  const open = book.weddings.filter((w) => !isLost(w));
+export function studioFolders(book: FolderBook): { folder: Folder; couples: BinderInFolder[]; figures: FolderFigures }[] {
   return FOLDERS.map((folder) => {
-    const at = open.filter((w) => w.stage === folder);
-    const sorted = folder === "enquiry" ? at.toSorted(newest) : folder === "done" ? at.toSorted(soonest).toReversed() : at.toSorted(soonest);
-    const weddings = sorted.map(
-      (w): FiledWedding => ({
-        id: w.id,
-        title: w.title,
-        date: w.date,
-        roughDate: w.roughDate,
-        venue: w.venue,
-        valuePence: w.valuePence,
-        paidPence: revenue(book.invoices.filter((i) => i.weddingId === w.id)).paidPence,
+    const at = book.couples.filter((c) => c.folder === folder);
+    const sorted = folder === "enquiring" ? at.toSorted(newest) : folder === "done" || folder === "lost" ? at.toSorted(soonest).toReversed() : at.toSorted(soonest);
+    const couples = sorted.map(
+      (c): BinderInFolder => ({
+        id: c.id,
+        names: c.names,
+        date: c.date,
+        roughDate: c.roughDate,
+        venue: c.venue,
+        valuePence: c.valuePence,
+        paidPence: revenue(book.invoices.filter((i) => i.coupleId === c.id)).paidPence,
       }),
     );
-    return { folder, weddings };
+    const figures = { count: couples.length, valuePence: couples.reduce((s, c) => s + (c.valuePence ?? 0), 0), paidPence: couples.reduce((s, c) => s + c.paidPence, 0) };
+    return { folder, couples, figures };
   });
 }

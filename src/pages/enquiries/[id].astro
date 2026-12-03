@@ -1,0 +1,36 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Sheet from "@/components/papers/Sheet.astro";
+import { PAPER_BAND } from "@/components/app/folder-tone";
+import { openEnquiry } from "@/app";
+import { Refusal } from "@/core";
+import { binderCrumbs } from "@/lib/crumbs";
+import { longDate, SOURCE_LABEL } from "@/lib/format";
+import { richTextHtml } from "@/lib/rich-text";
+import { store } from "@/lib/store";
+
+// Their Enquiry, opened from the binder as the letter it is: who it came from, when and how, and what they said.
+const id = Astro.params.id!;
+let opened;
+try {
+  opened = await openEnquiry(store(), id);
+} catch (e) {
+  if (e instanceof Refusal) return Astro.redirect(`/?error=${encodeURIComponent(e.message)}`, 303);
+  throw e;
+}
+const { enquiry, couple } = opened;
+const from = [couple.email, couple.phone].filter(Boolean).join(" · ");
+---
+<AppLayout title={`${couple.names}: their enquiry`} crumbs={binderCrumbs(couple, { href: `/enquiries/${id}`, label: "Their enquiry" })}>
+  <Sheet kind="Enquiry" band={PAPER_BAND.enquiry}>
+    <div data-enquiry>
+      <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Their enquiry</p>
+      <dl class="mt-3 grid gap-x-6 gap-y-1 border-b border-border pb-4 text-sm @md:grid-cols-[6rem_minmax(0,1fr)]">
+        <dt class="text-muted-foreground">From</dt><dd class="font-medium">{couple.names}{from && <span class="font-normal text-muted-foreground"> · {from}</span>}</dd>
+        <dt class="text-muted-foreground">Received</dt><dd>{longDate(enquiry.receivedAt.slice(0, 10))}{couple.source && ` · ${SOURCE_LABEL[couple.source]}`}</dd>
+      </dl>
+      {enquiry.message ? <div class="rich-text mt-6 font-display text-lg leading-relaxed" set:html={richTextHtml(enquiry.message)} /> : <p class="mt-6 text-muted-foreground">They didn't leave a message.</p>}
+    </div>
+    <a slot="after" href={`/couples/${couple.id}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
+  </Sheet>
+</AppLayout>

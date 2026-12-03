@@ -53,16 +53,16 @@
   --entry-money: #c4a15a;
   /* Folders on the Studio (ADR 0008): kraft, linen, blush, sage and stone, each a face and a
      darker tab. Ink text clears 4.5:1 on every one. */
-  --folder-enquiry: #e6d6b4;
-  --folder-enquiry-tab: #d9c79f;
-  --folder-consultation: #dfe1cf;
-  --folder-consultation-tab: #cfd3bb;
-  --folder-proposal: #efd9cc;
-  --folder-proposal-tab: #e3c6b5;
+  --folder-enquiring: #e6d6b4;
+  --folder-enquiring-tab: #d9c79f;
+  --folder-prospect: #efd9cc;
+  --folder-prospect-tab: #e3c6b5;
   --folder-booked: #c3caae;
   --folder-booked-tab: #b1b997;
   --folder-done: #e2ddd1;
   --folder-done-tab: #d3cdbf;
+  --folder-lost: #e3e1dc;
+  --folder-lost-tab: #d2cfc8;
 }
 
 @theme inline {
@@ -106,16 +106,16 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --color-folder-enquiry: var(--folder-enquiry);
-  --color-folder-enquiry-tab: var(--folder-enquiry-tab);
-  --color-folder-consultation: var(--folder-consultation);
-  --color-folder-consultation-tab: var(--folder-consultation-tab);
-  --color-folder-proposal: var(--folder-proposal);
-  --color-folder-proposal-tab: var(--folder-proposal-tab);
+  --color-folder-enquiring: var(--folder-enquiring);
+  --color-folder-enquiring-tab: var(--folder-enquiring-tab);
+  --color-folder-prospect: var(--folder-prospect);
+  --color-folder-prospect-tab: var(--folder-prospect-tab);
   --color-folder-booked: var(--folder-booked);
   --color-folder-booked-tab: var(--folder-booked-tab);
   --color-folder-done: var(--folder-done);
   --color-folder-done-tab: var(--folder-done-tab);
+  --color-folder-lost: var(--folder-lost);
+  --color-folder-lost-tab: var(--folder-lost-tab);
 }
 
 /* Moving between pages: the browser keeps the old page on screen until the new one is ready,
@@ -202,7 +202,7 @@
   :is(.rich-body, .rich-text) ul { @apply list-disc pl-5; }
   :is(.rich-body, .rich-text) ol { @apply list-decimal pl-5; }
   :is(.rich-body, .rich-text) a { @apply text-accent-foreground underline; }
-  /* While a Client's folder is dragged, the Folders it can go to are outlined, and the one under it is held. */
+  /* While a Couple's binder is dragged, the Folders it can go to are outlined, and the one under it is held. */
   [data-drop-folder].is-drop-ok {
     outline: 2px dashed var(--brand);
     outline-offset: 4px;

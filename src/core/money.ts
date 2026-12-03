@@ -1,8 +1,7 @@
 import { refuse } from "./refusal";
-import type { IsoDate } from "./dates";
 import type { InvoiceStatus } from "./invoice";
 
-/** A Wedding's Invoices: a Deposit, the Final balance, or an Extra after it. */
+/** A Couple's Invoices: a Deposit, the Final balance, or an Extra after it. */
 export const INVOICE_KINDS = ["deposit", "final", "extra"] as const;
 export type InvoiceKind = (typeof INVOICE_KINDS)[number];
 
@@ -67,9 +66,9 @@ export interface ExpectedIncome {
   pence: number;
 }
 
-/** A Wedding's Expected income: its Value not yet invoiced. A Lost Wedding, or one without a Value, expects nothing. */
-export function expectedIncome(w: { label: string; valuePence: number | null; lostOn: IsoDate | null }, invoices: readonly MoneyInvoice[]): ExpectedIncome {
-  if (w.lostOn || w.valuePence == null) return { label: w.label, pence: 0 };
+/** A Couple's Expected income: its Value not yet invoiced. A Lost Couple, or one without a Value, expects nothing. */
+export function expectedIncome(w: { label: string; valuePence: number | null; lost: boolean }, invoices: readonly MoneyInvoice[]): ExpectedIncome {
+  if (w.lost || w.valuePence == null) return { label: w.label, pence: 0 };
   return { label: w.label, pence: Math.max(0, w.valuePence - sum(live(invoices))) };
 }
 

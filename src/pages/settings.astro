@@ -42,15 +42,15 @@ const insights = await insightsSummary();
       </Panel>
 
       <Panel title="Insights" mobileClosed>
-        <p class="text-sm text-muted-foreground mb-3">Every Monday morning the app records facts about each booked wedding, such as the budget against what was proposed. They'll be turned into insights later.</p>
-        <p class="text-sm mb-4" data-insights>{insights.snapshots === 0 ? "Nothing gathered yet." : `${insights.snapshots} snapshot${insights.snapshots === 1 ? "" : "s"} of ${insights.weddings} wedding${insights.weddings === 1 ? "" : "s"}, last on ${longDate(insights.lastTakenOn)}.`}</p>
+        <p class="text-sm text-muted-foreground mb-3">Every Monday morning the app records facts about each booked couple, such as the budget against what was proposed. They'll be turned into insights later.</p>
+        <p class="text-sm mb-4" data-insights>{insights.snapshots === 0 ? "Nothing gathered yet." : `${insights.snapshots} snapshot${insights.snapshots === 1 ? "" : "s"} of ${insights.couples} couple${insights.couples === 1 ? "" : "s"}, last on ${longDate(insights.lastTakenOn)}.`}</p>
         <form method="post" action={actions.settings.gatherInsights}><Button type="submit" variant="outline">Gather now</Button></form>
       </Panel>
 
       {sampleData && (
       <Panel title="Sample data" mobileClosed>
         <div id="sample-data"></div>
-        <p class="text-sm text-muted-foreground mb-4">Fill the app with believable enquiries, weddings, meetings and invoices dated around today, or wipe everything. Both replace every record.</p>
+        <p class="text-sm text-muted-foreground mb-4">Fill the app with believable enquiries, couples, meetings and invoices dated around today, or wipe everything. Both replace every record.</p>
         <form method="post" action={actions.settings.loadSample} class="space-y-3">
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" value="yes" class="mt-1 size-4" required /> I understand this replaces every record</label>
           <div class="flex flex-wrap gap-2">

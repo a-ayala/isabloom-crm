@@ -1,11 +1,10 @@
-import { revenue, weddingValue, withoutArchived } from "@/core";
+import { revenue, coupleValue, withoutArchived } from "@/core";
 import type { Row, Store } from "./store";
 
-export type Client = Row<"clients">;
 export type Venue = Row<"venues">;
-export type WeddingRow = Row<"weddings">;
-/** A Wedding as pages see it: its Venue's name, and its Value (the Proposal total today). */
-export type Wedding = WeddingRow & { venue: string | null; valuePence: number | null };
+export type CoupleRow = Row<"couples">;
+/** A Couple as pages see it: its Venue's name, and its Value (the Proposal total today). */
+export type Couple = CoupleRow & { venue: string | null; valuePence: number | null };
 export type Meeting = Row<"meetings">;
 export type Proposal = Row<"proposals">;
 export type Invoice = Row<"invoices">;
@@ -25,21 +24,20 @@ const by =
 
 /**
  * The whole book. The business is small, so pages load it in one go and compute from it.
- * Archived Clients and Weddings, and everything that belongs to them, are left out (see
- * `withoutArchived`); `archived` lists them for the Archive page to restore.
+ * Archived Couples, and everything that belongs to them, are left out (see `withoutArchived`);
+ * `archived` lists them for the Archive page to restore.
  */
 export async function loadBook(store: Store) {
-  const r = await store.load(["clients", "venues", "weddings", "meetings", "proposals", "invoices", "timeOff"]);
+  const r = await store.load(["venues", "couples", "meetings", "proposals", "invoices", "timeOff"]);
   const venues = r.venues.sort(by("name"));
   const venueOf = (id: string | null) => (id ? (venues.find((v) => v.id === id)?.name ?? null) : null);
-  const weddings: Wedding[] = r.weddings.sort(by("date")).map((w) => ({
+  const couples: Couple[] = r.couples.sort(by("date")).map((w) => ({
     ...w,
     venue: venueOf(w.venueId),
-    valuePence: weddingValue(r.proposals.find((p) => p.weddingId === w.id)),
+    valuePence: coupleValue(r.proposals.find((p) => p.coupleId === w.id)),
   }));
   const kept = withoutArchived({
-    clients: r.clients.sort(by("name")),
-    weddings,
+    couples,
     invoices: r.invoices.sort(by("createdAt", -1)),
     meetings: r.meetings.sort(by("date")),
     proposals: r.proposals,
@@ -52,7 +50,7 @@ export async function loadBook(store: Store) {
 }
 export type Book = Awaited<ReturnType<typeof loadBook>>;
 
-export const revenueOf = (book: Book, weddingId: string) => revenue(book.invoices.filter((i) => i.weddingId === weddingId));
+export const revenueOf = (book: Book, coupleId: string) => revenue(book.invoices.filter((i) => i.coupleId === coupleId));
 
 /** The book as the calendar and dashboard read it. */
-export const calendarInput = (book: Book) => ({ weddings: book.weddings, meetings: book.meetings, invoices: book.invoices, timeOff: book.timeOff });
+export const calendarInput = (book: Book) => ({ couples: book.couples, meetings: book.meetings, invoices: book.invoices, timeOff: book.timeOff });

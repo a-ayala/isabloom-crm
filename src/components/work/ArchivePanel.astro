@@ -3,20 +3,16 @@ import Panel from "@/components/app/Panel.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 
-/** Archives a Wedding or Client. */
+/** Archives a Couple, with their binder and everything in it. */
 interface Props {
-  what: "wedding" | "client";
-  id: string;
-  /** What else archiving takes with it, such as "its meetings and proposal". */
-  takes: string;
+  coupleId: string;
 }
-const { what, id, takes } = Astro.props;
-const action = { wedding: actions.weddings.archive, client: actions.clients.archive }[what];
+const { coupleId } = Astro.props;
 ---
 <Panel title="Archive" mobileClosed>
-  <form method="post" action={action} class="space-y-3">
-    <input type="hidden" name={`${what}Id`} value={id} />
-    <p class="text-sm text-muted-foreground">Archiving takes this {what} and {takes} out of every list. Paid invoices stay in the totals. You can archive once no invoice is outstanding, and restore it from Archive.</p>
-    <Button type="submit" variant="ghost">Archive {what}</Button>
+  <form method="post" action={actions.couples.archive} class="space-y-3">
+    <input type="hidden" name="coupleId" value={coupleId} />
+    <p class="text-sm text-muted-foreground">Archiving takes this couple and their binder out of every list. Paid invoices stay in the totals. You can archive once no invoice is outstanding, and restore them from Archive.</p>
+    <Button type="submit" variant="ghost">Archive couple</Button>
   </form>
 </Panel>

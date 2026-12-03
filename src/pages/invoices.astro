@@ -22,7 +22,7 @@ const standIn = payments().standIn;
 const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
 ---
 <AppLayout title="Invoices">
-  <PageHeader title="Invoices" subtitle="Every invoice is labelled with the wedding it is for. Send them through Stripe; a payment marks them paid." />
+  <PageHeader title="Invoices" subtitle="Every invoice is labelled with the couple it is for. Send them through Stripe; a payment marks them paid." />
   <nav aria-label="Invoice status" class="mb-6 flex flex-wrap gap-2">
     {filters.map((f) => (
       <a href={f === "all" ? "/invoices" : `/invoices?status=${f}`} aria-current={f === filter ? "page" : undefined}
@@ -32,7 +32,7 @@ const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
   <Panel>
     {list.length === 0 ? <Empty message="No invoices here." /> : (
       <>
-        <ul class="space-y-2">{list.map((i) => <InvoiceRow invoice={i} today={t} showWedding standIn={standIn} />)}</ul>
+        <ul class="space-y-2">{list.map((i) => <InvoiceRow invoice={i} today={t} showCouple standIn={standIn} />)}</ul>
         <p class="mt-4 text-sm text-muted-foreground">{list.length} invoices · <span class="num font-medium text-foreground">{money(total)}</span> {filter === "unpaid" || filter === "overdue" ? "still to be paid" : "excluding voided"}</p>
       </>
     )}

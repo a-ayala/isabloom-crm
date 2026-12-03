@@ -53,14 +53,14 @@ describe("revenue", () => {
 });
 
 describe("expected income", () => {
-  it("is the value not yet invoiced, labelled with the wedding", () => {
-    expect(expectedIncome({ label: "Hart wedding", valuePence: 400000, lostOn: null }, [inv("deposit", "paid", 40000)])).toEqual({ label: "Hart wedding", pence: 360000 });
+  it("is the value not yet invoiced, labelled with the couple", () => {
+    expect(expectedIncome({ label: "Sophie & James Hart", valuePence: 400000, lost: false }, [inv("deposit", "paid", 40000)])).toEqual({ label: "Sophie & James Hart", pence: 360000 });
   });
 
-  it("expects nothing from a lost wedding, one without a value, or one fully invoiced", () => {
-    expect(expectedIncome({ label: "A", valuePence: 400000, lostOn: "2030-01-01" }, [])).toEqual({ label: "A", pence: 0 });
-    expect(expectedIncome({ label: "A", valuePence: null, lostOn: null }, [])).toEqual({ label: "A", pence: 0 });
-    expect(expectedIncome({ label: "A", valuePence: 1000, lostOn: null }, [inv("final", "paid", 2000)])).toEqual({ label: "A", pence: 0 });
+  it("expects nothing from a lost couple, one without a value, or one fully invoiced", () => {
+    expect(expectedIncome({ label: "A", valuePence: 400000, lost: true }, [])).toEqual({ label: "A", pence: 0 });
+    expect(expectedIncome({ label: "A", valuePence: null, lost: false }, [])).toEqual({ label: "A", pence: 0 });
+    expect(expectedIncome({ label: "A", valuePence: 1000, lost: false }, [inv("final", "paid", 2000)])).toEqual({ label: "A", pence: 0 });
   });
 });
 

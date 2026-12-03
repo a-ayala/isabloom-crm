@@ -9,24 +9,20 @@ import { loadBook } from "@/app";
 import { longDate } from "@/lib/format";
 import { store } from "@/lib/store";
 
-const { archived, clients } = await loadBook(store());
-const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? archived.clients.find((c) => c.id === id)?.name ?? "";
-const rows = [
-  ...archived.clients.map((c) => ({ what: "client" as const, id: c.id, title: c.name, note: "Client, with their weddings", on: c.archivedOn })),
-  ...archived.weddings.map((w) => ({ what: "wedding" as const, id: w.id, title: w.title, note: clientName(w.clientId), on: w.archivedOn })),
-].sort((a, b) => (b.on ?? "").localeCompare(a.on ?? ""));
+const { archived } = await loadBook(store());
+const rows = archived.toSorted((a, b) => (b.archivedOn ?? "").localeCompare(a.archivedOn ?? ""));
 ---
 <AppLayout title="Archive">
-  <PageHeader title="Archive" subtitle="Clients and weddings taken out of every list. Paid invoices still count in the totals. Restore anything to bring it back as it was." />
+  <PageHeader title="Archive" subtitle="Couples taken out of every list. Paid invoices still count in the totals. Restore anything to bring it back as it was." />
   <Panel>
     {rows.length === 0 ? <Empty message="Nothing archived." /> : (
       <ul class="divide-y divide-border text-sm" data-archived>
         {rows.map((r) => (
           <li class="flex flex-wrap items-center justify-between gap-3 py-3">
             <span class="flex items-center gap-3">
-              <span><span class="font-medium">{r.title}</span><span class="block text-muted-foreground">{r.note}, archived {longDate(r.on)}</span></span>
+              <span><span class="font-medium">{r.names}</span><span class="block text-muted-foreground">Archived {longDate(r.archivedOn)}</span></span>
             </span>
-            <form method="post" action={actions.archive.restore}><input type="hidden" name="what" value={r.what} /><input type="hidden" name="id" value={r.id} /><Button type="submit" size="sm" variant="outline">Restore</Button></form>
+            <form method="post" action={actions.archive.restore}><input type="hidden" name="coupleId" value={r.id} /><Button type="submit" size="sm" variant="outline">Restore</Button></form>
           </li>
         ))}
       </ul>

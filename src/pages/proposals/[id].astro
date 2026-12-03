@@ -8,16 +8,16 @@ import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
 import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro";
 import ProposalFeeRow from "@/components/app/ProposalFeeRow.astro";
 import { loadBook } from "@/app";
-import { isLost, proposalTotals, sectionPrice, type ProposalSection } from "@/core";
-import { FOLDER_LABEL, longDate, money } from "@/lib/format";
+import { proposalTotals, sectionPrice, type ProposalSection } from "@/core";
+import { binderCrumbs } from "@/lib/crumbs";
+import { longDate, money } from "@/lib/format";
 import { store } from "@/lib/store";
 
 const id = Astro.params.id!;
 const book = await loadBook(store());
 const proposal = book.proposals.find((p) => p.id === id);
-if (!proposal) return Astro.redirect("/weddings?error=That+proposal+is+archived+or+no+longer+exists.", 303);
-const wedding = book.weddings.find((w) => w.id === proposal.weddingId)!;
-const client = book.clients.find((c) => c.id === wedding.clientId);
+if (!proposal) return Astro.redirect("/?error=That+proposal+is+archived+or+no+longer+exists.", 303);
+const couple = book.couples.find((w) => w.id === proposal.coupleId)!;
 const saved = proposal.sections;
 // A new proposal opens with one empty section to fill in.
 const sections: ProposalSection[] = saved.length ? saved : [{ title: "", description: "", options: [], chosen: null }];
@@ -26,15 +26,18 @@ const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
-<AppLayout title={`Proposal: ${client?.name ?? ""}`} crumbs={[{ href: "/", label: "Studio" }, isLost(wedding) ? { href: "/weddings?filter=lost", label: "Lost" } : { href: `/folders/${wedding.stage}`, label: FOLDER_LABEL[wedding.stage] }, { href: `/weddings/${wedding.id}`, label: wedding.title }, { href: `/proposals/${id}`, label: "Proposal" }]}>
-  <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${wedding.title}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`}>
-    <span slot="meta" class="mt-2 block text-sm text-muted-foreground">{proposal.sentOn ? `Sent ${longDate(proposal.sentOn)}` : "Not sent yet"}</span>
+<AppLayout title={`Proposal: ${couple.names}`} crumbs={binderCrumbs(couple, { href: `/proposals/${id}`, label: "Proposal" })}>
+  <PageHeader title={proposal.names || couple.names} subtitle={`${couple.names}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`}>
+    <span slot="meta" class="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+      {proposal.sentOn ? `Sent ${longDate(proposal.sentOn)}` : "Not sent yet"}
+      <form method="post" action={actions.proposals.markSent}><input type="hidden" name="proposalId" value={id} /><Button type="submit" variant="outline" size="sm">{proposal.sentOn ? "Sent again today" : "Mark sent"}</Button></form>
+    </span>
   </PageHeader>
   <form method="post" action={actions.proposals.save} id="proposal-form" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <input type="hidden" name="proposalId" value={id} />
     <div class="space-y-4">
       <Panel title="Headline" mobileClosed>
-        <p class="mb-3 text-sm text-muted-foreground">Taken from the wedding when the proposal was started. Change it here if the Canva version differs.</p>
+        <p class="mb-3 text-sm text-muted-foreground">Taken from the couple when the proposal was started. Change it here if the Canva version differs.</p>
         <div class="grid gap-3 @xl:grid-cols-3">
           <div><label class="label" for="names">Names</label><input class="field" id="names" name="names" value={proposal.names ?? ""} placeholder="e.g. Priya & Tom" /></div>
           <div><label class="label" for="date">Wedding date</label><input class="field" id="date" name="date" type="date" value={proposal.date ?? ""} /></div>
@@ -78,7 +81,7 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
             {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm text-accent-foreground hover:underline">Open in Canva ↗</a>}
           </div>
           {proposal.sentOn && <p class="text-sm text-muted-foreground">Sent {longDate(proposal.sentOn)}</p>}
-          <p class="text-xs text-muted-foreground">There is one proposal per wedding, and it can change right up to the final balance. Its total is always the wedding's value.</p>
+          <p class="text-xs text-muted-foreground">There is one proposal per couple, and it can change right up to the final balance. Its total is always the couple's value.</p>
           <Button type="submit" className="w-full">Save proposal</Button>
         </div>
       </Panel>

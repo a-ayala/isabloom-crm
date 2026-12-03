@@ -1,0 +1,50 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Panel from "@/components/app/Panel.astro";
+import VenueField from "@/components/app/VenueField.astro";
+import ArchivePanel from "@/components/work/ArchivePanel.astro";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { loadBook } from "@/app";
+import { SOURCES } from "@/core";
+import { binderCrumbs } from "@/lib/crumbs";
+import { SOURCE_LABEL } from "@/lib/format";
+import { store } from "@/lib/store";
+
+// The label on a Couple's binder: who they are, how to reach them, their wedding, and putting the binder away.
+const id = Astro.params.id!;
+const book = await loadBook(store());
+const c = book.couples.find((x) => x.id === id);
+if (!c) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
+const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
+---
+<AppLayout title={`${c.names}: details`} crumbs={binderCrumbs(c, { href: `/couples/${id}/details`, label: "Their details" })}>
+  <div class="mx-auto max-w-3xl space-y-4">
+    <h1 class="font-display text-3xl font-medium md:text-4xl">Their details</h1>
+    <Panel title="Details" id="details">
+      <form method="post" action={actions.couples.save} class="grid gap-3 @md:grid-cols-2" data-section="details">
+        <input type="hidden" name="coupleId" value={id} />
+        <div class="col-span-full"><label class="label" for="c-names">Their names</label><input class="field" id="c-names" name="names" value={c.names} required /></div>
+        <div><label class="label" for="c-email">Email</label><input class="field" id="c-email" name="email" type="email" value={c.email ?? ""} /></div>
+        <div><label class="label" for="c-phone">Phone</label><input class="field" id="c-phone" name="phone" type="tel" value={c.phone ?? ""} /></div>
+        <div class="col-span-full"><label class="label" for="c-payer">Who is paying, if not them</label><input class="field" id="c-payer" name="payer" value={c.payer ?? ""} placeholder="e.g. Sophie's parents" /></div>
+        <div><label class="label" for="c-date">Wedding date</label><input class="field" id="c-date" name="date" type="date" value={c.date ?? ""} /></div>
+        <div><label class="label" for="c-roughDate">Or roughly</label><input class="field" id="c-roughDate" name="roughDate" value={c.roughDate ?? ""} placeholder="e.g. summer 2028" /></div>
+        <VenueField id="c-venue" venues={book.venues} value={c.venue} />
+        <div><label class="label" for="c-budget">Their budget (£)</label><input class="field" id="c-budget" name="budget" inputmode="decimal" value={pounds(c.budgetPence)} /></div>
+        <div>
+          <label class="label" for="c-source">Came from</label>
+          <select class="field" id="c-source" name="source">
+            <option value="">Not sure</option>
+            {SOURCES.map((s) => <option value={s} selected={c.source === s}>{SOURCE_LABEL[s]}</option>)}
+          </select>
+        </div>
+        <div class="col-span-full flex flex-wrap items-center justify-between gap-3">
+          <Button type="submit" variant="outline">Save details</Button>
+          <a href={`/couples/${id}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
+        </div>
+      </form>
+    </Panel>
+    <ArchivePanel coupleId={id} />
+  </div>
+</AppLayout>

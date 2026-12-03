@@ -1,0 +1,39 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Sheet from "@/components/papers/Sheet.astro";
+import { PAPER_BAND } from "@/components/app/folder-tone";
+import { actions } from "astro:actions";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { openLink } from "@/app";
+import { Refusal } from "@/core";
+import { binderCrumbs } from "@/lib/crumbs";
+import { longDate } from "@/lib/format";
+import { store } from "@/lib/store";
+
+// One Link, opened from the binder: what it is, where it goes, and a way to open it.
+const id = Astro.params.id!;
+let opened;
+try {
+  opened = await openLink(store(), id);
+} catch (e) {
+  if (e instanceof Refusal) return Astro.redirect(`/?error=${encodeURIComponent(e.message)}`, 303);
+  throw e;
+}
+const { link, couple: c } = opened;
+---
+<AppLayout title={`${c.names}: ${link.title}`} crumbs={binderCrumbs(c, { href: `/links/${id}`, label: link.title })}>
+  <Sheet kind="Link" band={PAPER_BAND.link}>
+    <div data-link>
+      <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">Link</p>
+      <h1 class="mt-1 font-display text-3xl font-medium md:text-4xl">{link.title}</h1>
+      <p class="mt-2 break-all text-accent-foreground">{link.url}</p>
+      <p class="mt-1 text-sm text-muted-foreground">Added {longDate(link.addedAt.slice(0, 10))}</p>
+      <a class={`${buttonVariants()} mt-6`} href={link.url} target="_blank" rel="noopener noreferrer">Open the link ↗</a>
+    </div>
+    <a slot="after" href={`/couples/${c.id}`} class="mr-auto text-sm text-accent-foreground hover:underline">Back to the binder</a>
+    <form slot="after" method="post" action={actions.links.remove}>
+      <input type="hidden" name="linkId" value={id} />
+      <Button type="submit" variant="ghost" size="sm">Remove this link</Button>
+    </form>
+  </Sheet>
+</AppLayout>

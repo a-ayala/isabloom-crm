@@ -1,10 +1,10 @@
-Feature: I keep as many notes as I like in a wedding's folder
-  A note is a sheet of paper in the folder: a title and whatever I write. I can start
+Feature: I keep as many notes as I like in a couple's binder
+  A note is a sheet of paper in the binder: a title and whatever I write. I can start
   one at any time, come back to it, and throw it away.
 
   Background:
     Given the studio book is empty
-    And a wedding for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
+    And a couple for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
 
   Scenario: A new note opens blank, ready to write in
     When I start a new note
@@ -12,8 +12,8 @@ Feature: I keep as many notes as I like in a wedding's folder
     When I write the note "Flowers they love" with "Peonies, no lilies"
     Then the page shows "Note saved."
     And the note is called "Flowers they love"
-    And its folder holds a "Flowers they love"
-    And its folder holds a "Peonies, no lilies"
+    And their binder holds a "Flowers they love"
+    And their binder holds a "Peonies, no lilies"
 
   Scenario: A note can be deleted
     When I start a new note
@@ -21,4 +21,4 @@ Feature: I keep as many notes as I like in a wedding's folder
     And I open the note "Ideas"
     And I delete the note
     Then the page shows "Note deleted."
-    And its folder doesn't hold "Ideas"
+    And their binder doesn't hold "Ideas"

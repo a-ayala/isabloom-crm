@@ -3,8 +3,11 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { openNote } from "@/app";
-import { isLost, noteTitle, Refusal } from "@/core";
-import { FOLDER_LABEL, longDate } from "@/lib/format";
+import Sheet from "@/components/papers/Sheet.astro";
+import { PAPER_BAND } from "@/components/app/folder-tone";
+import { noteTitle, Refusal } from "@/core";
+import { binderCrumbs } from "@/lib/crumbs";
+import { longDate } from "@/lib/format";
 import { store } from "@/lib/store";
 
 // One Note, opened like a sheet of paper from the folder: a title and whatever she writes.
@@ -16,14 +19,12 @@ try {
   if (e instanceof Refusal) return Astro.redirect(`/?error=${encodeURIComponent(e.message)}`, 303);
   throw e;
 }
-const { note, wedding } = opened;
+const { note, couple } = opened;
 const title = noteTitle(note.title);
-const folderCrumb = isLost(wedding) ? { href: "/weddings?filter=lost", label: "Lost" } : { href: `/folders/${wedding.stage}`, label: FOLDER_LABEL[wedding.stage] };
 ---
-<AppLayout title={title} crumbs={[{ href: "/", label: "Studio" }, folderCrumb, { href: `/weddings/${wedding.id}`, label: wedding.title }, { href: `/notes/${id}`, label: title }]}>
-  <article class="mx-auto max-w-3xl overflow-hidden rounded-md border border-border bg-card shadow-[0_2px_0_rgba(33,36,29,0.05),0_18px_40px_-24px_rgba(33,36,29,0.25)]" data-note>
-    <span aria-hidden="true" class="block h-2 bg-folder-enquiry"></span>
-    <form method="post" action={actions.notes.save} class="@container p-5 md:px-12 md:py-10">
+<AppLayout title={title} crumbs={binderCrumbs(couple, { href: `/notes/${id}`, label: title })}>
+  <Sheet kind="Note" band={PAPER_BAND.note}>
+    <form method="post" action={actions.notes.save} data-note>
       <input type="hidden" name="noteId" value={id} />
       <label class="sr-only" for="note-title">Title</label>
       <input id="note-title" name="title" value={note.title ?? ""} placeholder="Untitled note" class="w-full border-0 border-b border-transparent bg-transparent pb-1 font-display text-3xl font-medium outline-none placeholder:text-muted-foreground/70 focus:border-border md:text-4xl" />
@@ -34,12 +35,12 @@ const folderCrumb = isLost(wedding) ? { href: "/weddings?filter=lost", label: "L
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Save note</Button>
-        <a href={`/weddings/${wedding.id}`} class="text-sm text-accent-foreground hover:underline">Back to the folder</a>
+        <a href={`/couples/${couple.id}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
       </div>
     </form>
-  </article>
-  <form method="post" action={actions.notes.delete} class="mx-auto mt-4 flex max-w-3xl justify-end">
-    <input type="hidden" name="noteId" value={id} />
-    <Button type="submit" variant="ghost" size="sm">Delete this note</Button>
-  </form>
+    <form slot="after" method="post" action={actions.notes.delete}>
+      <input type="hidden" name="noteId" value={id} />
+      <Button type="submit" variant="ghost" size="sm">Delete this note</Button>
+    </form>
+  </Sheet>
 </AppLayout>

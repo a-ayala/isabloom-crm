@@ -1,14 +1,14 @@
-// Moving Clients between Folders (ADR 0008). A Client's folder is dragged onto a Folder (on the
+// Moving Couples between Folders (ADR 0009). A Couple's binder is dragged onto a Folder (on the
 // Studio, a folder tab, or a tray), or a Folder is picked from its Move menu. Where it may go is
 // written on it by the server (data-moves); this script only posts the matching form.
 
-const send = (client: HTMLElement, to: string) => {
-  if (!client.dataset.moves?.split(" ").includes(to)) return;
+const send = (binder: HTMLElement, to: string) => {
+  if (!binder.dataset.moves?.split(" ").includes(to)) return;
   const form = document.querySelector<HTMLFormElement>("[data-move-form]");
   if (!form) return;
-  form.querySelector<HTMLInputElement>("[name=weddingId]")!.value = client.dataset.clientId!;
-  form.querySelector<HTMLInputElement>("[name=stage]")!.value = to;
-  client.classList.add("opacity-40");
+  form.querySelector<HTMLInputElement>("[name=coupleId]")!.value = binder.dataset.coupleId!;
+  form.querySelector<HTMLInputElement>("[name=folder]")!.value = to;
+  binder.classList.add("opacity-40");
   form.submit();
 };
 
@@ -22,12 +22,12 @@ const mark = (on: boolean) =>
   });
 
 document.addEventListener("dragstart", (e) => {
-  const client = (e.target as HTMLElement).closest?.<HTMLElement>("[data-client-id][draggable]");
-  if (!client) return;
-  dragged = client;
-  e.dataTransfer?.setData("text/plain", client.dataset.client ?? "");
+  const binder = (e.target as HTMLElement).closest?.<HTMLElement>("[data-couple-id][draggable]");
+  if (!binder) return;
+  dragged = binder;
+  e.dataTransfer?.setData("text/plain", binder.dataset.binder ?? "");
   if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
-  requestAnimationFrame(() => client.classList.add("opacity-40"));
+  requestAnimationFrame(() => binder.classList.add("opacity-40"));
   mark(true);
 });
 document.addEventListener("dragend", () => {
@@ -56,8 +56,8 @@ document.addEventListener("drop", (e) => {
 document.addEventListener("click", (e) => {
   const button = (e.target as HTMLElement).closest?.<HTMLElement>("[data-move-to]");
   if (button) {
-    const client = button.closest<HTMLElement>("[data-client-id]");
-    if (client) send(client, button.dataset.moveTo!);
+    const binder = button.closest<HTMLElement>("[data-couple-id]");
+    if (binder) send(binder, button.dataset.moveTo!);
     return;
   }
   document.querySelectorAll<HTMLDetailsElement>("details[data-move-menu][open]").forEach((d) => {

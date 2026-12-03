@@ -24,16 +24,16 @@ export class StoreClash extends Error {
 
 /** The tables the use cases work with. Insights keeps its own (ADR 0004). */
 export const TABLES = [
-  "clients",
   "venues",
-  "weddings",
+  "couples",
   "papers",
+  "enquiries",
   "notes",
+  "links",
   "daySheets",
   "meetings",
   "proposals",
   "invoices",
-  "stagePrompts",
   "settings",
   "timeOff",
 ] as const;

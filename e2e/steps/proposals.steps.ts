@@ -1,24 +1,21 @@
 import type { DataTable } from "playwright-bdd";
 import type { Locator, Page } from "@playwright/test";
-import { expect, Given, openWedding, panel, submit, Then, When } from "./fixtures";
+import { expect, Given, openCouple, openPaper, submit, Then, When } from "./fixtures";
 
 /** The autosave line once the server has saved ("All changes saved.", or "Saved. Accepted: …"), not "Unsaved changes…". */
 const SAVED = /^(all changes saved|saved)\b/i;
 
-Given("the wedding's proposal is started", async ({ page, world }) => {
-  await openWedding(page, world);
-  await submit(page, page.getByRole("button", { name: "Start proposal" }));
+Given("the couple's proposal is started", async ({ page, world }) => {
+  await openCouple(page, world);
+  await page.locator("[data-new-paper] summary").click();
+  await submit(page, page.locator("[data-new-paper]").getByRole("button", { name: /^Proposal/ }));
 });
 
-When("I open the proposal", async ({ page, world }) => {
-  await openWedding(page, world);
-  await panel(page, "Proposal").getByRole("link", { name: "Open", exact: true }).click();
-  await page.waitForURL(/\/proposals\//);
-});
+When("I open the proposal", async ({ page, world }) => openPaper(page, world, "Proposal"));
 
 When("I mark the proposal sent", async ({ page, world }) => {
-  await openWedding(page, world);
-  await submit(page, panel(page, "Proposal").getByRole("button", { name: "Mark sent" }));
+  await openPaper(page, world, "Proposal");
+  await submit(page, page.getByRole("button", { name: "Mark sent" }));
 });
 
 /** An empty section to fill: the first one with no title, or a new one. */
@@ -141,7 +138,8 @@ Then(
   },
 );
 
-Then("the wedding offers to open its proposal, not start another", async ({ page }) => {
-  await expect(page.getByRole("link", { name: "Open" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start proposal" })).toHaveCount(0);
+Then("the couple offers to open its proposal, not start another", async ({ page }) => {
+  await page.locator("[data-new-paper] summary").click();
+  await expect(page.locator("[data-new-paper]").getByRole("link", { name: /^Proposal/ })).toBeVisible();
+  await expect(page.locator("[data-new-paper]").getByRole("button", { name: /^Proposal/ })).toHaveCount(0);
 });

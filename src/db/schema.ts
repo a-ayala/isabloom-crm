@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { CustomDetail, LostReason, MeetingFormat, MeetingPurpose, PaperKind, ProposalFee, ProposalSection, Source, Stage } from "@/core";
+import type { CustomDetail, Folder, LostReason, MeetingFormat, MeetingPurpose, PaperKind, ProposalFee, ProposalSection, Source } from "@/core";
 import { integer, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Money is stored as whole pence. Dates are ISO strings: YYYY-MM-DD for calendar dates,
@@ -15,20 +15,6 @@ const madeNow = (name: string) => text(name).notNull().default(sql`(strftime('%Y
 const createdAt = () => madeNow("created_at");
 const lostReason = () => text("lost_reason").$type<LostReason>();
 
-// The couple a Wedding is for, as one record.
-export const clients = sqliteTable("clients", {
-  id: id(),
-  name: text("name").notNull(),
-  email: text("email"),
-  phone: text("phone"),
-  // Who is paying, when it isn't the couple, such as "Bride's parents".
-  payer: text("payer"),
-  notes: text("notes"),
-  // Set when the Client is archived: they and their Weddings leave every list.
-  archivedOn: text("archived_on"),
-  createdAt: createdAt(),
-});
-
 // A Venue the Florist works at. Typed once, then offered as the Florist types it again.
 export const venues = sqliteTable(
   "venues",
@@ -42,76 +28,88 @@ export const venues = sqliteTable(
   (t) => [uniqueIndex("venues_key_idx").on(t.key)],
 );
 
-// A Wedding, from the couple's first enquiry to done. Its Stage is the Folder it is filed in.
-export const weddings = sqliteTable(
-  "weddings",
+// A Couple: one record for the two people and their wedding, and the binder of everything
+// about them. Its Folder is the drawer the Florist has filed it in (ADR 0009).
+export const couples = sqliteTable(
+  "couples",
   {
     id: id(),
-    clientId: text("client_id")
-      .notNull()
-      .references(() => clients.id),
-    title: text("title").notNull(),
-    // An exact date, or a rough one in words ("summer 2028"), or neither.
+    names: text("names").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    // Who is paying, when it isn't the couple, such as "Bride's parents".
+    payer: text("payer"),
     date: text("date"),
+    // When there's no date yet, roughly when, as typed: "summer 2028".
     roughDate: text("rough_date"),
     venueId: text("venue_id").references(() => venues.id),
     budgetPence: integer("budget_pence"),
     source: text("source").$type<Source>(),
-    // Always given by the use case. The column's old default ("consultation") stays in the
-    // database: changing it means rebuilding the table, and dropping it would cascade (0012).
-    stage: text("stage").$type<Stage>().notNull(),
-    // A Lost Wedding keeps the Stage it was lost at.
-    lostOn: text("lost_on"),
+    folder: text("folder").$type<Folder>().notNull(),
+    // Why they didn't go ahead, kept only while they are in Lost.
     lostReason: lostReason(),
     lostNote: text("lost_note"),
+    // Set when the Couple is archived: they leave every list, and their paid Invoices stay in the money figures.
     archivedOn: text("archived_on"),
-    // When they first got in touch.
     createdAt: createdAt(),
   },
-  (t) => [index("weddings_client_idx").on(t.clientId)],
+  (t) => [index("couples_folder_idx").on(t.folder)],
 );
 
-// Something in a Wedding's folder that the app made: a Note, a Meeting, the Proposal, an
-// Invoice or the Day sheet (ADR 0008). Each kind keeps its facts in its own table, under the
-// same id. Never an uploaded file.
+// Something in a Couple's binder: their Enquiry, a Note, the Proposal, an Invoice, the Day
+// sheet or a Link (ADR 0009). Each kind keeps its facts in its own table, under the same id.
 export const papers = sqliteTable(
   "papers",
   {
     id: id(),
-    weddingId: text("wedding_id")
+    coupleId: text("couple_id")
       .notNull()
-      .references(() => weddings.id, { onDelete: "cascade" }),
+      .references(() => couples.id, { onDelete: "cascade" }),
     kind: text("kind").$type<PaperKind>().notNull(),
-    // The Florist's own title, for Notes. The other kinds are titled by their facts.
+    // The Florist's own title, for Notes and Links. The other kinds are titled by their facts.
     title: text("title"),
     createdAt: createdAt(),
     // Moved on by the use cases whenever the Paper changes.
     updatedAt: madeNow("updated_at"),
   },
-  (t) => [index("papers_wedding_idx").on(t.weddingId)],
+  (t) => [index("papers_couple_idx").on(t.coupleId)],
 );
 
-// A Note: whatever the Florist writes down about a Wedding. A Wedding has as many as she likes.
+// Their Enquiry: what the couple sent when they got in touch, as received. When it came is
+// its Paper's createdAt.
+export const enquiries = sqliteTable(
+  "enquiries",
+  {
+    id: paperId(),
+    coupleId: text("couple_id")
+      .notNull()
+      .references(() => couples.id, { onDelete: "cascade" }),
+    message: text("message"),
+  },
+  (t) => [index("enquiries_couple_idx").on(t.coupleId)],
+);
+
+// A Note: whatever the Florist writes down about a Couple. A Couple has as many as she likes.
 export const notes = sqliteTable(
   "notes",
   {
     id: paperId(),
-    weddingId: text("wedding_id")
+    coupleId: text("couple_id")
       .notNull()
-      .references(() => weddings.id, { onDelete: "cascade" }),
+      .references(() => couples.id, { onDelete: "cascade" }),
     body: text("body"),
   },
-  (t) => [index("notes_wedding_idx").on(t.weddingId)],
+  (t) => [index("notes_couple_idx").on(t.coupleId)],
 );
 
-// The Day sheet: a Wedding's one run sheet for the day itself.
+// The Day sheet: a Couple's one run sheet for the day itself.
 export const daySheets = sqliteTable(
   "day_sheets",
   {
     id: paperId(),
-    weddingId: text("wedding_id")
+    coupleId: text("couple_id")
       .notNull()
-      .references(() => weddings.id, { onDelete: "cascade" }),
+      .references(() => couples.id, { onDelete: "cascade" }),
     ceremonyTime: text("ceremony_time"),
     arrivalTime: text("arrival_time"),
     takedown: text("takedown"),
@@ -119,17 +117,31 @@ export const daySheets = sqliteTable(
     notes: text("notes"),
     customDetails: text("custom_details", { mode: "json" }).$type<CustomDetail[]>().notNull().default([]),
   },
-  (t) => [uniqueIndex("day_sheets_wedding_idx").on(t.weddingId)],
+  (t) => [uniqueIndex("day_sheets_couple_idx").on(t.coupleId)],
 );
 
-// A dated conversation with the couple about their Wedding.
+// A Link: a web address kept in a Couple's binder, such as their Pinterest board.
+export const links = sqliteTable(
+  "links",
+  {
+    id: paperId(),
+    coupleId: text("couple_id")
+      .notNull()
+      .references(() => couples.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+  },
+  (t) => [index("links_couple_idx").on(t.coupleId)],
+);
+
+// A dated conversation with the couple: a call or a visit to the venue. Meetings sit beside a
+// Couple's binder, on its contents page and the calendar, and are not Papers (ADR 0009).
 export const meetings = sqliteTable(
   "meetings",
   {
-    id: paperId(),
-    weddingId: text("wedding_id")
+    id: id(),
+    coupleId: text("couple_id")
       .notNull()
-      .references(() => weddings.id, { onDelete: "cascade" }),
+      .references(() => couples.id, { onDelete: "cascade" }),
     purpose: text("purpose").$type<MeetingPurpose>().notNull(),
     format: text("format").$type<MeetingFormat>().notNull(),
     date: text("date").notNull(),
@@ -137,21 +149,21 @@ export const meetings = sqliteTable(
     notes: text("notes"),
     createdAt: createdAt(),
   },
-  (t) => [index("meetings_wedding_idx").on(t.weddingId)],
+  (t) => [index("meetings_couple_idx").on(t.coupleId)],
 );
 
-// A Wedding's one Proposal, a living document: the unique index stops a double click making two.
+// A Couple's one Proposal, a living document: the unique index stops a double click making two.
 export const proposals = sqliteTable(
   "proposals",
   {
     id: paperId(),
-    weddingId: text("wedding_id")
+    coupleId: text("couple_id")
       .notNull()
-      .references(() => weddings.id, { onDelete: "cascade" }),
+      .references(() => couples.id, { onDelete: "cascade" }),
     // The day the Florist last sent it to the couple.
     sentOn: text("sent_on"),
     canvaUrl: text("canva_url"),
-    // Headline, taken from the Wedding when the Proposal is started.
+    // Headline, taken from the Couple when the Proposal is started.
     names: text("names"),
     date: text("date"),
     venue: text("venue"),
@@ -160,18 +172,18 @@ export const proposals = sqliteTable(
     depositPercent: integer("deposit_percent").notNull().default(10),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("proposals_wedding_idx").on(t.weddingId)],
+  (t) => [uniqueIndex("proposals_couple_idx").on(t.coupleId)],
 );
 
-// A request for payment, labelled with the Wedding it is for so money figures need nothing else.
+// A request for payment, labelled with the Couple it is for so money figures need nothing else.
 export const invoices = sqliteTable(
   "invoices",
   {
     id: paperId(),
     number: text("number").notNull().unique(),
-    weddingId: text("wedding_id")
+    coupleId: text("couple_id")
       .notNull()
-      .references(() => weddings.id),
+      .references(() => couples.id),
     label: text("label").notNull(),
     kind: text("kind", { enum: ["deposit", "final", "extra"] }).notNull(),
     description: text("description").notNull(),
@@ -185,20 +197,8 @@ export const invoices = sqliteTable(
     stripeUrl: text("stripe_url"),
     createdAt: createdAt(),
   },
-  (t) => [index("invoices_wedding_idx").on(t.weddingId), index("invoices_status_idx").on(t.status)],
+  (t) => [index("invoices_couple_idx").on(t.coupleId), index("invoices_status_idx").on(t.status)],
 );
-
-// Each answer to a "Move to …?" prompt, so prompts the Florist always accepts can become rules.
-export const stagePrompts = sqliteTable("stage_prompts", {
-  id: id(),
-  weddingId: text("wedding_id")
-    .notNull()
-    .references(() => weddings.id, { onDelete: "cascade" }),
-  after: text("after").notNull(),
-  suggested: text("suggested").$type<Stage>().notNull(),
-  accepted: integer("accepted", { mode: "boolean" }).notNull(),
-  answeredAt: createdAt(),
-});
 
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
@@ -214,19 +214,19 @@ export const timeOff = sqliteTable("time_off", {
   createdAt: createdAt(),
 });
 
-// Insights context: facts gathered about booked Weddings, kept as JSON for later analysis.
+// Insights context: facts gathered about booked Couples, kept as JSON for later analysis.
 // It reads the rest of the book but nothing else reads or writes these rows.
 export const insightSnapshots = sqliteTable(
   "insight_snapshots",
   {
     id: id(),
     kind: text("kind", { enum: ["booked_wedding"] }).notNull(),
-    weddingId: text("wedding_id")
+    coupleId: text("couple_id")
       .notNull()
-      .references(() => weddings.id, { onDelete: "cascade" }),
+      .references(() => couples.id, { onDelete: "cascade" }),
     takenOn: text("taken_on").notNull(),
     data: text("data", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("insight_snapshots_wedding_kind_day_idx").on(t.weddingId, t.kind, t.takenOn)],
+  (t) => [uniqueIndex("insight_snapshots_couple_kind_day_idx").on(t.coupleId, t.kind, t.takenOn)],
 );
