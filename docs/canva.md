@@ -1,0 +1,63 @@
+# Canva copy: filling the proposal design from the CRM
+
+The Florist designs the Proposal she sends in Canva. The goal is a "Make the Canva copy" button on a Proposal that opens a new Canva design, already filled with that Couple's names, date, venue, Palette words, Sections, Fees and sums, for her to finish (photos, swatches, mood board) and send.
+
+## Which Canva API
+
+The Canva MCP connector only runs inside Claude, so the Worker can't use it. The Worker calls the **Canva Connect REST API** (`https://api.canva.com/rest/v1`) with plain `fetch`:
+
+| Step | Endpoint | Scope |
+| --- | --- | --- |
+| Sign in once (OAuth 2.0, code flow with PKCE, from the Worker) | `POST /oauth/token` | |
+| Read the template's fields | `GET /brand-templates/{id}/dataset` | `brandtemplate:meta:read`, `brandtemplate:content:read` |
+| Make the filled design | `POST /autofills`, then poll `GET /autofills/{jobId}` | `design:content:write` |
+| Optional: a PDF of it | `POST /exports`, then poll `GET /exports/{jobId}` | `design:content:read` |
+| Optional: photos into image fields | `POST /url-asset-uploads` | `asset:write` |
+
+Refresh tokens are single-use: each refresh returns a new one, which the Worker must store before using the access token (one row in D1, secret in Wrangler).
+
+Not possible through Connect: adding or removing pages, or setting a shape's colour. So the template has a fixed number of Section slots (unused ones are blanked for her to delete), and Palette swatches stay a manual step. A Canva App (Apps SDK) running inside the editor could do both later, but it is a bigger build and not needed to start.
+
+## What the account needs
+
+The CRM signs in to Canva as Aidan, and the template and the filled designs live in his account.
+
+1. **A Canva plan with Brand templates** on Aidan's account: Pro, Teams or Enterprise. Autofill only works from a Brand template, not from an ordinary design.
+2. **Multi-factor authentication** on Aidan's Canva account.
+3. **An integration** in Canva's Developer Portal (Settings → Your integrations), made from Aidan's account. A *private* integration needs Canva Enterprise. A *public* one that is never submitted for review can still be authorised by its creator, which is all a one-user CRM needs. Redirect URLs: the staging and live Worker addresses plus `http://127.0.0.1:4321/...` for local work.
+4. **The base design (`DAHctOvWzTA`) published as a Brand template** in Aidan's account, with its text boxes connected to the fields below (Canva editor → Apps → Data autofill / Bulk create fields).
+
+## The template's fields
+
+The base design is Aidan's "Proposal Template" (8 landscape A4 pages): a cover; The Style, The Colour Palette and The Flowers; four pages of Sections under headings (The Bridal Party & Groomsmen, The Ceremony, The Reception), one or two to a page with photos; The Mood Board; and The Summary.
+
+Defined in `src/core/canva-copy.ts`. All are text, and each is one text box, because a box keeps one style (the prices are bold, so they get their own).
+
+| Field | Filled with | In the template |
+| --- | --- | --- |
+| `name_1`, `name_2` | The headline names, split at "&" or "and" | "Couple name one", "Couple name two" |
+| `date` | "6th October, 2026" | Cover date |
+| `venue` | The Venue | "venue name" |
+| `palette` | The Palette's words | The Colour Palette's text |
+| `section_1_title` … `section_8_title` | Each Section's title, in order | "Section One", "The Flower Girl" … |
+| `section_N_description` | Its description as plain text | The paragraph under the title |
+| `section_N_option_1_description` … `_option_3_description` | Each Option's words; once one is chosen, only that one | The paragraph above each price, as in The Tables (4) |
+| `section_N_option_1_price` … `_option_3_price` | "£240" | The bold price line |
+| `fee_1_label` … `fee_4_label`, `fee_1_price` … `fee_4_price` | Each Fee | "Delivery + Set up £75" |
+| `arrangements` | The Sections already settled | "Arrangements £850" |
+| `arrangements_note` | "*excluding The Tables (4)" while a choice is open, else blank | "*excluding any table arrangements" |
+| `total` | Proposal total, or "TBC" while a choice is open | "Total" |
+| `deposit_percent` | "10%" | "A deposit of 10% is payable…" |
+| `balance_due` | A month before the day, "6th September 2026" | "…due on or before 22nd September 2026" |
+
+Sections past the eighth are named back (`leftOut`) so the page can tell her to add them by hand.
+
+### Left as they are in the template, for now
+
+The CRM doesn't hold these yet, so they stay as the template has them for the Florist to write:
+
+- **The Style** and **The Flowers** text on page 2.
+- **Page headings** that group Sections (The Ceremony, The Reception).
+- **The per-item price** in brackets, "£300 (£75 per bridesmaid)": an Option has no quantity.
+- **Footnotes** under a price ("*can be moved to reception table") and the summary's **Notes**.
+- Photos, the mood board and the swatch colours.
