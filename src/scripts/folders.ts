@@ -4,15 +4,10 @@
 
 const send = (client: HTMLElement, to: string) => {
   if (!client.dataset.moves?.split(" ").includes(to)) return;
-  const kind = client.dataset.clientKind;
-  const form = document.querySelector<HTMLFormElement>(`[data-move-form="${kind}"]`);
+  const form = document.querySelector<HTMLFormElement>("[data-move-form]");
   if (!form) return;
-  if (kind === "wedding") {
-    form.querySelector<HTMLInputElement>("[name=weddingId]")!.value = client.dataset.clientId!;
-    form.querySelector<HTMLInputElement>("[name=stage]")!.value = to;
-  } else {
-    form.querySelector<HTMLInputElement>("[name=enquiryId]")!.value = client.dataset.clientId!;
-  }
+  form.querySelector<HTMLInputElement>("[name=weddingId]")!.value = client.dataset.clientId!;
+  form.querySelector<HTMLInputElement>("[name=stage]")!.value = to;
   client.classList.add("opacity-40");
   form.submit();
 };

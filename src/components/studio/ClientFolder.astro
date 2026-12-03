@@ -1,27 +1,26 @@
 ---
-import type { FiledClient, Folder } from "@/core";
-import { folderMove, FOLDERS } from "@/core";
+import type { FiledWedding, Folder } from "@/core";
+import { FOLDERS } from "@/core";
 import { FOLDER_LABEL, longDate, money } from "@/lib/format";
 import { FOLDER_FACE, FOLDER_TAB } from "@/components/app/folder-tone";
 
 /**
- * A Client's folder, filed in a Folder: their names, the venue and date, and the money. It can be
- * dragged to another Folder, or moved with its Move menu (keyboard and touch). `compact` is the
- * card used in the Trays view.
+ * A Client's folder for their Wedding, filed in a Folder: the title, the venue and date, and the
+ * money. It can be dragged to any other Folder, or moved with its Move menu (keyboard and touch).
+ * `compact` is the card used in the Trays view.
  */
 interface Props {
-  client: FiledClient;
+  wedding: FiledWedding;
   folder: Folder;
   compact?: boolean;
 }
-const { client: c, folder, compact = false } = Astro.props;
-const href = c.kind === "enquiry" ? `/enquiries/${c.id}` : `/weddings/${c.id}`;
-// Where it can go comes from the business logic: a wedding to any other Stage, an enquiry only to Consultations.
-const moves = FOLDERS.filter((f) => folderMove(c.kind, folder, f));
+const { wedding: c, folder, compact = false } = Astro.props;
+const href = `/weddings/${c.id}`;
+const moves = FOLDERS.filter((f) => f !== folder);
 const when = c.date ? longDate(c.date) : (c.roughDate ?? "No date yet");
-const paid = c.kind === "wedding" && c.valuePence ? `${money(c.valuePence, true)}${c.paidPence ? ` · ${money(c.paidPence, true)} paid` : ""}` : "";
+const paid = c.valuePence ? `${money(c.valuePence, true)}${c.paidPence ? ` · ${money(c.paidPence, true)} paid` : ""}` : "";
 ---
-<li class="group/client relative list-none" data-client={c.title} data-client-kind={c.kind} data-client-id={c.id} data-from={folder} data-moves={moves.join(" ")} draggable={moves.length ? "true" : undefined}>
+<li class="group/client relative list-none" data-client={c.title} data-client-id={c.id} data-from={folder} data-moves={moves.join(" ")} draggable="true">
   {compact ? (
     <a href={href} class="block rounded-lg bg-card px-3.5 py-3 pr-10 shadow-[0_1px_0_rgba(33,36,29,0.06)] hover:shadow-md">
       <span class="block font-medium leading-snug">{c.title}</span>
@@ -40,7 +39,7 @@ const paid = c.kind === "wedding" && c.valuePence ? `${money(c.valuePence, true)
       </span>
     </a>
   )}
-  {moves.length > 0 && (
+  {(
     <details class:list={["absolute right-1.5", compact ? "top-1.5" : "top-5"]} data-move-menu>
       <summary class="flex size-9 cursor-pointer list-none items-center justify-center rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground pointer-coarse:size-11 [&::-webkit-details-marker]:hidden" aria-label={`Move ${c.title}`} title="Move to another folder">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
@@ -49,7 +48,7 @@ const paid = c.kind === "wedding" && c.valuePence ? `${money(c.valuePence, true)
         <p class="px-3 pb-1 pt-1.5 text-xs text-muted-foreground">Move to</p>
         {moves.map((to) => (
           <button type="button" class="flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm hover:bg-secondary" data-move-to={to}>
-            {FOLDER_LABEL[to]}{c.kind === "enquiry" && <span class="ml-1 text-muted-foreground">(converts it)</span>}
+            {FOLDER_LABEL[to]}
           </button>
         ))}
       </div>

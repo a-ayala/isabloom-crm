@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanRichText, richTextHtml } from "./rich-text";
+import { cleanRichText, richTextExcerpt, richTextHtml } from "./rich-text";
 
 describe("rich text", () => {
   it("keeps the editor's own formatting", () => {
@@ -28,5 +28,11 @@ describe("rich text", () => {
   it("shows plain text safely, with its line breaks", () => {
     expect(richTextHtml("Peonies & roses, 5 < 6\nNo lilies\n\nSecond")).toBe("<p>Peonies &amp; roses, 5 &lt; 6<br>No lilies</p><p>Second</p>");
     expect(richTextHtml(null)).toBe("");
+  });
+
+  it("gives the start of a note as plain words, for a Paper's tile", () => {
+    expect(richTextExcerpt("<p><strong>Peonies</strong> &amp; roses</p><ul><li>No lilies</li></ul>", 80)).toBe("Peonies & roses No lilies");
+    expect(richTextExcerpt("A long line of plain text", 10)).toBe("A long li…");
+    expect(richTextExcerpt(null, 10)).toBe("");
   });
 });

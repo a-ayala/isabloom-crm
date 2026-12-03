@@ -28,8 +28,8 @@ describe("calendar", () => {
     ]);
   });
 
-  it("pencils in a wedding not booked yet, with no reminders, and leaves lost weddings out", () => {
-    const weddings = [w({ stage: "proposal" }), w({ id: "w2", title: "Brooks wedding", lostOn: "2030-01-01" })];
+  it("pencils in a wedding not booked yet, with no reminders, and leaves out lost weddings and enquiries", () => {
+    const weddings = [w({ stage: "proposal" }), w({ id: "w2", title: "Brooks wedding", lostOn: "2030-01-01" }), w({ id: "w3", title: "Patel wedding", stage: "enquiry" })];
     expect(calendarEntries({ weddings, meetings: [], invoices: [] }, june)).toEqual([
       { date: "2030-06-15", kind: "wedding", title: "Hart wedding", weddingId: "w1", tentative: true },
     ]);

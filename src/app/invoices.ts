@@ -9,6 +9,7 @@ import {
   type StagePrompt,
 } from "@/core";
 import { findClient, findWedding, one } from "./find";
+import { newPaper, touched } from "./papers";
 import type { Payments } from "./payments";
 import { newId, StoreClash, type Store } from "./store";
 
@@ -24,6 +25,7 @@ export async function createInvoice(store: Store, weddingId: string, values: Inv
     const id = newId();
     try {
       await store.commit([
+        newPaper(id, weddingId, "invoice"),
         { insert: "invoices", row: { ...values, amountPence, id, weddingId, label: w.title, number: nextInvoiceNumber(invoices.map((i) => i.number)), status: "draft" } },
       ]);
       return { id };
@@ -48,7 +50,7 @@ export async function sendInvoice(store: Store, payments: Payments, id: string, 
     dueOn: inv.dueOn,
     client: { name: client.name, email: client.email },
   });
-  await store.commit([{ update: "invoices", where: { id }, set: { ...change, ...sent } }]);
+  await store.commit([touched(id), { update: "invoices", where: { id }, set: { ...change, ...sent } }]);
 }
 
 /**
@@ -58,7 +60,7 @@ export async function sendInvoice(store: Store, payments: Payments, id: string, 
  */
 export async function recordPayment(store: Store, id: string, on: IsoDate, today: IsoDate, weddingId?: string): Promise<{ weddingId: string; prompt: StagePrompt | null }> {
   const inv = await findInvoice(store, id, weddingId);
-  await store.commit([{ update: "invoices", where: { id }, set: changeInvoiceStatus(inv, "paid", on) }]);
+  await store.commit([touched(id), { update: "invoices", where: { id }, set: changeInvoiceStatus(inv, "paid", on) }]);
   const w = await findWedding(store, inv.weddingId);
   const after = inv.kind === "deposit" ? "deposit_paid" : inv.kind === "final" ? "final_paid" : null;
   return { weddingId: w.id, prompt: after ? stagePrompt(after, w, today) : null };
@@ -67,5 +69,5 @@ export async function recordPayment(store: Store, id: string, on: IsoDate, today
 export async function voidInvoice(store: Store, id: string, on: IsoDate, weddingId?: string) {
   const inv = await findInvoice(store, id, weddingId);
   if (inv.status === "void") refuse("That invoice is already void.");
-  await store.commit([{ update: "invoices", where: { id }, set: changeInvoiceStatus(inv, "void", on) }]);
+  await store.commit([touched(id), { update: "invoices", where: { id }, set: changeInvoiceStatus(inv, "void", on) }]);
 }

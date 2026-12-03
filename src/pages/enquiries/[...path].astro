@@ -1,0 +1,6 @@
+---
+// Enquiries are Weddings in the Enquiries folder now (ADR 0008). Old links still land: an
+// enquiry kept its id when it became a Wedding.
+const id = Astro.params.path;
+return Astro.redirect(id ? `/weddings/${id}` : "/folders/enquiry", 301);
+---

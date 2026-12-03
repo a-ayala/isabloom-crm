@@ -1,16 +1,16 @@
 ---
-import type { FiledClient, Folder } from "@/core";
+import type { FiledWedding, Folder } from "@/core";
 import { FOLDER_LABEL, money } from "@/lib/format";
 import { FOLDER_FACE, FOLDER_TAB } from "@/components/app/folder-tone";
 
-/** One Folder on the Studio, with the first few Clients peeking out of the top. Clients can be dropped on it. */
+/** One Folder on the Studio, with the first few Clients' folders peeking out of the top. They can be dropped on it. */
 interface Props {
   folder: Folder;
-  clients: FiledClient[];
+  weddings: FiledWedding[];
 }
-const { folder, clients } = Astro.props;
+const { folder, weddings: clients } = Astro.props;
 const value = clients.reduce((s, c) => s + (c.valuePence ?? 0), 0);
-const count = `${clients.length} ${folder === "enquiries" ? (clients.length === 1 ? "enquiry" : "enquiries") : clients.length === 1 ? "wedding" : "weddings"}`;
+const noun = folder === "enquiry" ? (clients.length === 1 ? "enquiry" : "enquiries") : clients.length === 1 ? "wedding" : "weddings";
 ---
 <a href={`/folders/${folder}`} class="group flex flex-col focus-visible:outline-none" data-folder={folder} data-drop-folder={folder}>
   <span aria-hidden="true" class:list={["h-4 w-[46%] rounded-t-[10px] transition-transform group-hover:-translate-y-0.5", FOLDER_TAB[folder]]}></span>
@@ -20,7 +20,7 @@ const count = `${clients.length} ${folder === "enquiries" ? (clients.length === 
     ))}
     <span class:list={["absolute inset-x-0 bottom-0 flex h-[62%] flex-col justify-end rounded-[4px_12px_12px_12px] px-3.5 pb-3", FOLDER_FACE[folder]]}>
       <span class="font-display text-xl font-semibold leading-tight md:text-2xl">{FOLDER_LABEL[folder]}</span>
-      <span class="text-xs text-accent-foreground"><span class="num" data-count>{clients.length}</span> {count.replace(/^\d+ /, "")}{value > 0 && <span class="num"> · {money(value, true)}</span>}</span>
+      <span class="text-xs text-accent-foreground"><span class="num" data-count>{clients.length}</span> {noun}{value > 0 && <span class="num"> · {money(value, true)}</span>}</span>
     </span>
   </span>
 </a>

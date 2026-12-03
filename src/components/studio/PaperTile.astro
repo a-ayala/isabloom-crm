@@ -1,6 +1,6 @@
 ---
 /**
- * One Document in a Client's folder, drawn as a sheet of paper with a coloured band for its kind,
+ * One Paper in a Client's folder, drawn as a sheet of paper with a coloured band for its kind,
  * a few ruled lines, and its title and one line under it.
  */
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 }
 const { href, kind, title, line, band, lines = [88, 70, 80, 45] } = Astro.props;
 ---
-<li class="list-none" data-document={kind}>
+<li class="list-none" data-paper={kind}>
   <a href={href} class="group flex flex-col gap-2.5">
     <span aria-hidden="true" class="block h-32 overflow-hidden rounded-md border border-border bg-card shadow-[0_2px_0_rgba(33,36,29,0.05)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_22px_rgba(33,36,29,0.12)] motion-reduce:transition-none">
       <span class:list={["block h-1.5", band]}></span>

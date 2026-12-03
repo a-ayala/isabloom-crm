@@ -53,7 +53,7 @@ A form posts to an Astro Action. Add it to `src/actions/index.ts` with `formActi
 <form method="post" action={actions.weddings.archive}><input type="hidden" name="weddingId" value={id} />…</form>
 ```
 
-Hidden fields name the record (`weddingId`, `enquiryId`, `clientId`…). A second button in the same form uses `formAction={actions.x.y.toString()}`. Forms with numbered rows (the proposal editor, and the day's own details) use `rawFormAction` and read the raw `FormData` with a tested reader (`proposal-form.ts`, `readCustomDetails` in core).
+Hidden fields name the record (`weddingId`, `noteId`, `clientId`…). A second button in the same form uses `formAction={actions.x.y.toString()}`. Forms with numbered rows (the proposal editor, and the day's own details) use `rawFormAction` and read the raw `FormData` with a tested reader (`proposal-form.ts`, `readCustomDetails` in core).
 
 After a key action (proposal sent, deposit paid, final balance paid), the use case returns core's `stagePrompt(...)` and the action redirects to the Wedding with `?prompt=<stage>&after=<action>`. The page asks "Move to …?" and `weddings.answerPrompt` logs the answer in `stage_prompts`. Nothing moves a Wedding on by itself: record first, automate once patterns show.
 

@@ -5,11 +5,12 @@ description: Isabloom's glossary (CONTEXT.md) and decision records (docs/adr). U
 
 # Domain language
 
-`CONTEXT.md` at the repo root is the only glossary. The book is one bounded context: one Florist, one app, one vocabulary, with its terms under the `People`, `Enquiries`, `Weddings`, `Proposals` or `Money` heading. Insights (`src/insights`) is a second, separate context by decision (`docs/adr/0004-insights-is-its-own-context.md`): its terms (Snapshot, Insight) sit under their own `Insights` heading, it reads the book but nothing in the book reads it, and its words never appear in the book's code, pages or specs. There is no `CONTEXT-MAP.md` and no per-folder glossary.
+`CONTEXT.md` at the repo root is the only glossary. The book is one bounded context: one Florist, one app, one vocabulary, with its terms under the `People`, `The Studio`, `Weddings`, `Proposals` or `Money` heading. Insights (`src/insights`) is a second, separate context by decision (`docs/adr/0004-insights-is-its-own-context.md`): its terms (Snapshot, Insight) sit under their own `Insights` heading, it reads the book but nothing in the book reads it, and its words never appear in the book's code, pages or specs. There is no `CONTEXT-MAP.md` and no per-folder glossary.
 
 The glossary word is the word everywhere: TypeScript names in `src/core`, labels and messages on the pages, Gherkin in `e2e/features`, commit messages. Read an entry's `_Avoid_` line before you name anything. The pairs people slip on most:
 
-- Enquiry, not lead. It has no Client until the Florist converts it. A Client, not a customer. The Florist, not the user or admin.
+- Enquiry, not lead: a Wedding at its first Stage, with its Client from the start. A Client, not a customer. The Florist, not the user or admin.
+- Paper, not document or file: something the CRM makes and keeps in a Client's folder (Note, Meeting, Proposal, Invoice, Day sheet). Folder, not column or status.
 - Wedding, not job or booking. Meeting, not consultation: an Initial consultation is one Purpose of a Meeting.
 - Stage for Weddings, never status. Lost is an outcome kept beside the Stage, never a Stage.
 - Proposal, not quote. Section, Option and Fee, not line item, variant or extra. Value is always the Proposal's total.
@@ -20,7 +21,7 @@ Code spellings that stay as they are: an Invoice's stored `status` is `draft | s
 ## When a term comes up
 
 1. Look it up in `CONTEXT.md`. If the word in the request or code is listed under some entry's `_Avoid_`, switch to the canonical term and tell the human which word you used and why.
-2. If it is a new concept, or the request stretches an existing one, test it on a concrete Isabloom case before writing anything. For example: a Wedding lost after its Deposit was paid, a Proposal that grows after the Final balance was invoiced, an Enquiry closed and later reopened. Check the rule in `src/core` agrees; when it doesn't, show the human the contradiction and ask which is right.
+2. If it is a new concept, or the request stretches an existing one, test it on a concrete Isabloom case before writing anything. For example: a Wedding lost after its Deposit was paid, a Proposal that grows after the Final balance was invoiced, an Enquiry lost and later reopened. Check the rule in `src/core` agrees; when it doesn't, show the human the contradiction and ask which is right.
 3. Write the entry as soon as the meaning settles, in the same change as the code that uses it (commit `6ef1e9f` added **Venue** and **Budget** next to their code, and the **Insights** section with its ADR). The entry is done when it has:
 
    ```md

@@ -3,9 +3,6 @@ import type { Row, Store } from "./store";
 
 export type Client = Row<"clients">;
 export type Venue = Row<"venues">;
-export type EnquiryRow = Row<"enquiries">;
-/** An Enquiry as pages see it: its Venue's name in place of the id. */
-export type Enquiry = EnquiryRow & { venue: string | null };
 export type WeddingRow = Row<"weddings">;
 /** A Wedding as pages see it: its Venue's name, and its Value (the Proposal total today). */
 export type Wedding = WeddingRow & { venue: string | null; valuePence: number | null };
@@ -32,7 +29,7 @@ const by =
  * `withoutArchived`); `archived` lists them for the Archive page to restore.
  */
 export async function loadBook(store: Store) {
-  const r = await store.load(["clients", "venues", "enquiries", "weddings", "meetings", "proposals", "invoices", "timeOff"]);
+  const r = await store.load(["clients", "venues", "weddings", "meetings", "proposals", "invoices", "timeOff"]);
   const venues = r.venues.sort(by("name"));
   const venueOf = (id: string | null) => (id ? (venues.find((v) => v.id === id)?.name ?? null) : null);
   const weddings: Wedding[] = r.weddings.sort(by("date")).map((w) => ({
@@ -49,7 +46,6 @@ export async function loadBook(store: Store) {
   });
   return {
     ...kept,
-    enquiries: r.enquiries.sort(by("createdAt", -1)).map((e): Enquiry => ({ ...e, venue: venueOf(e.venueId) })),
     venues,
     timeOff: r.timeOff.sort(by("from")),
   };

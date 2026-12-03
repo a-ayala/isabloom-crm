@@ -25,8 +25,9 @@ describe("the final balance being due", () => {
 
 describe("the dashboard", () => {
   const book: DashboardBook = {
-    enquiries: [{ id: "e1", name: "Ada", weddingId: null, closedOn: null }, { id: "e2", name: "Old", weddingId: null, closedOn: "2030-01-01" }],
     weddings: [
+      wedding("ada", { stage: "enquiry", valuePence: null, date: null }),
+      wedding("gone", { stage: "enquiry", valuePence: null, date: null, lostOn: "2030-01-01" }),
       wedding("hart"),
       wedding("nair", { stage: "proposal", date: "2030-09-01", valuePence: 300000 }),
       wedding("ward", { stage: "consultation", valuePence: null, date: null }),
@@ -48,12 +49,13 @@ describe("the dashboard", () => {
       { kind: "check_in", weddingId: "hart", label: "hart wedding", date: "2030-06-15" },
       { kind: "final_due", weddingId: "hart", label: "hart wedding", pence: 360000, date: "2030-06-15" },
       { kind: "unbilled", weddingId: "done", label: "done wedding", pence: 10000 },
-      { kind: "enquiry", enquiryId: "e1", label: "Ada" },
+      { kind: "enquiry", weddingId: "ada", label: "ada wedding" },
     ]);
   });
 
   it("counts open weddings at each stage with their value, lost ones aside", () => {
     expect(d.pipeline).toEqual([
+      { stage: "enquiry", count: 1, valuePence: 0 },
       { stage: "consultation", count: 1, valuePence: 0 },
       { stage: "proposal", count: 1, valuePence: 300000 },
       { stage: "booked", count: 1, valuePence: 400000 },

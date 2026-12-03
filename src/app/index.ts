@@ -4,9 +4,9 @@
  */
 export * from "./book";
 export * from "./clients";
-export * from "./enquiries";
 export * from "./invoices";
 export * from "./meetings";
+export * from "./papers";
 export * from "./proposals";
 export * from "./settings";
 export * from "./time-off";

@@ -8,5 +8,4 @@ export async function one<K extends TableName>(store: Store, table: K, where: Ma
 }
 
 export const findClient = (store: Store, id: string) => one(store, "clients", { id }, "That client no longer exists.");
-export const findEnquiry = (store: Store, id: string) => one(store, "enquiries", { id }, "That enquiry no longer exists.");
 export const findWedding = (store: Store, id: string) => one(store, "weddings", { id }, "That wedding no longer exists.");

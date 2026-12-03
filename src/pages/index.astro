@@ -37,8 +37,7 @@ function attentionText(a: Attention): string {
       return "Enquiry to follow up";
   }
 }
-const attentionLink = (a: Attention) => ("enquiryId" in a ? `/enquiries/${a.enquiryId}` : `/weddings/${a.weddingId}`);
-const empty = book.weddings.length === 0 && book.enquiries.length === 0;
+const empty = book.weddings.length === 0;
 
 const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" }).format(new Date()));
@@ -71,8 +70,8 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
     <Panel>
       <Empty message={sampleDataHere() ? "Nothing here yet. Add your first enquiry, or a wedding you already have, or load sample data to try things out." : "Nothing here yet. Add your first enquiry, or a wedding you already have."} />
       <div class="mt-4 flex flex-wrap justify-center gap-2">
-        <a class={buttonVariants()} href="/enquiries#add-enquiry">Add an enquiry</a>
-        <a class={buttonVariants({ variant: "outline" })} href="/weddings#add-wedding">Add a wedding</a>
+        <a class={buttonVariants()} href="/new">Add an enquiry</a>
+        <a class={buttonVariants({ variant: "outline" })} href="/new?folder=booked">Add a wedding</a>
         {sampleDataHere() && <a class={buttonVariants({ variant: "outline" })} href="/settings#sample-data">Load sample data</a>}
       </div>
     </Panel>
@@ -93,10 +92,10 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
           <section aria-labelledby="weddings-heading">
             <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="weddings-heading" class="font-display text-2xl font-semibold">Weddings</h2>
-              <span class="flex gap-4 text-sm"><a class="text-accent-foreground hover:underline" href="/weddings?filter=lost">Lost</a><a class="text-accent-foreground hover:underline" href="/enquiries?view=closed">Closed enquiries</a></span>
+              <a class="text-sm text-accent-foreground hover:underline" href="/weddings?filter=lost">Lost</a>
             </div>
             <div class="grid grid-cols-2 items-end gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-5" data-section="folders">
-              {folders.map((f) => <StudioFolder folder={f.folder} clients={f.clients} />)}
+              {folders.map((f) => <StudioFolder folder={f.folder} weddings={f.weddings} />)}
             </div>
             <p class="mt-5 text-sm text-muted-foreground">Open a folder to see who's in it. Drag a client onto another folder to move them.</p>
           </section>
@@ -107,8 +106,8 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
               <div class="grid min-w-[56rem] grid-cols-5 gap-3" data-section="trays">
                 {folders.map((f) => (
                   <section aria-label={FOLDER_LABEL[f.folder]} class:list={["flex min-h-80 flex-col gap-2 rounded-xl p-2.5", FOLDER_FACE[f.folder]]} data-drop-folder={f.folder} data-folder={f.folder}>
-                    <a href={`/folders/${f.folder}`} class="flex items-baseline justify-between px-1 pb-1 hover:underline"><span class="font-display text-xl font-semibold">{FOLDER_LABEL[f.folder]}</span><span class="text-xs text-accent-foreground num" data-count>{f.clients.length}</span></a>
-                    <ul class="flex flex-col gap-2">{f.clients.map((c) => <ClientFolder client={c} folder={f.folder} compact />)}</ul>
+                    <a href={`/folders/${f.folder}`} class="flex items-baseline justify-between px-1 pb-1 hover:underline"><span class="font-display text-xl font-semibold">{FOLDER_LABEL[f.folder]}</span><span class="text-xs text-accent-foreground num" data-count>{f.weddings.length}</span></a>
+                    <ul class="flex flex-col gap-2">{f.weddings.map((w) => <ClientFolder wedding={w} folder={f.folder} compact />)}</ul>
                   </section>
                 ))}
               </div>
@@ -123,7 +122,7 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
             <ul class="flex flex-col gap-2.5" data-section="attention">
               {d.attention.map((a, i) => (
                 <li>
-                  <a href={attentionLink(a)} class:list={["block rounded-md border border-border px-3.5 py-2.5 shadow-[0_4px_10px_rgba(33,36,29,0.06)] transition hover:-translate-y-0.5 motion-reduce:transition-none", a.kind === "overdue" ? "bg-[#f6e3da]" : "bg-card", ["-rotate-[0.6deg]", "rotate-[0.5deg]", "-rotate-[0.3deg]", "rotate-[0.7deg]"][i % 4]]}>
+                  <a href={`/weddings/${a.weddingId}`} class:list={["block rounded-md border border-border px-3.5 py-2.5 shadow-[0_4px_10px_rgba(33,36,29,0.06)] transition hover:-translate-y-0.5 motion-reduce:transition-none", a.kind === "overdue" ? "bg-[#f6e3da]" : "bg-card", ["-rotate-[0.6deg]", "rotate-[0.5deg]", "-rotate-[0.3deg]", "rotate-[0.7deg]"][i % 4]]}>
                     <span class="block text-sm font-medium">{a.label}</span>
                     <span class="block text-xs text-muted-foreground">{attentionText(a)}</span>
                   </a>

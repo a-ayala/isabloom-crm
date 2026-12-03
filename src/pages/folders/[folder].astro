@@ -16,8 +16,8 @@ const folder: Folder = asked;
 const book = await loadBook(store());
 // Which Client is filed where, and in what order, comes from the business logic (ADR 0008).
 const folders = studioFolders(book);
-const clients = folders.find((f) => f.folder === folder)!.clients;
-const counts = Object.fromEntries(FOLDERS.map((f) => [f, folders.find((x) => x.folder === f)!.clients.length])) as Record<Folder, number>;
+const weddings = folders.find((f) => f.folder === folder)!.weddings;
+const counts = Object.fromEntries(FOLDERS.map((f) => [f, folders.find((x) => x.folder === f)!.weddings.length])) as Record<Folder, number>;
 ---
 <AppLayout title={FOLDER_LABEL[folder]} crumbs={[{ href: "/", label: "Studio" }, { href: `/folders/${folder}`, label: FOLDER_LABEL[folder] }]}>
   <FolderTabs current={folder} counts={counts} />
@@ -26,24 +26,20 @@ const counts = Object.fromEntries(FOLDERS.map((f) => [f, folders.find((x) => x.f
       <h1 class="font-display text-3xl font-medium md:text-5xl">{FOLDER_LABEL[folder]}</h1>
       <p class="mt-1.5 max-w-prose text-muted-foreground">{FOLDER_BLURB[folder]}</p>
     </div>
-    {folder === "enquiries"
-      ? <a class={buttonVariants()} href="/enquiries#add-enquiry">New enquiry</a>
-      : <a class={buttonVariants({ variant: "outline" })} href="/weddings#add-wedding">A wedding you already have</a>}
+    {folder === "enquiry"
+      ? <a class={buttonVariants()} href="/new">New enquiry</a>
+      : <a class={buttonVariants({ variant: "outline" })} href={`/new?folder=${folder}`}>A wedding you already have</a>}
   </header>
-  {clients.length === 0 ? (
+  {weddings.length === 0 ? (
     <section class="rounded-xl border border-dashed border-border p-8"><Empty message="Nothing in this folder." /></section>
   ) : (
     <section aria-label={`In ${FOLDER_LABEL[folder]}`}>
       <ul class="grid gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" data-section="folder">
-        {clients.map((c) => <ClientFolder client={c} folder={folder} />)}
+        {weddings.map((w) => <ClientFolder wedding={w} folder={folder} />)}
       </ul>
       <p class="mt-6 text-sm text-muted-foreground">Drag a folder onto a tab above to move it, or use its arrow. Nothing moves by itself.</p>
     </section>
   )}
-  <p class="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-    {folder === "enquiries"
-      ? <><a class="text-accent-foreground hover:underline" href="/enquiries?view=closed">Closed enquiries</a><a class="text-accent-foreground hover:underline" href="/enquiries?view=converted">Converted enquiries</a></>
-      : <a class="text-accent-foreground hover:underline" href="/weddings?filter=lost">Lost weddings</a>}
-  </p>
+  <p class="mt-8 text-sm"><a class="text-accent-foreground hover:underline" href="/weddings?filter=lost">Lost weddings and enquiries</a></p>
   <MoveForms />
 </AppLayout>
