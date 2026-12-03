@@ -4,13 +4,13 @@ import { FOLDERS, isBooked, moveCouple, type Folder } from "./index";
 const filed = (folder: Folder) => ({ folder, lostReason: null, lostNote: null });
 
 describe("a couple's folder", () => {
-  it("is one of Enquiring, Prospect, Booked, Done and Lost", () => {
-    expect(FOLDERS).toEqual(["enquiring", "prospect", "booked", "done", "lost"]);
+  it("is one of Enquiries, Prospect, Booked, Done and Lost", () => {
+    expect(FOLDERS).toEqual(["enquiries", "prospect", "booked", "done", "lost"]);
   });
 
   it("can be any folder, from any other, as the Florist chooses", () => {
-    expect(moveCouple(filed("enquiring"), "done").folder).toBe("done");
-    expect(moveCouple(filed("booked"), "enquiring").folder).toBe("enquiring");
+    expect(moveCouple(filed("enquiries"), "done").folder).toBe("done");
+    expect(moveCouple(filed("booked"), "enquiries").folder).toBe("enquiries");
     expect(moveCouple(filed("lost"), "prospect").folder).toBe("prospect");
   });
 

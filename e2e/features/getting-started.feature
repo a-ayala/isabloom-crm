@@ -20,5 +20,5 @@ Feature: Getting started
     And an enquiry from "Cy & Di"
     When I open the dashboard
     Then the "Prospect" folder on the Studio holds 1
-    And the "Enquiring" folder on the Studio holds 1
+    And the "Enquiries" folder on the Studio holds 1
     And the desk shows "Cy & Di"

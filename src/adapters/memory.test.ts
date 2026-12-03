@@ -5,7 +5,7 @@ import { memoryStore } from "./memory";
 describe("the in-memory store", () => {
   it("fills defaults from the schema, as D1 does", async () => {
     const store = memoryStore();
-    await store.commit([{ insert: "couples", row: { names: "Ada & Ben", folder: "enquiring" } }]);
+    await store.commit([{ insert: "couples", row: { names: "Ada & Ben", folder: "enquiries" } }]);
     const [couple] = await store.find("couples", { names: "Ada & Ben" });
     expect(couple).toMatchObject({ names: "Ada & Ben", email: null, archivedOn: null });
     expect(couple!.id).toMatch(/^[0-9a-f-]{36}$/);

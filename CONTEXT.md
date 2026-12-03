@@ -1,6 +1,6 @@
 # Isabloom CRM
 
-The back office for Isabloom, a one-person floristry business. For now it covers weddings only. The CRM is laid out like a filing cabinet: the Studio holds Folders, each Couple is a binder filed in one of them, and a binder holds Papers. Contracts, Events and One-off orders will come back later as their own contexts, with Businesses and Individuals beside Couples (ADR 0007, ADR 0009).
+The back office for Isabloom, a one-person floristry business. For now it covers weddings only. The CRM is laid out like a filing cabinet: the Studio holds Folders, each Couple is a binder filed in one of them, and a binder holds Entries. Contracts, Events and One-off orders will come back later as their own contexts, with Businesses and Individuals beside Couples (ADR 0007, ADR 0009).
 
 The CRM records first and automates later. It shows the Florist the facts and the gaps, but nothing moves on its own: she files each Couple where she sees fit.
 
@@ -21,11 +21,11 @@ The CRM's home: the filing cabinet of Folders, what needs the Florist today, and
 _Avoid_: Dashboard, home screen
 
 **Folder**:
-A drawer of the filing cabinet that Couples are filed in: Enquiring, Prospect, Booked, Done or Lost. Each says how many Couples it holds, what they are worth and what they have paid. The Florist moves a Couple to any Folder at any time, in any order; nothing moves a Couple for her. Folders are not a pipeline (ADR 0009).
+A drawer of the filing cabinet that Couples are filed in: Enquiries, Prospect, Booked, Done or Lost. Each says how many Couples it holds, what they are worth and what they have paid. The Florist moves a Couple to any Folder at any time, in any order; nothing moves a Couple for her. Folders are not a pipeline (ADR 0009).
 _Avoid_: Stage, column, lane, status, pipeline step
 
-**Enquiring**:
-The Folder for Couples who have got in touch, with little on file yet. A new enquiry is filed here. An Enquiring Couple's date isn't pencilled into the calendar.
+**Enquiries**:
+The Folder for Couples who have got in touch, with little on file yet. A new enquiry is filed here. The date of a Couple in Enquiries isn't pencilled into the calendar.
 
 **Prospect**:
 The Folder for Couples who are keen: talking it through, with a Proposal on the way or out. Their date is pencilled into the calendar.
@@ -45,23 +45,23 @@ _Avoid_: Cancelled, dead, closed
 Why a Couple didn't go ahead: another florist, over budget, no reply, date not available, wedding cancelled, or other. Always optional.
 
 **Binder**:
-A Couple seen as what the Florist opens: a contents page, then their Papers. The contents page shows what is about them but isn't a Paper: their details, the money (Value, Budget, invoiced, paid, waiting, still to invoice) and their Meetings.
+A Couple seen as what the Florist opens: a contents page, then their Entries. The contents page shows what is about them but isn't an Entry: their details, the money (Value, Budget, invoiced, paid, waiting, still to invoice) and their Meetings.
 _Avoid_: Folder (for a Couple), profile, record page
 
-**Paper**:
-Something in a Couple's binder: their Enquiry, a Note, the Proposal, an Invoice, the Day sheet or a Link. Every Paper has the same envelope (whose binder, its kind, when it was made and last changed) and opens as what it is; each kind keeps its own facts and rules. More kinds, such as files or inspiration, may come later.
+**Entry**:
+Something in a Couple's binder: their Enquiry, a Note, the Proposal, an Invoice, the Day sheet or a Link. Every Entry has the same envelope (whose binder, its kind, when it was made and last changed) and opens as what it is; each kind keeps its own facts and rules. More kinds, such as files or inspiration, may come later.
 _Avoid_: Document, file, attachment, item
 
 **Enquiry**:
-The Paper holding what a Couple sent when they got in touch, as received: their message, when it came and where from. Made when the Couple is added with a message.
+The Entry holding what a Couple sent when they got in touch, as received: their message, when it came and where from. Made when the Couple is added with a message.
 _Avoid_: Lead, "Their enquiry" note
 
 **Note**:
-A Paper the Florist writes on: a title and rich text, as many as she likes.
+An Entry the Florist writes on: a title and rich text, as many as she likes.
 _Avoid_: Comment, memo, notes (as a field)
 
 **Link**:
-A Paper holding a web address, such as the couple's Pinterest board, titled by the Florist or by the site it points to.
+An Entry holding a web address, such as the couple's Pinterest board, titled by the Florist or by the site it points to.
 _Avoid_: Bookmark, URL
 
 ## Weddings
@@ -79,7 +79,7 @@ What the couple said they want to spend, usually noted when they enquire. It is 
 _Avoid_: Price, quote
 
 **Day sheet**:
-The Paper with what the Florist needs for the day itself, laid out as a run sheet: the ceremony time, when she arrives or delivers, any takedown or collection and when, and a venue contact. Anything else goes in Custom details or the day notes. A Couple has one, made the first time she saves it.
+The Entry with what the Florist needs for the day itself, laid out as a run sheet: the ceremony time, when she arrives or delivers, any takedown or collection and when, and a venue contact. Anything else goes in Custom details or the day notes. A Couple has one, made the first time she saves it.
 _Avoid_: Day details, day plan
 
 **Custom detail**:
@@ -87,14 +87,14 @@ A label and value the Florist adds to a Couple's Day sheet herself, such as "Flo
 _Avoid_: Extra field, tag
 
 **Meeting**:
-A dated conversation with the couple, with a Purpose, a format (a call, or at the venue; there is no studio), a time and notes. It sits beside the binder, on its contents page and the calendar, and is not a Paper. Most Couples have an Initial consultation, sometimes a Follow-up, and a Pre-wedding check-in.
+A dated conversation with the couple, with a Purpose, a format (a call, or at the venue; there is no studio), a time and notes. It sits beside the binder, on its contents page and the calendar, and is not an Entry. Most Couples have an Initial consultation, sometimes a Follow-up, and a Pre-wedding check-in.
 _Avoid_: Appointment, call (as the record), Consultation (as the record)
 
 **Purpose**:
 Why a Meeting is held: Initial consultation, Follow-up or Pre-wedding check-in.
 
 **Pre-wedding check-in**:
-The Meeting about a month before the day to confirm the final details. For a Couple in Booked, "Check-in due" shows from about five weeks out until one is booked; the CRM never books it.
+The Meeting about a month before the day to confirm the final details. The Florist adds it when she wants; the CRM never suggests or pencils one in.
 _Avoid_: Final meeting
 
 **Time off**:
@@ -108,7 +108,7 @@ _Avoid_: Deleted, hidden
 ## Proposals
 
 **Proposal**:
-The one Paper per Couple that describes the flowers and the price. It is living: revised through the Meetings, roughly settled when the Deposit is paid, and still open to change (a new venue, more buttonholes) until the Final balance is paid. It is never locked or versioned. The Florist designs the copy she sends in Canva and keeps its link on the Proposal.
+The one Entry per Couple that describes the flowers and the price. It is living: revised through the Meetings, roughly settled when the Deposit is paid, and still open to change (a new venue, more buttonholes) until the Final balance is paid. It is never locked or versioned. The Florist designs the copy she sends in Canva and keeps its link on the Proposal.
 _Avoid_: Quote, estimate
 
 **Section**:
@@ -130,7 +130,7 @@ _Avoid_: Price, total (when meaning the agreed amount)
 ## Money
 
 **Invoice**:
-A Paper asking for payment: a Deposit, the Final balance, or an Extra. Each one names the Couple it is for and carries their names as its label ("Sophie & James Hart"), so the money figures never need to know what kind of work it was. It is created and sent through Stripe and marked paid when Stripe says so; until Stripe is connected, a stand-in answers instead and the Florist simulates the payment.
+An Entry asking for payment: a Deposit, the Final balance, or an Extra. Each one names the Couple it is for and carries their names as its label ("Sophie & James Hart"), so the money figures never need to know what kind of work it was. It is created and sent through Stripe and marked paid when Stripe says so; until Stripe is connected, a stand-in answers instead and the Florist simulates the payment.
 _Avoid_: Bill
 
 **Unpaid**:

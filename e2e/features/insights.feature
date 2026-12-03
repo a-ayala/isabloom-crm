@@ -13,7 +13,7 @@ Feature: Insights gather facts about booked couples
     Then insights hold "1 snapshot of 1 couple"
 
   Scenario: A couple that isn't booked yet is left out
-    When I move the couple to "Enquiring"
+    When I move the couple to "Enquiries"
     And insights are gathered
     Then insights hold "Nothing gathered yet."
 

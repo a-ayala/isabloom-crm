@@ -1,5 +1,6 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
+import BackToBinder from "@/components/entries/BackToBinder.astro";
 import Panel from "@/components/app/Panel.astro";
 import VenueField from "@/components/app/VenueField.astro";
 import ArchivePanel from "@/components/work/ArchivePanel.astro";
@@ -19,7 +20,8 @@ if (!c) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exis
 const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
 ---
 <AppLayout title={`${c.names}: details`} crumbs={binderCrumbs(c, { href: `/couples/${id}/details`, label: "Their details" })}>
-  <div class="mx-auto max-w-3xl space-y-4">
+  <BackToBinder coupleId={id} />
+  <div class="mx-auto mt-5 max-w-3xl space-y-4">
     <h1 class="font-display text-3xl font-medium md:text-4xl">Their details</h1>
     <Panel title="Details" id="details">
       <form method="post" action={actions.couples.save} class="grid gap-3 @md:grid-cols-2" data-section="details">
@@ -41,7 +43,6 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
         </div>
         <div class="col-span-full flex flex-wrap items-center justify-between gap-3">
           <Button type="submit" variant="outline">Save details</Button>
-          <a href={`/couples/${id}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
         </div>
       </form>
     </Panel>

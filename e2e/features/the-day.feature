@@ -1,5 +1,5 @@
 Feature: The day's details are kept on the couple's day sheet
-  The day sheet is a paper in the binder, laid out as a run sheet. A few standard
+  The day sheet is an entry in the binder, laid out as a run sheet. A few standard
   details cover most wedding days: the ceremony time, when I
   arrive or deliver, takedown, the venue contact and notes. Anything else a
   day needs goes in my own labelled rows, so a detail that keeps coming up

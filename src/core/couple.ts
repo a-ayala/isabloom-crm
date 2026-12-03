@@ -5,7 +5,7 @@ import { refuse } from "./refusal";
  * steps: the Florist moves a Couple to any Folder whenever she likes, and nothing moves them
  * for her. Lost is a Folder like the others.
  */
-export const FOLDERS = ["enquiring", "prospect", "booked", "done", "lost"] as const;
+export const FOLDERS = ["enquiries", "prospect", "booked", "done", "lost"] as const;
 export type Folder = (typeof FOLDERS)[number];
 export const isFolder = (s: string): s is Folder => (FOLDERS as readonly string[]).includes(s);
 

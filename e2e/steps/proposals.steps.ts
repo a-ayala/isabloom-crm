@@ -1,22 +1,17 @@
 import type { DataTable } from "playwright-bdd";
 import type { Locator, Page } from "@playwright/test";
-import { expect, Given, openCouple, openPaper, submit, Then, When } from "./fixtures";
+import { expect, Given, openCouple, openEntry, submit, Then, When } from "./fixtures";
 
 /** The autosave line once the server has saved ("All changes saved.", or "Saved. Accepted: …"), not "Unsaved changes…". */
 const SAVED = /^(all changes saved|saved)\b/i;
 
 Given("the couple's proposal is started", async ({ page, world }) => {
   await openCouple(page, world);
-  await page.locator("[data-new-paper] summary").click();
-  await submit(page, page.locator("[data-new-paper]").getByRole("button", { name: /^Proposal/ }));
+  await page.locator("[data-new-entry] summary").click();
+  await submit(page, page.locator("[data-new-entry]").getByRole("button", { name: /^Proposal/ }));
 });
 
-When("I open the proposal", async ({ page, world }) => openPaper(page, world, "Proposal"));
-
-When("I mark the proposal sent", async ({ page, world }) => {
-  await openPaper(page, world, "Proposal");
-  await submit(page, page.getByRole("button", { name: "Mark sent" }));
-});
+When("I open the proposal", async ({ page, world }) => openEntry(page, world, "Proposal"));
 
 /** An empty section to fill: the first one with no title, or a new one. */
 async function blankSection(page: Page): Promise<Locator> {
@@ -139,7 +134,7 @@ Then(
 );
 
 Then("the couple offers to open its proposal, not start another", async ({ page }) => {
-  await page.locator("[data-new-paper] summary").click();
-  await expect(page.locator("[data-new-paper]").getByRole("link", { name: /^Proposal/ })).toBeVisible();
-  await expect(page.locator("[data-new-paper]").getByRole("button", { name: /^Proposal/ })).toHaveCount(0);
+  await page.locator("[data-new-entry] summary").click();
+  await expect(page.locator("[data-new-entry]").getByRole("link", { name: /^Proposal/ })).toBeVisible();
+  await expect(page.locator("[data-new-entry]").getByRole("button", { name: /^Proposal/ })).toHaveCount(0);
 });

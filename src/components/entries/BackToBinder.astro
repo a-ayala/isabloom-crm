@@ -1,0 +1,10 @@
+---
+/** The way back from anything opened from a Couple's binder, at the top of the page. */
+interface Props {
+  coupleId: string;
+}
+const { coupleId } = Astro.props;
+---
+<a href={`/couples/${coupleId}`} data-back-to-binder class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium hover:bg-muted">
+  <span aria-hidden="true">←</span> Back to the binder
+</a>

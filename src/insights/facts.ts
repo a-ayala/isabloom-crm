@@ -6,7 +6,7 @@
 import { isBooked, proposalTotals, revenue, sectionPrice, type IsoDate, type MoneyInvoice, type ProposalFee, type ProposalSection, type Folder } from "../core";
 
 /** Bump when the shape of BookedCoupleFacts changes, so old snapshots can still be read. */
-export const FACTS_VERSION = 3;
+export const FACTS_VERSION = 4;
 
 /** How long after the day a Couple is still snapshotted, so the last week is caught. */
 const DAYS_AFTER_THE_DAY = 7;
@@ -22,7 +22,6 @@ export interface CoupleInput {
   };
   invoices: readonly (MoneyInvoice & { paidAt: string | null })[];
   proposal?: {
-    sentOn: IsoDate | null;
     sections: readonly ProposalSection[];
     fees: readonly ProposalFee[];
     depositPercent: number;
@@ -55,7 +54,6 @@ export interface BookedCoupleFacts {
   money: { invoicedPence: number; paidPence: number; depositPaidPence: number };
   timeline: {
     enquiredOn: IsoDate;
-    proposalSentOn: IsoDate | null;
     depositPaidOn: IsoDate | null;
     daysEnquiryToDeposit: number | null;
     daysDepositToWedding: number | null;
@@ -118,7 +116,6 @@ export function bookedCoupleFacts({ couple: w, invoices, proposal }: CoupleInput
     },
     timeline: {
       enquiredOn,
-      proposalSentOn: proposal?.sentOn ?? null,
       depositPaidOn,
       daysEnquiryToDeposit: daysBetween(enquiredOn, depositPaidOn),
       daysDepositToWedding: daysBetween(depositPaidOn, w.date),

@@ -11,7 +11,6 @@ const couple: CoupleInput["couple"] = {
 };
 
 const proposal = {
-  sentOn: "2029-10-01",
   depositPercent: 25,
   fees: [{ label: "Travel", pricePence: 5000 }],
   sections: [
@@ -62,7 +61,6 @@ describe("insights on booked couples", () => {
     expect(facts.money).toEqual({ invoicedPence: 120000, paidPence: 120000, depositPaidPence: 120000 });
     expect(facts.timeline).toEqual({
       enquiredOn: "2029-09-01",
-      proposalSentOn: "2029-10-01",
       depositPaidOn: "2029-11-10",
       daysEnquiryToDeposit: 70,
       daysDepositToWedding: 217,

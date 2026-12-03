@@ -1,6 +1,5 @@
 import { addDays, type IsoDate } from "./dates";
 import { invoiceState, type InvoiceStatus } from "./invoice";
-import { checkInDue, type MeetingPurpose } from "./meeting";
 import { expectedIncome, finalBalancePence, revenue, unbilled, type InvoiceKind, type MoneyInvoice } from "./money";
 import { isLost, type Folder } from "./couple";
 
@@ -26,7 +25,6 @@ export interface DashboardInvoice extends MoneyInvoice {
 export interface DashboardBook {
   couples: readonly DashboardCouple[];
   invoices: readonly DashboardInvoice[];
-  meetings: readonly { coupleId: string; purpose: MeetingPurpose }[];
 }
 
 /**
@@ -40,12 +38,11 @@ export function finalDue(w: DashboardCouple, invoices: readonly MoneyInvoice[], 
 
 export type Attention =
   | { kind: "overdue"; coupleId: string; label: string; pence: number; date: IsoDate | null }
-  | { kind: "check_in"; coupleId: string; label: string; date: IsoDate }
   | { kind: "final_due"; coupleId: string; label: string; pence: number | null; date: IsoDate }
   | { kind: "unbilled"; coupleId: string; label: string; pence: number }
   | { kind: "enquiry"; coupleId: string; label: string };
 
-const ORDER: Attention["kind"][] = ["overdue", "check_in", "final_due", "unbilled", "enquiry"];
+const ORDER: Attention["kind"][] = ["overdue", "final_due", "unbilled", "enquiry"];
 
 /**
  * What the Studio shows beside the Folders: what needs attention, and the money. It only points
@@ -60,11 +57,10 @@ export function dashboard(book: DashboardBook, today: IsoDate) {
   }
   for (const w of book.couples) {
     const mine = invoicesOf(w.id);
-    if (checkInDue(w, book.meetings.filter((m) => m.coupleId === w.id), today)) attention.push({ kind: "check_in", coupleId: w.id, label: w.names, date: w.date! });
     if (finalDue(w, mine, today)) attention.push({ kind: "final_due", coupleId: w.id, label: w.names, pence: w.valuePence == null ? null : finalBalancePence(w.valuePence, mine), date: w.date! });
     const gap = isLost(w) ? null : unbilled(w.valuePence, mine);
     if (gap) attention.push({ kind: "unbilled", coupleId: w.id, label: w.names, pence: gap });
-    if (w.folder === "enquiring") attention.push({ kind: "enquiry", coupleId: w.id, label: w.names });
+    if (w.folder === "enquiries") attention.push({ kind: "enquiry", coupleId: w.id, label: w.names });
   }
   attention.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 

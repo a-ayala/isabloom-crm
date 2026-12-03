@@ -1,16 +1,17 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
+import BinderPage from "@/components/entries/BinderPage.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { openNote } from "@/app";
-import Sheet from "@/components/papers/Sheet.astro";
-import { PAPER_BAND } from "@/components/app/folder-tone";
+import { loadBinder, openNote } from "@/app";
+import Sheet from "@/components/entries/Sheet.astro";
+import { ENTRY_BAND } from "@/components/app/folder-tone";
 import { noteTitle, Refusal } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { longDate } from "@/lib/format";
 import { store } from "@/lib/store";
 
-// One Note, opened like a sheet of paper from the folder: a title and whatever she writes.
+// One Note, opened like a sheet of paper from the binder: a title and whatever she writes.
 const id = Astro.params.id!;
 let opened;
 try {
@@ -20,10 +21,12 @@ try {
   throw e;
 }
 const { note, couple } = opened;
+const binder = await loadBinder(store(), couple.id);
 const title = noteTitle(note.title);
 ---
 <AppLayout title={title} crumbs={binderCrumbs(couple, { href: `/notes/${id}`, label: title })}>
-  <Sheet kind="Note" band={PAPER_BAND.note}>
+  <BinderPage coupleId={couple.id} entries={binder.entries} valuePence={binder.valuePence}>
+  <Sheet kind="Note" band={ENTRY_BAND.note}>
     <form method="post" action={actions.notes.save} data-note>
       <input type="hidden" name="noteId" value={id} />
       <label class="sr-only" for="note-title">Title</label>
@@ -35,7 +38,6 @@ const title = noteTitle(note.title);
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Save note</Button>
-        <a href={`/couples/${couple.id}`} class="text-sm text-accent-foreground hover:underline">Back to the binder</a>
       </div>
     </form>
     <form slot="after" method="post" action={actions.notes.delete}>
@@ -43,4 +45,5 @@ const title = noteTitle(note.title);
       <Button type="submit" variant="ghost" size="sm">Delete this note</Button>
     </form>
   </Sheet>
+  </BinderPage>
 </AppLayout>

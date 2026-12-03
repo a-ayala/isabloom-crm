@@ -2,10 +2,11 @@
 import type { BinderInFolder, Folder } from "@/core";
 import { FOLDERS } from "@/core";
 import { FOLDER_LABEL, longDate, money } from "@/lib/format";
-import { FOLDER_FACE, FOLDER_TAB } from "@/components/app/folder-tone";
+import { FOLDER_TAB } from "@/components/app/folder-tone";
 
 /**
- * A Couple's binder as it sits in a Folder: their names, the venue and date, and the money. It
+ * A Couple's binder as it sits in a Folder: a ring binder whose spine takes the Folder's colour,
+ * with their names on its label, the date and the money. It
  * can be dragged to any other Folder, or moved with its Move menu (keyboard and touch).
  * `compact` is the card used in the Trays view.
  */
@@ -28,10 +29,14 @@ const paid = c.valuePence ? `${money(c.valuePence, true)}${c.paidPence ? ` · ${
       {paid && <span class="mt-1 block text-xs text-accent-foreground num">{paid}</span>}
     </a>
   ) : (
-    <a href={href} class="flex flex-col">
-      <span aria-hidden="true" class:list={["h-4 w-[40%] rounded-t-[9px]", FOLDER_TAB[folder]]}></span>
-      <span class:list={["flex min-h-36 flex-col justify-between gap-3 rounded-[0_12px_12px_12px] p-4 pr-12 shadow-[0_2px_0_rgba(33,36,29,0.06)] transition group-hover/binder:-translate-y-0.5 group-hover/binder:shadow-[0_14px_26px_rgba(33,36,29,0.14)]", FOLDER_FACE[folder]]}>
-        <span>
+    <a href={href} class="relative flex min-h-40 overflow-hidden rounded-md border border-border bg-card shadow-[0_2px_0_rgba(33,36,29,0.06)] transition group-hover/binder:-translate-y-0.5 group-hover/binder:shadow-[0_14px_26px_rgba(33,36,29,0.14)] motion-reduce:transition-none">
+      <span aria-hidden="true" class:list={["flex w-6 shrink-0 flex-col items-center justify-around border-r border-foreground/10 py-4", FOLDER_TAB[folder]]}>
+        <span class="size-3 rounded-full border-2 border-foreground/30 bg-background"></span>
+        <span class="size-3 rounded-full border-2 border-foreground/30 bg-background"></span>
+        <span class="size-3 rounded-full border-2 border-foreground/30 bg-background"></span>
+      </span>
+      <span class="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 pr-12">
+        <span class="block rounded-sm border border-border bg-background/60 px-3 py-2">
           <span class="block font-display text-2xl font-semibold leading-tight">{c.names}</span>
           {c.venue && <span class="block text-sm text-accent-foreground">{c.venue}</span>}
         </span>

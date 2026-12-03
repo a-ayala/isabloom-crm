@@ -1,5 +1,5 @@
 Feature: Couples are filed in folders, and I move them myself
-  The Studio is a filing cabinet with five plain folders: Enquiring, Prospect,
+  The Studio is a filing cabinet with five plain folders: Enquiries, Prospect,
   Booked, Done and Lost. Each says how many couples it holds, what they are worth
   and what they have paid. Each couple is a binder, and I move it to whichever
   folder I like, in any order. Nothing moves by itself.
@@ -11,7 +11,7 @@ Feature: Couples are filed in folders, and I move them myself
     Given a couple for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
     And an enquiry from "Cy & Di"
     Then the "Prospect" folder on the Studio holds 1
-    And the "Enquiring" folder on the Studio holds 1
+    And the "Enquiries" folder on the Studio holds 1
     And the "Booked" folder on the Studio holds 0
 
   Scenario: A couple is filed in the folder I chose
@@ -23,8 +23,8 @@ Feature: Couples are filed in folders, and I move them myself
     Given a couple for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
     When I move the couple to "Done"
     Then the couple is filed in "Done"
-    When I move the couple to "Enquiring"
-    Then the couple is filed in "Enquiring"
+    When I move the couple to "Enquiries"
+    Then the couple is filed in "Enquiries"
 
   Scenario: A couple can be moved from an open folder
     Given a couple for "Ada & Ben" on "2030-06-15" at "Kew Gardens"

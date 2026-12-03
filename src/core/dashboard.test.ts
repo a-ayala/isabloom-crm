@@ -25,7 +25,7 @@ describe("the final balance being due", () => {
 describe("the dashboard", () => {
   const book: DashboardBook = {
     couples: [
-      couple("ada", { folder: "enquiring", valuePence: null, date: null }),
+      couple("ada", { folder: "enquiries", valuePence: null, date: null }),
       couple("hart"),
       couple("nair", { folder: "prospect", date: "2030-09-01", valuePence: 300000 }),
       couple("ward", { folder: "prospect", valuePence: null, date: null }),
@@ -37,14 +37,12 @@ describe("the dashboard", () => {
       { coupleId: "done", label: "done names", kind: "deposit", status: "paid", amountPence: 20000, dueOn: "2029-06-01", paidAt: "2029-06-01T10:00:00Z" },
       { coupleId: "done", label: "done names", kind: "final", status: "sent", amountPence: 170000, dueOn: "2030-03-01", paidAt: null },
     ],
-    meetings: [],
   };
   const d = dashboard(book, today);
 
   it("lists what needs attention, each linked to its record", () => {
     expect(d.attention).toEqual([
       { kind: "overdue", coupleId: "done", label: "done names", pence: 170000, date: "2030-03-01" },
-      { kind: "check_in", coupleId: "hart", label: "hart names", date: "2030-06-15" },
       { kind: "final_due", coupleId: "hart", label: "hart names", pence: 360000, date: "2030-06-15" },
       { kind: "unbilled", coupleId: "done", label: "done names", pence: 10000 },
       { kind: "enquiry", coupleId: "ada", label: "ada names" },

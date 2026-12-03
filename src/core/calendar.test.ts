@@ -1,48 +1,47 @@
 import { describe, expect, it } from "vitest";
-import { calendarEntries, checkTimeOff, comingUp, monthGrid, type CalendarCouple } from "./index";
+import { calendarItems, checkTimeOff, comingUp, monthGrid, type CalendarCouple } from "./index";
 
 const w = (over: Partial<CalendarCouple> = {}): CalendarCouple => ({ id: "w1", names: "Sophie & James Hart", folder: "booked", date: "2030-06-15", ...over });
 const june = { from: "2030-05-01", to: "2030-06-30" };
 
 describe("calendar", () => {
-  it("shows a booked wedding day, with its check-in and final balance due a month before", () => {
-    expect(calendarEntries({ couples: [w()], meetings: [], invoices: [] }, june)).toEqual([
-      { date: "2030-05-15", kind: "check_in_due", title: "Sophie & James Hart", coupleId: "w1" },
+  it("shows a booked wedding day, with its final balance due a month before, and no check-in until one is added", () => {
+    expect(calendarItems({ couples: [w()], meetings: [], invoices: [] }, june)).toEqual([
       { date: "2030-05-15", kind: "final_due", title: "Sophie & James Hart", coupleId: "w1" },
       { date: "2030-06-15", kind: "wedding", title: "Sophie & James Hart", coupleId: "w1" },
     ]);
   });
 
-  it("drops the reminders once a check-in is booked and the final balance invoiced", () => {
-    const entries = calendarEntries(
+  it("shows a check-in the Florist adds, and drops the reminder once the final balance is invoiced", () => {
+    const items = calendarItems(
       {
         couples: [w()],
-        meetings: [{ coupleId: "w1", purpose: "check_in", date: "2030-05-18", time: "10:00" }],
+        meetings: [{ id: "m1", coupleId: "w1", purpose: "check_in", date: "2030-05-18", time: "10:00" }],
         invoices: [{ coupleId: "w1", kind: "final", status: "draft", amountPence: 1 }],
       },
       june,
     );
-    expect(entries).toEqual([
-      { date: "2030-05-18", time: "10:00", kind: "meeting", purpose: "check_in", title: "Sophie & James Hart", coupleId: "w1" },
+    expect(items).toEqual([
+      { date: "2030-05-18", time: "10:00", kind: "meeting", purpose: "check_in", title: "Sophie & James Hart", coupleId: "w1", meetingId: "m1" },
       { date: "2030-06-15", kind: "wedding", title: "Sophie & James Hart", coupleId: "w1" },
     ]);
   });
 
   it("pencils in a couple not booked yet, with no reminders, and leaves out lost couples and enquiries", () => {
-    const couples = [w({ folder: "prospect" }), w({ id: "w2", names: "Brooks", folder: "lost" }), w({ id: "w3", names: "Patel", folder: "enquiring" })];
-    expect(calendarEntries({ couples, meetings: [], invoices: [] }, june)).toEqual([
+    const couples = [w({ folder: "prospect" }), w({ id: "w2", names: "Brooks", folder: "lost" }), w({ id: "w3", names: "Patel", folder: "enquiries" })];
+    expect(calendarItems({ couples, meetings: [], invoices: [] }, june)).toEqual([
       { date: "2030-06-15", kind: "wedding", title: "Sophie & James Hart", coupleId: "w1", tentative: true },
     ]);
   });
 
-  it("lists meetings by time, with the couple they are for", () => {
+  it("lists meetings by time, each opening the meeting itself", () => {
     const meetings = [
-      { coupleId: "w1", purpose: "follow_up" as const, date: "2030-05-02", time: "14:00" },
-      { coupleId: "w1", purpose: "initial_consultation" as const, date: "2030-05-02", time: "09:30" },
+      { id: "m2", coupleId: "w1", purpose: "follow_up" as const, date: "2030-05-02", time: "14:00" },
+      { id: "m3", coupleId: "w1", purpose: "initial_consultation" as const, date: "2030-05-02", time: "09:30" },
     ];
-    expect(calendarEntries({ couples: [w({ folder: "prospect" })], meetings, invoices: [] }, { from: "2030-05-01", to: "2030-05-03" })).toEqual([
-      { date: "2030-05-02", time: "09:30", kind: "meeting", purpose: "initial_consultation", title: "Sophie & James Hart", coupleId: "w1" },
-      { date: "2030-05-02", time: "14:00", kind: "meeting", purpose: "follow_up", title: "Sophie & James Hart", coupleId: "w1" },
+    expect(calendarItems({ couples: [w({ folder: "prospect" })], meetings, invoices: [] }, { from: "2030-05-01", to: "2030-05-03" })).toEqual([
+      { date: "2030-05-02", time: "09:30", kind: "meeting", purpose: "initial_consultation", title: "Sophie & James Hart", coupleId: "w1", meetingId: "m3" },
+      { date: "2030-05-02", time: "14:00", kind: "meeting", purpose: "follow_up", title: "Sophie & James Hart", coupleId: "w1", meetingId: "m2" },
     ]);
   });
 });
@@ -73,23 +72,23 @@ describe("month grid", () => {
 
 describe("coming up", () => {
   it("lists the next weeks and counts the weddings and meetings in them, reminders aside", () => {
-    const c = comingUp({ couples: [w({ date: "2030-05-15" })], meetings: [{ coupleId: "w1", purpose: "check_in", date: "2030-05-10", time: null }], invoices: [] }, "2030-05-01", 21);
-    expect(c.entries.map((e) => e.kind)).toEqual(["meeting", "wedding"]);
+    const c = comingUp({ couples: [w({ date: "2030-05-15" })], meetings: [{ id: "m4", coupleId: "w1", purpose: "check_in", date: "2030-05-10", time: null }], invoices: [] }, "2030-05-01", 21);
+    expect(c.items.map((e) => e.kind)).toEqual(["meeting", "wedding"]);
     expect(c.count).toBe(2);
     const reminders = comingUp({ couples: [w()], meetings: [], invoices: [] }, "2030-05-10", 14);
-    expect(reminders.entries.map((e) => e.kind)).toEqual(["check_in_due", "final_due"]);
+    expect(reminders.items.map((e) => e.kind)).toEqual(["final_due"]);
     expect(reminders.count).toBe(0);
   });
 });
 
 describe("time off", () => {
   it("shows on each day it covers within the range, beside a couple then", () => {
-    const entries = calendarEntries(
+    const items = calendarItems(
       { couples: [w({ folder: "prospect", date: "2030-08-04" })], meetings: [], invoices: [], timeOff: [{ from: "2030-08-01", to: "2030-08-14", note: "Cornwall" }] },
       { from: "2030-08-03", to: "2030-08-05" },
     );
-    expect(entries.filter((e) => e.kind === "off").map((e) => e.date)).toEqual(["2030-08-03", "2030-08-04", "2030-08-05"]);
-    expect(entries.find((e) => e.kind === "wedding")).toMatchObject({ date: "2030-08-04", title: "Sophie & James Hart" });
+    expect(items.filter((e) => e.kind === "off").map((e) => e.date)).toEqual(["2030-08-03", "2030-08-04", "2030-08-05"]);
+    expect(items.find((e) => e.kind === "wedding")).toMatchObject({ date: "2030-08-04", title: "Sophie & James Hart" });
   });
 
   it("isn't counted as work coming up", () => {

@@ -7,7 +7,7 @@ import {
   type IsoDate,
 } from "@/core";
 import { findCouple, one } from "./find";
-import { newPaper, touched } from "./papers";
+import { newEntry, touched } from "./entries";
 import type { Payments } from "./payments";
 import { newId, StoreClash, type Store } from "./store";
 
@@ -23,7 +23,7 @@ export async function createInvoice(store: Store, coupleId: string, values: Invo
     const id = newId();
     try {
       await store.commit([
-        newPaper(id, coupleId, "invoice"),
+        newEntry(id, coupleId, "invoice"),
         { insert: "invoices", row: { ...values, amountPence, id, coupleId, label: w.names, number: nextInvoiceNumber(invoices.map((i) => i.number)), status: "draft" } },
       ]);
       return { id };

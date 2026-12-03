@@ -1,4 +1,4 @@
-import { expect, openCouple, papers, submit, Then, When } from "./fixtures";
+import { expect, openCouple, entries, submit, Then, When } from "./fixtures";
 
 /** A Couple's binder in the open Folder, by their names. */
 const filed = (page: import("@playwright/test").Page, names: string) => page.locator("[data-section=folder] [data-binder]").filter({ hasText: names });
@@ -31,8 +31,8 @@ When("I drag {string} onto the {string} tab", async ({ page }, title: string, fo
 
 When("I start a new note", async ({ page, world }) => {
   await openCouple(page, world);
-  await page.locator("[data-new-paper] summary").click();
-  await submit(page, page.locator("[data-new-paper]").getByRole("button", { name: /^Note/ }));
+  await page.locator("[data-new-entry] summary").click();
+  await submit(page, page.locator("[data-new-entry]").getByRole("button", { name: /^Note/ }));
 });
 
 When("I write the note {string} with {string}", async ({ page }, title: string, body: string) => {
@@ -48,7 +48,7 @@ Then("the note is called {string}", async ({ page }, title: string) => {
 
 When("I open the note {string}", async ({ page, world }, title: string) => {
   await openCouple(page, world);
-  await papers(page).filter({ hasText: title }).getByRole("link").click();
+  await entries(page).filter({ hasText: title }).getByRole("link").click();
   await expect(page.locator("[data-note]")).toBeVisible();
 });
 

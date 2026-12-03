@@ -13,7 +13,6 @@ import {
   fileCouple,
   loadBinder,
   loadBook,
-  markProposalSent,
   openEnquiry,
   recordPayment,
   removeLink,
@@ -35,24 +34,24 @@ beforeEach(() => {
 
 const details = { email: "sophie@example.com", phone: null, payer: null, date: "2030-06-15", roughDate: null, budgetPence: 350000, source: "instagram" as const };
 
-/** A new enquiry from the couple, filed in a Folder: Enquiring unless another is given. */
-const enquiry = (names = "Sophie & James Hart", venue: string | null = "The Grove Hotel", folder: "enquiring" | "prospect" | "done" = "enquiring") =>
+/** A new enquiry from the couple, filed in a Folder: Enquiries unless another is given. */
+const enquiry = (names = "Sophie & James Hart", venue: string | null = "The Grove Hotel", folder: "enquiries" | "prospect" | "done" = "enquiries") =>
   createCouple(store, { ...details, names, venue, folder, message: "<p>Loves sweet peas</p>" });
 
 const aCouple = async () => (await enquiry("Sophie & James Hart", "The Grove Hotel", "prospect")).id;
 const section = (pounds: number) => ({ title: "Bridal bouquet", description: "", options: [{ label: "Large", description: "", pricePence: pounds * 100 }], chosen: null });
-const kinds = async (coupleId: string) => (await loadBinder(store, coupleId)).papers.map((p) => p.kind);
+const kinds = async (coupleId: string) => (await loadBinder(store, coupleId)).entries.map((p) => p.kind);
 const folderOf = async () => (await loadBook(store)).couples[0]!.folder;
 
 describe("a new enquiry", () => {
-  it("is a couple in Enquiring, with their message as their Enquiry, the first paper in the binder", async () => {
+  it("is a couple in Enquiries, with their message as their Enquiry, the first entry in the binder", async () => {
     const { id } = await enquiry();
     expect((await loadBook(store)).couples).toMatchObject([
-      { id, names: "Sophie & James Hart", email: "sophie@example.com", folder: "enquiring", date: "2030-06-15", venue: "The Grove Hotel", budgetPence: 350000, source: "instagram" },
+      { id, names: "Sophie & James Hart", email: "sophie@example.com", folder: "enquiries", date: "2030-06-15", venue: "The Grove Hotel", budgetPence: 350000, source: "instagram" },
     ]);
-    const [paper] = (await loadBinder(store, id)).papers;
-    expect(paper).toMatchObject({ kind: "enquiry", message: "<p>Loves sweet peas</p>" });
-    expect((await openEnquiry(store, paper!.id)).couple.id).toBe(id);
+    const [entry] = (await loadBinder(store, id)).entries;
+    expect(entry).toMatchObject({ kind: "enquiry", message: "<p>Loves sweet peas</p>" });
+    expect((await openEnquiry(store, entry!.id)).couple.id).toBe(id);
   });
 
   it("can be filed straight into another folder, for a couple she already has, with no message", async () => {
@@ -63,7 +62,7 @@ describe("a new enquiry", () => {
   });
 
   it("needs the couple's names", async () => {
-    await expect(createCouple(store, { ...details, names: " ", venue: null, folder: "enquiring", message: null })).rejects.toThrow("Give the couple's names.");
+    await expect(createCouple(store, { ...details, names: " ", venue: null, folder: "enquiries", message: null })).rejects.toThrow("Give the couple's names.");
   });
 
   it("finds a typed venue again whatever its case", async () => {
@@ -78,8 +77,8 @@ describe("a couple", () => {
     const id = await aCouple();
     await fileCouple(store, id, "done");
     expect(await folderOf()).toBe("done");
-    await fileCouple(store, id, "enquiring");
-    expect(await folderOf()).toBe("enquiring");
+    await fileCouple(store, id, "enquiries");
+    expect(await folderOf()).toBe("enquiries");
   });
 
   it("keeps why they were lost while in Lost", async () => {
@@ -101,10 +100,10 @@ describe("notes", () => {
   it("are added, titled, written and deleted, as many as she likes", async () => {
     const coupleId = await aCouple();
     const { id } = await addNote(store, coupleId);
-    const blank = (await loadBinder(store, coupleId)).papers.find((p) => p.id === id)!;
+    const blank = (await loadBinder(store, coupleId)).entries.find((p) => p.id === id)!;
     expect(blank).toMatchObject({ kind: "note", title: "Untitled note", body: null });
     await saveNote(store, id, { title: " Flowers they love ", body: "<p>Peonies</p>" });
-    const saved = (await loadBinder(store, coupleId)).papers.find((p) => p.id === id)!;
+    const saved = (await loadBinder(store, coupleId)).entries.find((p) => p.id === id)!;
     expect(saved).toMatchObject({ title: "Flowers they love", body: "<p>Peonies</p>" });
     expect(saved.updatedAt > blank.updatedAt).toBe(true);
     expect(await deleteNote(store, id)).toEqual({ coupleId });
@@ -117,14 +116,14 @@ describe("links", () => {
   it("are kept in the binder with their address checked, and taken out again", async () => {
     const coupleId = await aCouple();
     const { id } = await addLink(store, coupleId, { url: "www.pinterest.com/hart", title: null });
-    expect((await loadBinder(store, coupleId)).papers.find((p) => p.id === id)).toMatchObject({ kind: "link", title: "pinterest.com", url: "https://www.pinterest.com/hart" });
+    expect((await loadBinder(store, coupleId)).entries.find((p) => p.id === id)).toMatchObject({ kind: "link", title: "pinterest.com", url: "https://www.pinterest.com/hart" });
     await expect(addLink(store, coupleId, { url: "not a link", title: null })).rejects.toThrow("That doesn't look like a web address.");
     expect(await removeLink(store, id)).toEqual({ coupleId });
     expect(await kinds(coupleId)).toEqual(["enquiry"]);
   });
 });
 
-describe("papers", () => {
+describe("entries", () => {
   it("are made for the proposal, each invoice and the day sheet, in the order they were made, but not for meetings", async () => {
     const coupleId = await aCouple();
     await addMeeting(store, coupleId, { purpose: "initial_consultation", format: "call", date: "2030-01-20", time: "10:00", notes: null });
@@ -133,7 +132,7 @@ describe("papers", () => {
     await createInvoice(store, coupleId, { kind: "deposit", description: "Deposit", amountPence: 40000, dueOn: null });
     await saveDaySheet(store, coupleId, { ceremonyTime: "14:00", arrivalTime: "", takedown: null, venueContact: null, notes: null, customDetails: [] });
     expect(await kinds(coupleId)).toEqual(["enquiry", "proposal", "invoice", "day"]);
-    expect(await store.find("papers", { coupleId })).toHaveLength(4);
+    expect(await store.find("entries", { coupleId })).toHaveLength(4);
   });
 });
 
@@ -151,10 +150,8 @@ describe("the couple's value", () => {
 });
 
 describe("nothing moves a couple for her", () => {
-  it("when the proposal is sent, or the deposit and final balance are paid", async () => {
+  it("when the deposit and final balance are paid", async () => {
     const coupleId = await aCouple();
-    const { id: proposalId } = await createProposal(store, coupleId);
-    await markProposalSent(store, proposalId, today);
     const { id } = await createInvoice(store, coupleId, { kind: "deposit", description: "Deposit", amountPence: 40000, dueOn: "2030-01-24" });
     await sendInvoice(store, standInStripe(), id, today);
     await recordPayment(store, id, today);

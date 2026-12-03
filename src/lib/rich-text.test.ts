@@ -30,7 +30,7 @@ describe("rich text", () => {
     expect(richTextHtml(null)).toBe("");
   });
 
-  it("gives the start of a note as plain words, for a Paper's tile", () => {
+  it("gives the start of a note as plain words, for an Entry's tile", () => {
     expect(richTextExcerpt("<p><strong>Peonies</strong> &amp; roses</p><ul><li>No lilies</li></ul>", 80)).toBe("Peonies & roses No lilies");
     expect(richTextExcerpt("A long line of plain text", 10)).toBe("A long li…");
     expect(richTextExcerpt(null, 10)).toBe("");

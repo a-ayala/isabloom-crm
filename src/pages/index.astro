@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { comingUp, dashboard, studioFolders, type Attention } from "@/core";
 import { FOLDER_FACE } from "@/components/app/folder-tone";
 import { calendarInput, loadBook } from "@/app";
+import { calendarHref } from "@/lib/calendar-href";
 import { store } from "@/lib/store";
 import { FOLDER_LABEL, longDate, money, PURPOSE_LABEL, shortDate, today as getToday } from "@/lib/format";
 import { sampleDataHere } from "@/lib/environment";
@@ -27,8 +28,6 @@ function attentionText(a: Attention): string {
   switch (a.kind) {
     case "overdue":
       return `Invoice overdue: ${money(a.pence)}${a.date ? `, due ${longDate(a.date)}` : ""}`;
-    case "check_in":
-      return "Pre-wedding check-in due";
     case "final_due":
       return `Final balance due${a.pence != null ? `: ${money(a.pence)}` : ""}`;
     case "unbilled":
@@ -48,7 +47,7 @@ const ledger = [
   { label: "Expected", value: money(d.money.expectedPence, true), note: "still to invoice" },
   { label: "Next four weeks", value: String(next.count), note: "weddings and meetings" },
 ];
-const soon = next.entries.filter((e) => e.kind !== "off").slice(0, 4);
+const soon = next.items.filter((e) => e.kind !== "off").slice(0, 4);
 const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : "/?view=trays", label, on: v === view });
 ---
 <AppLayout title="Studio">
@@ -132,9 +131,9 @@ const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : 
             <ul class="divide-y divide-border text-sm" data-section="coming-up">
               {soon.map((e) => (
                 <li>
-                  <a href={e.coupleId ? `/couples/${e.coupleId}` : "/calendar"} class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 py-2 hover:underline">
+                  <a href={calendarHref(e)} class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 py-2 hover:underline">
                     <span class="text-muted-foreground">{shortDate(e.date)}</span>
-                    <span>{e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "check_in_due" ? `Check-in due: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span>
+                    <span>{e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span>
                   </a>
                 </li>
               ))}

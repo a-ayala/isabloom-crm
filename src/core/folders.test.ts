@@ -16,8 +16,8 @@ const couple = (id: string, over: Partial<FolderBook["couples"][number]> = {}): 
 describe("the Studio's folders", () => {
   const book: FolderBook = {
     couples: [
-      couple("older", { folder: "enquiring", createdAt: "2030-01-01T10:00:00Z", date: "2030-05-01", valuePence: null }),
-      couple("newer", { folder: "enquiring", createdAt: "2030-02-01T10:00:00Z", date: "2031-05-01", valuePence: null }),
+      couple("older", { folder: "enquiries", createdAt: "2030-01-01T10:00:00Z", date: "2030-05-01", valuePence: null }),
+      couple("newer", { folder: "enquiries", createdAt: "2030-02-01T10:00:00Z", date: "2031-05-01", valuePence: null }),
       couple("later", { date: "2031-01-01" }),
       couple("undated", { date: null }),
       couple("sooner", { date: "2030-07-01" }),
@@ -35,12 +35,12 @@ describe("the Studio's folders", () => {
   const folders = studioFolders(book);
   const ids = (f: string) => folders.find((x) => x.folder === f)!.couples.map((c) => c.id);
 
-  it("are Enquiring, Prospect, Booked, Done and Lost", () => {
-    expect(folders.map((f) => f.folder)).toEqual(["enquiring", "prospect", "booked", "done", "lost"]);
+  it("are Enquiries, Prospect, Booked, Done and Lost", () => {
+    expect(folders.map((f) => f.folder)).toEqual(["enquiries", "prospect", "booked", "done", "lost"]);
   });
 
   it("put the newest enquiry first, whatever its date", () => {
-    expect(ids("enquiring")).toEqual(["newer", "older"]);
+    expect(ids("enquiries")).toEqual(["newer", "older"]);
   });
 
   it("put couples soonest first with undated ones last", () => {
@@ -59,6 +59,6 @@ describe("the Studio's folders", () => {
 
   it("show what each folder holds: how many, their value, and what is paid", () => {
     expect(folders.find((f) => f.folder === "booked")!.figures).toEqual({ count: 3, valuePence: 1200000, paidPence: 90000 });
-    expect(folders.find((f) => f.folder === "enquiring")!.figures).toEqual({ count: 2, valuePence: 0, paidPence: 0 });
+    expect(folders.find((f) => f.folder === "enquiries")!.figures).toEqual({ count: 2, valuePence: 0, paidPence: 0 });
   });
 });

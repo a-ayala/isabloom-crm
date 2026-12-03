@@ -1,11 +1,11 @@
 import { z } from "astro/zod";
-import { markProposalSent, updateProposal } from "@/app";
+import { updateProposal } from "@/app";
 import { proposalTotals, readDepositPercent, refuse, sectionPrice } from "@/core";
-import { money, sectionPriceLabel, today } from "@/lib/format";
+import { money, sectionPriceLabel } from "@/lib/format";
 import { store } from "@/lib/store";
 import { id, optional, optionalDate, text } from "./fields";
 import { readProposalForm } from "./proposal-form";
-import { formAction, rawFormAction, readFields } from "./run";
+import { rawFormAction, readFields } from "./run";
 
 const proposalFields = z.object({
   proposalId: id(),
@@ -27,12 +27,6 @@ async function save(f: FormData) {
 }
 
 export const proposals = {
-  /** Notes the day it went to the couple. */
-  markSent: formAction(z.object({ proposalId: id() }), async ({ proposalId }) => {
-    await markProposalSent(store(), proposalId, today());
-    return { notice: "Proposal marked as sent." };
-  }),
-
   save: rawFormAction(async (f) => {
     await save(f);
     return { notice: "Proposal saved. The couple's value is its total." };
