@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from "jose";
-import { createAccessVerifier, isOpenMode } from "./access";
+import { allowsSampleData, createAccessVerifier, isOpenMode } from "./access";
 
 const TEAM = "https://isabloom.cloudflareaccess.com";
 const AUD = "aud-tag-123";
@@ -68,5 +68,14 @@ describe("open mode", () => {
     expect(isOpenMode({ authMode: "open", environment: "live", dev: false })).toBe(false);
     expect(isOpenMode({ authMode: "open", environment: undefined, dev: false })).toBe(false);
     expect(isOpenMode({ authMode: undefined, environment: "staging", dev: false })).toBe(false);
+  });
+});
+
+describe("sample data", () => {
+  it("can be loaded or wiped only on staging, or in local development, never on live", () => {
+    expect(allowsSampleData({ environment: "staging", dev: false })).toBe(true);
+    expect(allowsSampleData({ environment: "live", dev: true })).toBe(true);
+    expect(allowsSampleData({ environment: "live", dev: false })).toBe(false);
+    expect(allowsSampleData({ environment: undefined, dev: false })).toBe(false);
   });
 });
