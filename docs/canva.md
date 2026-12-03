@@ -18,14 +18,23 @@ Refresh tokens are single-use: each refresh returns a new one, which the Worker 
 
 Not possible through Connect: adding or removing pages, or setting a shape's colour. So the template has a fixed number of Section slots (unused ones are blanked for her to delete), and Palette swatches stay a manual step. A Canva App (Apps SDK) running inside the editor could do both later, but it is a bigger build and not needed to start.
 
-## What the account needs
+## Setting it up
 
 The CRM signs in to Canva as Aidan, and the template and the filled designs live in his account.
 
-1. **A Canva plan with Brand templates** on Aidan's account: Pro, Teams or Enterprise. Autofill only works from a Brand template, not from an ordinary design.
-2. **Multi-factor authentication** on Aidan's Canva account.
-3. **An integration** in Canva's Developer Portal (Settings → Your integrations), made from Aidan's account. A *private* integration needs Canva Enterprise. A *public* one that is never submitted for review can still be authorised by its creator, which is all a one-user CRM needs. Redirect URLs: the staging and live Worker addresses plus `http://127.0.0.1:4321/...` for local work.
-4. **The base design (`DAHctOvWzTA`) published as a Brand template** in Aidan's account, with its text boxes connected to the fields below (Canva editor → Apps → Data autofill / Bulk create fields).
+1. **A Canva plan with Brand templates** on Aidan's account (Pro, Teams or Enterprise), with multi-factor authentication on. Autofill only works from a Brand template.
+2. **The Canva app** ("Users signed in with Canva"), made from Aidan's account in the Developer Portal:
+   - Redirect URLs: `https://isabloom-crm-staging.aidanayala.dev/canva/callback`, `https://isabloom-crm.aidanayala.dev/canva/callback` and `http://127.0.0.1:4321/canva/callback`.
+   - Scopes: `brandtemplate:meta:read`, `brandtemplate:content:read`, `design:meta:read`, `design:content:write`.
+3. **The base design (`DAHctOvWzTA`) published as a Brand template**, with its text boxes connected to the fields below (Canva editor → Apps → Bulk create / Data autofill). Fields the template lacks are left out; the template needs at least one.
+4. **Three secrets on each Worker** (`isabloom-crm-staging` and `isabloom-crm`), and in `.dev.vars` locally: `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET` and `CANVA_BRAND_TEMPLATE_ID` (the Brand template's ID, not the design's).
+5. **Connect Canva** once in the CRM's Settings. The sign-in is kept in the `settings` table (`canva_access_token`, `canva_refresh_token`, `canva_expires_at`) and renewed when it has under five minutes left. Canva's refresh tokens work once, so each renewal is saved before it is used. If a renewal is refused, Settings asks to connect again.
+
+## How it runs
+
+- `GET /canva/connect` makes a PKCE pair and a state, keeps them in ten-minute cookies on `/canva`, and sends the Florist to Canva.
+- `GET /canva/callback` checks the state, swaps the code for a sign-in and keeps it.
+- "Make the Canva copy" on a Proposal saves the editor, then `makeCanvaCopy` (`src/app/canva.ts`) reads the template's fields, fills a new design with `POST /autofills`, waits up to 20 seconds for it, and keeps its link on the Proposal. A Proposal that already links to a design keeps it: clear the link to make a new copy.
 
 ## The template's fields
 

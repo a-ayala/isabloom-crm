@@ -1,0 +1,111 @@
+import type { Canva, CanvaSignIn } from "@/app/canva";
+import { refuse } from "@/core";
+
+/**
+ * Canva's Connect API behind the Canva port (docs/canva.md). The Worker signs in as the
+ * account that owns the Brand template, with OAuth's code flow and PKCE, and calls Canva
+ * with plain fetch.
+ */
+export interface CanvaConfig {
+  clientId: string;
+  clientSecret: string;
+  brandTemplateId: string;
+}
+
+const API = "https://api.canva.com/rest/v1";
+const AUTHORIZE = "https://www.canva.com/api/oauth/authorize";
+export const CANVA_SCOPES = ["brandtemplate:meta:read", "brandtemplate:content:read", "design:meta:read", "design:content:write"];
+/** Where Canva sends the Florist back after she signs in. Registered in the Canva app for each address. */
+export const CANVA_CALLBACK_PATH = "/canva/callback";
+
+/** How long to wait for Canva to make the design: it usually takes a few seconds. */
+const AUTOFILL_TRIES = 20;
+const AUTOFILL_WAIT_MS = 1000;
+
+/** The address that sends the Florist to Canva to sign in and allow the CRM. */
+export function canvaAuthorizeUrl(config: CanvaConfig, redirectUri: string, codeChallenge: string, state: string): string {
+  const q = new URLSearchParams({
+    code_challenge: codeChallenge,
+    code_challenge_method: "s256",
+    scope: CANVA_SCOPES.join(" "),
+    response_type: "code",
+    client_id: config.clientId,
+    state,
+    redirect_uri: redirectUri,
+  });
+  return `${AUTHORIZE}?${q}`;
+}
+
+/** A PKCE pair: the verifier kept in a cookie, and the challenge sent to Canva. */
+export async function pkcePair(): Promise<{ verifier: string; challenge: string }> {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(64)));
+  const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  return { verifier, challenge };
+}
+
+export const randomState = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
+
+/** Swap the code Canva sent back for a sign-in. */
+export function exchangeCode(config: CanvaConfig, code: string, verifier: string, redirectUri: string): Promise<CanvaSignIn> {
+  return token(config, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri });
+}
+
+export const canvaConnect = (config: CanvaConfig): Canva => ({
+  renew: (refreshToken) => token(config, { grant_type: "refresh_token", refresh_token: refreshToken }),
+
+  async templateFields(accessToken) {
+    const body = await call<{ dataset?: Record<string, unknown> }>(accessToken, `/brand-templates/${encodeURIComponent(config.brandTemplateId)}/dataset`);
+    return Object.keys(body.dataset ?? {});
+  },
+
+  async autofill(accessToken, title, fields) {
+    const data = Object.fromEntries(Object.entries(fields).map(([k, text]) => [k, { type: "text", text }]));
+    let { job } = await call<{ job: AutofillJob }>(accessToken, "/autofills", { brand_template_id: config.brandTemplateId, title, data });
+    for (let i = 0; job.status === "in_progress" && i < AUTOFILL_TRIES; i++) {
+      await new Promise((r) => setTimeout(r, AUTOFILL_WAIT_MS));
+      ({ job } = await call<{ job: AutofillJob }>(accessToken, `/autofills/${encodeURIComponent(job.id)}`));
+    }
+    if (job.status === "in_progress") refuse("Canva is still making the design. Look in Canva in a minute, then paste its link.");
+    if (job.status !== "success" || !job.result?.design?.url) throw new Error(`Canva autofill failed: ${JSON.stringify(job.error ?? job.status)}`);
+    return job.result.design.url;
+  },
+});
+
+interface AutofillJob {
+  id: string;
+  status: "in_progress" | "success" | "failed";
+  result?: { design?: { url?: string } };
+  error?: unknown;
+}
+
+async function token(config: CanvaConfig, form: Record<string, string>): Promise<CanvaSignIn> {
+  const res = await fetch(`${API}/oauth/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}` },
+    body: new URLSearchParams(form),
+  });
+  // A sign-in Canva no longer accepts (revoked, or a refresh token used twice) needs connecting again.
+  if (res.status === 400 || res.status === 401) refuse("Canva's sign-in has run out. Connect Canva again in Settings.");
+  if (!res.ok) throw new Error(`Canva token request failed: ${res.status} ${await res.text()}`);
+  const body = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
+  return { accessToken: body.access_token, refreshToken: body.refresh_token, expiresAt: Date.now() + body.expires_in * 1000 };
+}
+
+async function call<T>(accessToken: string, path: string, json?: unknown): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method: json ? "POST" : "GET",
+    headers: { authorization: `Bearer ${accessToken}`, ...(json ? { "content-type": "application/json" } : {}) },
+    ...(json ? { body: JSON.stringify(json) } : {}),
+  });
+  if (res.status === 401) refuse("Canva's sign-in has run out. Connect Canva again in Settings.");
+  if (res.status === 403) refuse("Canva won't let this account use the template. Check it is a Brand template on a Pro plan.");
+  if (res.status === 404) refuse("Canva can't find the Brand template. Check its ID in the Worker's settings.");
+  if (!res.ok) throw new Error(`Canva ${path} failed: ${res.status} ${await res.text()}`);
+  return (await res.json()) as T;
+}
+
+function base64url(bytes: Uint8Array): string {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}

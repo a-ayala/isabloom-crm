@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canvaCopy, CANVA_FEE_SLOTS, CANVA_OPTION_SLOTS, CANVA_SECTION_SLOTS, dateWords, plainText, pounds, type CanvaCopyInput } from "./index";
+import { canvaCopy, canvaDesignTitle, canvaSignInFresh, checkCanvaCopy, templateFieldsOnly, CANVA_FEE_SLOTS, CANVA_OPTION_SLOTS, CANVA_SECTION_SLOTS, dateWords, plainText, pounds, type CanvaCopyInput } from "./index";
 
 // The example in the base Proposal Template, as the Florist would enter it.
 const tables = {
@@ -106,5 +106,26 @@ describe("Canva copy wording", () => {
   it("turns the editor's rich text into plain text", () => {
     expect(plainText("<p>Roses &amp; <strong>peonies</strong></p><ul><li>One</li><li>Two</li></ul>")).toBe("Roses & peonies\n• One\n• Two");
     expect(plainText("Plain words")).toBe("Plain words");
+  });
+});
+
+describe("the Canva design", () => {
+  it("is named as she names them", () => {
+    expect(canvaDesignTitle("Janine", "2027-11-07")).toBe("Janine 7th November 2027");
+    expect(canvaDesignTitle(null, null)).toBe("Proposal");
+  });
+
+  it("is made once per proposal", () => {
+    expect(() => checkCanvaCopy("https://www.canva.com/design/x")).toThrow("Clear its link first");
+    expect(() => checkCanvaCopy(null)).not.toThrow();
+  });
+
+  it("renews the sign-in when under five minutes are left", () => {
+    expect(canvaSignInFresh(10 * 60_000, 0)).toBe(true);
+    expect(canvaSignInFresh(4 * 60_000, 0)).toBe(false);
+  });
+
+  it("sends only the template's own fields", () => {
+    expect(templateFieldsOnly({ a: "1", b: "2" }, ["b", "c"])).toEqual({ b: "2" });
   });
 });
