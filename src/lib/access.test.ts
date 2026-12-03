@@ -62,12 +62,10 @@ describe("Cloudflare Access check", () => {
 });
 
 describe("open mode", () => {
-  it("is honoured only on staging, or in local development", () => {
-    expect(isOpenMode({ authMode: "open", environment: "staging", dev: false })).toBe(true);
-    expect(isOpenMode({ authMode: "open", environment: undefined, dev: true })).toBe(true);
-    expect(isOpenMode({ authMode: "open", environment: "live", dev: false })).toBe(false);
-    expect(isOpenMode({ authMode: "open", environment: undefined, dev: false })).toBe(false);
-    expect(isOpenMode({ authMode: undefined, environment: "staging", dev: false })).toBe(false);
+  it("turns sign-in off only when AUTH_MODE is exactly open", () => {
+    expect(isOpenMode({ authMode: "open" })).toBe(true);
+    expect(isOpenMode({ authMode: undefined })).toBe(false);
+    expect(isOpenMode({ authMode: "OPEN" })).toBe(false);
   });
 });
 

@@ -69,7 +69,7 @@ Staging setup (once):
 
 Both deploy commands apply any new D1 migrations to their own database before deploying. Its build token needs D1 Edit access. Without it, apply migrations by hand: paste the migration SQL into **D1 > isabloom-crm > Console**, then record it with `INSERT INTO d1_migrations (name) VALUES ('<file name>');`.
 
-Open mode (early testing on staging only): set `AUTH_MODE` to `open` under the staging Worker's Variables and Secrets. Sign-in is skipped and every page shows a warning banner. Remove the variable to turn sign-in back on. Open mode is honoured only where `ENVIRONMENT` is `staging` (set under `env.staging` in `wrangler.jsonc`) or in local development, so on live `AUTH_MODE=open` is ignored and sign-in stays on.
+Open mode (early testing only): set `AUTH_MODE` to `open` under a Worker's Variables and Secrets. Sign-in is skipped and every page shows a warning banner. Remove the variable to turn sign-in back on. For now it works on live and staging alike; turn it off on live, with Access set up, before real client data goes in. Sample data is offered only on staging (`ENVIRONMENT` = `staging`) and in local development, whatever `AUTH_MODE` says.
 
 Sign-in setup (once):
 
