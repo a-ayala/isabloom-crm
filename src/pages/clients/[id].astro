@@ -101,7 +101,7 @@ const t = today();
           </ul>
         </Panel>
       )}
-      <Panel title="Consultations">
+      <Panel title="Consultations" note={consultations.length ? `${consultations.length}` : "None booked"}>
         {consultations.length === 0 ? <Empty message="None booked." /> : (
           <ul class="divide-y divide-border mb-4">
             {consultations.map((c) => (
@@ -126,14 +126,14 @@ const t = today();
       </Panel>
     </div>
     <div class="space-y-4">
-      <Panel title="Details">
+      <Panel title="Details" mobileClosed note={client.email ?? client.phone ?? undefined}>
         <form method="post" class="space-y-4">
           <input type="hidden" name="intent" value="edit" />
           <ClientFields client={client} />
           <Button type="submit">Save</Button>
         </form>
       </Panel>
-      <Panel title="Archive">
+      <Panel title="Archive" mobileClosed>
         <form method="post" class="space-y-3">
           <input type="hidden" name="intent" value="archive" />
           <p class="text-sm text-muted-foreground">Archiving takes this client and all their contracts and jobs out of every list. Paid invoices stay in the totals. You can archive once no invoice is outstanding, and restore them from Archive.</p>

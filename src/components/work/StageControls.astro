@@ -17,16 +17,16 @@ const { actions, stage, statusText } = Astro.props;
     <Button type="submit" variant="outline">Reopen</Button>
   </form>
 ) : actions.stages ? (
-  <div class="flex flex-wrap items-end gap-2">
-    <form method="post" class="flex items-end gap-2">
+  <div class="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+    <form method="post" class="flex w-full items-end gap-2 sm:w-auto">
       <input type="hidden" name="intent" value="stage" />
-      <div><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{actions.stages.map((s) => <option selected={s === stage}>{s}</option>)}</select></div>
+      <div class="flex-1"><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{actions.stages.map((s) => <option selected={s === stage}>{s}</option>)}</select></div>
       <Button type="submit" variant="outline">Move</Button>
     </form>
     {actions.canMarkLost && (
-      <form method="post" class="flex items-end gap-2">
+      <form method="post" class="flex w-full items-end gap-2 sm:w-auto">
         <input type="hidden" name="intent" value="lost" />
-        <div><label class="label" for="reason">Lost because</label><select class="field" id="reason" name="reason">{Object.entries(LOST_REASONS).map(([k, label]) => <option value={k}>{label}</option>)}</select></div>
+        <div class="flex-1"><label class="label" for="reason">Lost because</label><select class="field" id="reason" name="reason">{Object.entries(LOST_REASONS).map(([k, label]) => <option value={k}>{label}</option>)}</select></div>
         <Button type="submit" variant="ghost">Mark lost</Button>
       </form>
     )}

@@ -82,7 +82,7 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
   </PageHeader>
   <form method="post" id="proposal-form" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="space-y-4">
-      <Panel title="Headline">
+      <Panel title="Headline" mobileClosed>
         <p class="mb-3 text-sm text-muted-foreground">Taken from the job when the proposal was started. Change it here if the Canva version differs.</p>
         <div class="grid gap-3 sm:grid-cols-3">
           <div><label class="label" for="names">Names</label><input class="field" id="names" name="names" value={proposal.names ?? ""} placeholder="e.g. Priya & Tom" /></div>

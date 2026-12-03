@@ -108,7 +108,7 @@ const openWork = [
   </div>
 
   <div class="mt-6 grid gap-4 lg:grid-cols-2">
-  <Panel title="Time off" id="time-off">
+  <Panel title="Time off" id="time-off" mobileClosed note={upcomingOff.length ? `${upcomingOff.length} coming up` : undefined}>
     <p class="mb-3 text-sm text-muted-foreground">Block out days such as a holiday. They show on the calendar for planning; work can still be booked on them.</p>
     {upcomingOff.length > 0 && (
       <ul class="mb-3 divide-y divide-border" data-time-off>
@@ -129,7 +129,7 @@ const openWork = [
     </form>
   </Panel>
 
-  <Panel title="Add a consultation">
+  <Panel title="Add a consultation" mobileClosed>
     {book.clients.length === 0 ? <Empty message="Add a client first." /> : (
       <form method="post" class="grid gap-3 sm:grid-cols-2">
         <input type="hidden" name="intent" value="consultation" />

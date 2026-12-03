@@ -54,7 +54,7 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
     </Panel>
   ) : (
     <>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+      <div class="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:gap-3 lg:grid-cols-4">
         <Stat label="Paid, last 30 days" value={money(summary.paidLast30DaysPence, true)} note="across every job type" />
         <Stat label="Unpaid" value={money(summary.unpaid.totalPence, true)} note={`${awaiting.length} invoices sent, not yet paid`} />
         <Stat label="Booked weddings" value={money(summary.bookedWeddings.valuePence, true)} note={`${summary.bookedWeddings.count} with deposit taken`} />

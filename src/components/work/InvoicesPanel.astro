@@ -19,7 +19,7 @@ const { invoices, suggestion, description } = Astro.props;
 const kind = suggestion.kind;
 const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
 ---
-<Panel title="Invoices">
+<Panel title="Invoices" note={invoices.length ? `${invoices.length} invoice${invoices.length === 1 ? "" : "s"}` : "None yet"}>
   {invoices.length === 0 ? <Empty message="No invoices yet." /> : (
     <ul class="divide-y divide-border">{invoices.map((i) => <InvoiceRow invoice={i} today={today()} />)}</ul>
   )}
