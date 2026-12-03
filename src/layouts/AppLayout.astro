@@ -9,6 +9,7 @@ import {
   CalendarDays,
   Settings,
 } from "lucide-react";
+import { TYPE_PLURAL } from "@/lib/format";
 
 interface Props {
   title: string;
@@ -24,7 +25,11 @@ const nav = [
   { href: "/settings", label: "Settings", Icon: Settings },
 ];
 const path = Astro.url.pathname;
-const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+const jobType = path === "/jobs" ? Astro.url.searchParams.get("type") : null;
+const active = (href: string) =>
+  href === "/" ? path === "/" : href === "/jobs" ? (path === "/jobs" && !jobType) || path.startsWith("/jobs/") : path === href || path.startsWith(`${href}/`);
+// Each kind of Job has its own link under Jobs, on wider screens.
+const jobTypes = (["wedding", "contract", "event", "order"] as const).map((type) => ({ type, href: `/jobs?type=${type}`, label: TYPE_PLURAL[type] }));
 const notice = Astro.url.searchParams.get("notice");
 const error = Astro.url.searchParams.get("error");
 ---
@@ -55,6 +60,7 @@ const error = Astro.url.searchParams.get("error");
         </a>
         <nav aria-label="Main" class="flex md:flex-col gap-1 px-3 pb-3 overflow-x-auto">
           {nav.map(({ href, label, Icon }) => (
+            <>
             <a
               href={href}
               aria-current={active(href) ? "page" : undefined}
@@ -68,6 +74,21 @@ const error = Astro.url.searchParams.get("error");
               <Icon className="size-4" aria-hidden="true" />
               {label}
             </a>
+            {href === "/jobs" && jobTypes.map((j) => (
+              <a
+                href={j.href}
+                aria-current={jobType === j.type ? "page" : undefined}
+                class:list={[
+                  "hidden md:flex items-center rounded-lg py-1.5 pl-10 pr-3 text-sm transition-colors",
+                  jobType === j.type
+                    ? "bg-sidebar-accent text-sidebar-primary font-medium ring-1 ring-sidebar-border"
+                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                ]}
+              >
+                {j.label}
+              </a>
+            ))}
+            </>
           ))}
         </nav>
       </aside>
@@ -79,5 +100,19 @@ const error = Astro.url.searchParams.get("error");
         </div>
       </main>
     </div>
+    <script>
+      // Text areas grow with their content. Browsers with CSS field-sizing do this already.
+      if (!CSS.supports("field-sizing", "content")) {
+        const fit = (el: HTMLElement) => {
+          el.style.height = "auto";
+          el.style.height = `${el.scrollHeight + 2}px`;
+        };
+        document.querySelectorAll<HTMLElement>("textarea.field").forEach(fit);
+        document.addEventListener("input", (e) => {
+          const el = e.target as HTMLElement;
+          if (el.tagName === "TEXTAREA" && el.classList.contains("field")) fit(el);
+        });
+      }
+    </script>
   </body>
 </html>
