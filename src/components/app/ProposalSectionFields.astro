@@ -31,6 +31,7 @@ const options = section.options.length ? section.options.map((o) => ({ ...o, pri
       </div>
       <button type="button" class="mt-2 text-sm font-medium text-accent-foreground hover:underline" data-add-option>+ Add an option</button>
     </fieldset>
-    {saved && <label class="inline-flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" name={`s${s}_remove`} value="1" />Remove this section</label>}
+    <input type="hidden" name={`s${s}_remove`} value="" data-remove-field />
+    <button type="button" class="text-sm text-muted-foreground hover:text-destructive hover:underline" data-remove-section>Remove section</button>
   </div>
 </Panel>

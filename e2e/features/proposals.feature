@@ -73,9 +73,9 @@ Feature: Proposals are built from priced sections and save as you type
       | option | price |
       | Arch   | 600   |
     Then the proposal total is "£750.00"
-    When I reload the page
-    And I remove the section "Bridal bouquet"
-    Then the proposal total is "£600.00"
+    When I remove the section "Bridal bouquet"
+    Then the proposal doesn't show the section "Bridal bouquet"
+    And the proposal total is "£600.00"
     When I reload the page
     Then the proposal total is "£600.00"
 

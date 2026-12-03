@@ -88,7 +88,11 @@ When("I choose {string} for {string}", async ({ page }, option: string, title: s
 
 When("I remove the section {string}", async ({ page }, title: string) => {
   const section = await sectionTitled(page, title);
-  await section.getByLabel("Remove this section").check();
+  await section.getByRole("button", { name: "Remove section" }).click();
+});
+
+Then("the proposal doesn't show the section {string}", async ({ page }, title: string) => {
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeHidden();
 });
 
 Then("the proposal is saved", async ({ page }) => {
