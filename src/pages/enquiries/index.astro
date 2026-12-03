@@ -23,7 +23,7 @@ const rows = book.enquiries.filter((e) => enquiryState(e) === view);
 ---
 <AppLayout title="Enquiries">
   <PageHeader title="Enquiries" subtitle="Anyone who has asked about a wedding. Convert one when it's worth pursuing." />
-  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+  <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
     <Panel>
       <nav aria-label="Enquiry views" class="mb-4 flex flex-wrap gap-2">
         {VIEWS.map((v) => (

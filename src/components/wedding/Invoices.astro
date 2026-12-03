@@ -22,15 +22,15 @@ const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).t
   {invoices.length === 0 ? <Empty message="No invoices yet." /> : (
     <ul class="space-y-2">{invoices.map((i) => <InvoiceRow invoice={i} today={today()} weddingPage standIn={standIn} />)}</ul>
   )}
-  <form method="post" action={actions.invoices.create} class="mt-4 grid gap-3 rounded-lg bg-muted/60 p-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+  <form method="post" action={actions.invoices.create} class="mt-4 grid gap-3 rounded-lg bg-muted/60 p-3 @md:grid-cols-[10rem_minmax(0,1fr)]">
     <input type="hidden" name="weddingId" value={weddingId} />
     <div><label class="label" for="kind">Type</label><select class="field" id="kind" name="kind">{INVOICE_KINDS.map((k) => <option value={k} selected={k === suggestion.kind}>{INVOICE_KIND_LABEL[k]}</option>)}</select></div>
     <div><label class="label" for="description">Description</label><input class="field" id="description" name="description" value={suggestion.kind === "deposit" ? "Wedding deposit" : INVOICE_KIND_LABEL[suggestion.kind]} /></div>
     <div><label class="label" for="amount">Amount (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" required value={amount} /></div>
     <div><label class="label" for="dueOn">Due</label><input class="field" id="dueOn" name="dueOn" type="date" value={addDays(today(), 14)} /></div>
-    <p class="sm:col-span-2 text-xs text-muted-foreground">
+    <p class="col-span-full text-xs text-muted-foreground">
       {suggestion.kind === "deposit" ? "Type the deposit amount." : suggestion.kind === "final" ? "The final balance is the proposal total less everything already invoiced. Change it before sending if you need to." : "An extra covers a change after the final balance."}
     </p>
-    <div class="sm:col-span-2"><Button type="submit">Create draft invoice</Button></div>
+    <div class="col-span-full"><Button type="submit">Create draft invoice</Button></div>
   </form>
 </Panel>

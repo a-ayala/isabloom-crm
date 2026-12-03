@@ -73,14 +73,14 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
 
   <div class="space-y-4">
     <Panel title="Details">
-      <form method="post" action={actions.weddings.save} class="grid gap-3 sm:grid-cols-2" data-section="details">
+      <form method="post" action={actions.weddings.save} class="grid gap-3 @md:grid-cols-2" data-section="details">
         <input type="hidden" name="weddingId" value={id} />
-        <div class="sm:col-span-2"><label class="label" for="w-title">Title</label><input class="field" id="w-title" name="title" value={w.title} required /></div>
+        <div class="col-span-full"><label class="label" for="w-title">Title</label><input class="field" id="w-title" name="title" value={w.title} required /></div>
         <div><label class="label" for="w-date">Date</label><input class="field" id="w-date" name="date" type="date" value={w.date ?? ""} /></div>
         <div><label class="label" for="w-roughDate">Or roughly</label><input class="field" id="w-roughDate" name="roughDate" value={w.roughDate ?? ""} placeholder="e.g. summer 2028" /></div>
         <VenueField id="w-venue" venues={book.venues} value={w.venue} />
         <div><label class="label" for="w-budget">Their budget (£)</label><input class="field" id="w-budget" name="budget" inputmode="decimal" value={pounds(w.budgetPence)} /></div>
-        <div class="sm:col-span-2"><label class="label" for="w-notes">Notes</label><textarea class="field" id="w-notes" name="notes" rows="3" data-rich>{w.notes ?? ""}</textarea></div>
+        <div class="col-span-full"><label class="label" for="w-notes">Notes</label><textarea class="field" id="w-notes" name="notes" rows="3" data-rich>{w.notes ?? ""}</textarea></div>
         <div><Button type="submit" variant="outline">Save details</Button></div>
       </form>
     </Panel>
@@ -95,7 +95,7 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
       ) : (
         <form method="post" action={actions.weddings.stage} class="flex flex-wrap items-end gap-3">
           <input type="hidden" name="weddingId" value={id} />
-          <div class="w-full sm:w-56"><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{STAGES.map((s) => <option value={s} selected={s === w.stage}>{STAGE_LABEL[s]}</option>)}</select></div>
+          <div class="w-full @sm:w-56"><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{STAGES.map((s) => <option value={s} selected={s === w.stage}>{STAGE_LABEL[s]}</option>)}</select></div>
           <Button type="submit" variant="outline">Move</Button>
           <p class="w-full text-xs text-muted-foreground">Move it yourself at any time, in either direction.</p>
         </form>
@@ -125,17 +125,17 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
     </Panel>
 
     <Panel title="The day">
-      <form method="post" action={actions.weddings.saveDay} class="grid gap-3 sm:grid-cols-2" data-section="day">
+      <form method="post" action={actions.weddings.saveDay} class="grid gap-3 @md:grid-cols-2" data-section="day">
         <input type="hidden" name="weddingId" value={id} />
         <div><label class="label" for="d-ceremonyTime">Ceremony</label><input class="field" id="d-ceremonyTime" name="ceremonyTime" type="time" value={w.ceremonyTime ?? ""} /></div>
         <div><label class="label" for="d-arrivalTime">Arrive or deliver</label><input class="field" id="d-arrivalTime" name="arrivalTime" type="time" value={w.arrivalTime ?? ""} /></div>
         <div><label class="label" for="d-takedown">Takedown or collection</label><input class="field" id="d-takedown" name="takedown" value={w.takedown ?? ""} placeholder="e.g. Next morning, 10am" /></div>
         <div><label class="label" for="d-venueContact">Venue contact</label><input class="field" id="d-venueContact" name="venueContact" value={w.venueContact ?? ""} placeholder="Name and phone" /></div>
-        <fieldset class="sm:col-span-2">
+        <fieldset class="col-span-full">
           <legend class="label">Your own details</legend>
           <div class="grid gap-2">
             {customRows.map((r, i) => (
-              <ItemBox class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+              <ItemBox class="grid gap-2 @md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                 <input class="field" name={`cd${i}_label`} value={r.label} placeholder="Label, e.g. Florist access" aria-label={`Detail ${i + 1} label`} />
                 <input class="field" name={`cd${i}_value`} value={r.value} aria-label={`Detail ${i + 1} value`} />
               </ItemBox>
@@ -143,7 +143,7 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
           </div>
           <p class="mt-1 text-xs text-muted-foreground">Add anything this day needs. Save to get more rows.</p>
         </fieldset>
-        <div class="sm:col-span-2"><label class="label" for="d-dayNotes">Day notes</label><textarea class="field" id="d-dayNotes" name="dayNotes" rows="3" data-rich placeholder="Parking, access, the planner, anything else">{w.dayNotes ?? ""}</textarea></div>
+        <div class="col-span-full"><label class="label" for="d-dayNotes">Day notes</label><textarea class="field" id="d-dayNotes" name="dayNotes" rows="3" data-rich placeholder="Parking, access, the planner, anything else">{w.dayNotes ?? ""}</textarea></div>
         <div><Button type="submit" variant="outline">Save the day</Button></div>
       </form>
     </Panel>
@@ -152,7 +152,7 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
 
     {!lost && w.stage !== "done" && (
       <Panel title="Lost" mobileClosed>
-        <form method="post" action={actions.weddings.lose} class="flex flex-wrap items-end gap-3">
+        <form method="post" action={actions.weddings.lose} class="grid gap-3 @lg:grid-cols-[14rem_minmax(0,1fr)_auto] @lg:items-end">
           <input type="hidden" name="weddingId" value={id} />
           <LostFields prefix="lose" />
           <Button type="submit" variant="ghost">Mark lost</Button>

@@ -51,7 +51,7 @@ const can = invoiceActions(i.status);
         <form method="post" action={actions.invoices.pay} class="mt-2 flex items-end gap-2">
           <input type="hidden" name="invoiceId" value={i.id} />{weddingPage && <input type="hidden" name="weddingId" value={i.weddingId} />}
           <div><label class="label" for={`paid-${i.id}`}>Paid on</label><input class="field" id={`paid-${i.id}`} name="paidOn" type="date" value={today} /></div>
-          <Button type="submit" size="sm" variant="outline">Mark paid</Button>
+          <Button type="submit" variant="outline">Mark paid</Button>
         </form>
       </details>
     )}

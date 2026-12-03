@@ -20,7 +20,7 @@ const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?
 ---
 <AppLayout title="Weddings">
   <PageHeader title="Weddings" subtitle="Every wedding from its first consultation to the day, with what each has earned." />
-  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <Panel>
       <nav aria-label="Wedding filters" class="mb-4 flex flex-wrap gap-2">
         {WEDDING_FILTERS.map((f) => (
@@ -33,7 +33,7 @@ const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?
             const r = revenueOf(book, w.id);
             return (
               <li>
-                <a href={`/weddings/${w.id}`} class="-mx-2 grid gap-1 rounded-md px-2 py-3 hover:bg-muted/60 sm:grid-cols-[minmax(0,1fr)_10rem_8rem] sm:items-center sm:gap-3">
+                <a href={`/weddings/${w.id}`} class="-mx-2 grid gap-1 rounded-md px-2 py-3 hover:bg-muted/60 @lg:grid-cols-[minmax(0,1fr)_10rem_8rem] @lg:items-center @lg:gap-3">
                   <span><span class="font-medium">{w.title}</span><span class="block text-sm text-muted-foreground">{clientName(w.clientId)}{w.venue && ` · ${w.venue}`}</span></span>
                   <span class="text-sm"><span>{stageText(w)}</span><span class="block text-muted-foreground">{weddingDate(w)}</span></span>
                   <span class="text-sm sm:text-right num"><span class="font-medium">{money(r.paidPence, true)}</span><span class="block text-xs text-muted-foreground">of {w.valuePence == null ? "no proposal yet" : money(w.valuePence, true)}</span></span>

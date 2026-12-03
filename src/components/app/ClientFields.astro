@@ -7,10 +7,10 @@ interface Props {
 const { client, prefix = "" } = Astro.props;
 const id = (n: string) => `${prefix}${n}`;
 ---
-<div class="grid gap-3 sm:grid-cols-2">
-  <div class="sm:col-span-2"><label class="label" for={id("name")}>Name</label><input class="field" id={id("name")} name="name" required value={client?.name ?? ""} placeholder="e.g. Sophie & James Hart" /></div>
+<div class="grid gap-3 @md:grid-cols-2">
+  <div class="col-span-full"><label class="label" for={id("name")}>Name</label><input class="field" id={id("name")} name="name" required value={client?.name ?? ""} placeholder="e.g. Sophie & James Hart" /></div>
   <div><label class="label" for={id("phone")}>Phone</label><input class="field" id={id("phone")} name="phone" type="tel" value={client?.phone ?? ""} /></div>
-  <div class="sm:col-span-2"><label class="label" for={id("email")}>Email</label><input class="field" id={id("email")} name="email" type="email" value={client?.email ?? ""} /></div>
-  <div class="sm:col-span-2"><label class="label" for={id("payer")}>Who is paying</label><input class="field" id={id("payer")} name="payer" value={client?.payer ?? ""} placeholder="Leave blank if it's the couple" /></div>
-  <div class="sm:col-span-2"><label class="label" for={id("notes")}>Notes</label><textarea class="field" id={id("notes")} name="notes" rows="2">{client?.notes ?? ""}</textarea></div>
+  <div><label class="label" for={id("email")}>Email</label><input class="field" id={id("email")} name="email" type="email" value={client?.email ?? ""} /></div>
+  <div class="col-span-full"><label class="label" for={id("payer")}>Who is paying</label><input class="field" id={id("payer")} name="payer" value={client?.payer ?? ""} placeholder="Leave blank if it's the couple" /></div>
+  <div class="col-span-full"><label class="label" for={id("notes")}>Notes</label><textarea class="field" id={id("notes")} name="notes" rows="2">{client?.notes ?? ""}</textarea></div>
 </div>

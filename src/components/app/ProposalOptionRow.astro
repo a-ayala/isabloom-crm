@@ -12,9 +12,9 @@ interface Props {
 }
 const { s, o, label = "", description = "", price = "", chosen = false } = Astro.props;
 ---
-<ItemBox class="grid items-end gap-2 sm:grid-cols-[2rem_12rem_minmax(0,1fr)_7rem]" data-option>
-  <label class="flex h-10 items-center justify-center" title="Chosen option"><input type="radio" name={`s${s}_chosen`} value={o} checked={chosen} aria-label="Chosen option" /></label>
+<ItemBox class="grid grid-cols-[2rem_minmax(0,1fr)_6rem] items-center gap-2 @xl:grid-cols-[2rem_12rem_minmax(0,1fr)_7rem]" data-option>
+  <label class="flex items-center justify-center" title="Chosen option"><input type="radio" name={`s${s}_chosen`} value={o} checked={chosen} aria-label="Chosen option" /></label>
   <div><label class="sr-only" for={`s${s}_o${o}_label`}>Option name</label><input class="field" id={`s${s}_o${o}_label`} name={`s${s}_o${o}_label`} value={label} placeholder="Option, e.g. Large" /></div>
-  <div><label class="sr-only" for={`s${s}_o${o}_desc`}>Option description</label><input class="field" id={`s${s}_o${o}_desc`} name={`s${s}_o${o}_desc`} value={description} placeholder="Description" /></div>
+  <div class="order-last col-span-full @xl:order-none @xl:col-span-1"><label class="sr-only" for={`s${s}_o${o}_desc`}>Option description</label><input class="field" id={`s${s}_o${o}_desc`} name={`s${s}_o${o}_desc`} value={description} placeholder="Description" /></div>
   <div><label class="sr-only" for={`s${s}_o${o}_price`}>Price (£)</label><input class="field num" id={`s${s}_o${o}_price`} name={`s${s}_o${o}_price`} inputmode="decimal" value={price} placeholder="£" /></div>
 </ItemBox>

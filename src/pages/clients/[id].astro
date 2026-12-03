@@ -20,7 +20,7 @@ const paid = weddings.reduce((s, w) => s + revenueOf(book, w.id).paidPence, 0);
 ---
 <AppLayout title={client.name}>
   <PageHeader title={client.name} subtitle={`${money(paid)} paid to date`} back={{ href: "/clients", label: "Clients" }} />
-  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+  <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
     <Panel title="Weddings">
       {weddings.length === 0 ? <Empty message="No weddings." /> : (
         <ul class="divide-y divide-border">

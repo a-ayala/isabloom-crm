@@ -56,7 +56,7 @@ const wedding = e.weddingId ? book.weddings.find((w) => w.id === e.weddingId) : 
     </Panel>
     {state === "open" && (
       <Panel title="Close" mobileClosed>
-        <form method="post" action={actions.enquiries.close} class="flex flex-wrap items-end gap-3">
+        <form method="post" action={actions.enquiries.close} class="grid gap-3 @lg:grid-cols-[14rem_minmax(0,1fr)_auto] @lg:items-end">
           <input type="hidden" name="enquiryId" value={id} />
           <LostFields prefix="close" />
           <Button type="submit" variant="ghost">Close enquiry</Button>
