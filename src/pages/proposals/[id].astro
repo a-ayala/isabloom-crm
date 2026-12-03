@@ -151,6 +151,16 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         list.append(el);
         el.querySelector("input")?.focus();
       });
+      // Removing a section hides it and marks it removed, keeping the numbering of the rest;
+      // the next save leaves it out.
+      list.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-remove-section]");
+        if (!btn) return;
+        const section = btn.closest("[data-section]");
+        section.querySelector("[data-remove-field]").value = "1";
+        section.closest("section").hidden = true;
+        form.dispatchEvent(new Event("change"));
+      });
       list.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-add-option]");
         if (!btn) return;
