@@ -1,5 +1,6 @@
 import { z } from "astro/zod";
 import type { IsoDate } from "@/core";
+import { cleanRichText } from "@/lib/rich-text";
 
 /**
  * Fields for action inputs. Each reads one posted value, trimmed (a blank or missing field
@@ -20,6 +21,8 @@ const field = <T>(read: (raw: string) => T | undefined, message: string) =>
 export const text = () => field((s) => s, "");
 /** Text that may be blank, as null. */
 export const optional = () => field((s) => s || null, "");
+/** Rich text from the editor, cleaned to its few allowed tags, or null when blank. */
+export const richText = () => field((s) => cleanRichText(s), "");
 /** Text that must be given. */
 export const required = (message: string) => field((s) => s || undefined, message);
 

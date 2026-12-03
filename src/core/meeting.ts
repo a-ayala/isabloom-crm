@@ -6,7 +6,7 @@ import { isBooked, type Stage } from "./wedding";
 export const MEETING_PURPOSES = ["initial_consultation", "follow_up", "check_in"] as const;
 export type MeetingPurpose = (typeof MEETING_PURPOSES)[number];
 
-export const MEETING_FORMATS = ["call", "studio", "venue"] as const;
+export const MEETING_FORMATS = ["call", "venue"] as const;
 export type MeetingFormat = (typeof MEETING_FORMATS)[number];
 
 /** Days before the wedding that "Check-in due" starts to show, about five weeks. */

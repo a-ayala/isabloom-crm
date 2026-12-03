@@ -20,7 +20,7 @@ const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).t
 ---
 <Panel title="Invoices" id="invoices" note={invoices.length ? `${invoices.length} invoice${invoices.length === 1 ? "" : "s"}` : "None yet"}>
   {invoices.length === 0 ? <Empty message="No invoices yet." /> : (
-    <ul class="divide-y divide-border">{invoices.map((i) => <InvoiceRow invoice={i} today={today()} weddingPage standIn={standIn} />)}</ul>
+    <ul class="space-y-2">{invoices.map((i) => <InvoiceRow invoice={i} today={today()} weddingPage standIn={standIn} />)}</ul>
   )}
   <form method="post" action={actions.invoices.create} class="mt-4 grid gap-3 rounded-lg bg-muted/60 p-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
     <input type="hidden" name="weddingId" value={weddingId} />

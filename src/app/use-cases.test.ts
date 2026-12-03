@@ -145,7 +145,7 @@ describe("invoices", () => {
 describe("meetings and the day", () => {
   it("add and remove a wedding's meetings", async () => {
     const weddingId = await aWedding();
-    await addMeeting(store, weddingId, { purpose: "initial_consultation", format: "studio", date: "2030-01-20", time: "10:00", notes: null });
+    await addMeeting(store, weddingId, { purpose: "initial_consultation", format: "call", date: "2030-01-20", time: "10:00", notes: null });
     const [m] = (await loadBook(store)).meetings;
     expect(m).toMatchObject({ weddingId, purpose: "initial_consultation", time: "10:00" });
     await removeMeeting(store, "another", m!.id);

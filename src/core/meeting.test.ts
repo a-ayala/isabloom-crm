@@ -3,9 +3,9 @@ import { checkInDue, newMeeting } from "./index";
 
 describe("a meeting", () => {
   it("needs a date, and takes an optional time", () => {
-    expect(newMeeting({ purpose: "initial_consultation", format: "studio", date: "2030-01-10", time: "9:30", notes: "  " })).toEqual({
+    expect(newMeeting({ purpose: "initial_consultation", format: "call", date: "2030-01-10", time: "9:30", notes: "  " })).toEqual({
       purpose: "initial_consultation",
-      format: "studio",
+      format: "call",
       date: "2030-01-10",
       time: "09:30",
       notes: null,

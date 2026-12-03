@@ -30,6 +30,14 @@ Feature: Proposals are built from priced sections and save as you type
     Then the proposal total is "£845.00"
     And "Bridal bouquet" shows "£200.00"
 
+  Scenario: As many fees as I need can be added
+    When I add a fee "Travel" of "45"
+    And I add a fee "Set-up and breakdown" of "120"
+    And I add a fee "Late collection" of "30"
+    Then the proposal total is "£195.00"
+    When I reload the page
+    Then the proposal total is "£195.00"
+
   Scenario: The deposit percentage can be changed
     When I add a section "Ceremony arch" with options:
       | option | price |

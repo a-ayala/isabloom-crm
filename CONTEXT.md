@@ -66,7 +66,7 @@ A label and value the Florist adds to a Wedding's Day details herself, such as "
 _Avoid_: Extra field, tag
 
 **Meeting**:
-A dated conversation with the couple about their Wedding, with a Purpose, a format (call, studio or venue), a time and notes. It is on the calendar. Most Weddings have an Initial consultation, sometimes a Follow-up, and a Pre-wedding check-in.
+A dated conversation with the couple about their Wedding, with a Purpose, a format (a call, or at the venue; there is no studio), a time and notes. It is on the calendar. Most Weddings have an Initial consultation, sometimes a Follow-up, and a Pre-wedding check-in.
 _Avoid_: Appointment, call (as the record), Consultation (as the record)
 
 **Purpose**:

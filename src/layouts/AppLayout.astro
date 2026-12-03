@@ -106,6 +106,9 @@ const error = Astro.url.searchParams.get("error");
         menu.classList.toggle("flex", open);
       });
 
+      // Notes and descriptions get the rich text editor, loaded only on pages that have them.
+      if (document.querySelector("textarea[data-rich], template")) import("@/scripts/rich-text");
+
       // Text areas grow with their content. Browsers with CSS field-sizing do this already.
       if (!CSS.supports("field-sizing", "content")) {
         const fit = (el: HTMLElement) => {

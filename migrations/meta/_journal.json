@@ -78,6 +78,13 @@
       "when": 1796295394548,
       "tag": "0010_weddings_only",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796298795384,
+      "tag": "0011_meetings_without_studio",
+      "breakpoints": true
     }
   ]
 }

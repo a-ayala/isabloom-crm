@@ -23,27 +23,36 @@ const wedding = e.weddingId ? book.weddings.find((w) => w.id === e.weddingId) : 
     <span slot="meta" class="mt-2 block text-sm text-muted-foreground" data-enquiry-state>
       {state === "open" ? "Open" : state === "converted" ? "Converted to a wedding" : `Closed ${longDate(e.closedOn)}${e.lostReason ? ` (${LOST_REASON_LABEL[e.lostReason].toLowerCase()})` : ""}`}
     </span>
-    {state === "open" && (
-      <form method="post" action={actions.enquiries.convert}>
-        <input type="hidden" name="enquiryId" value={id} />
-        <Button type="submit">Convert to wedding</Button>
-      </form>
-    )}
-    {state === "converted" && wedding && <a class={buttonVariants()} href={`/weddings/${wedding.id}`}>Open {wedding.title}</a>}
-    {state === "closed" && (
-      <form method="post" action={actions.enquiries.reopen}>
-        <input type="hidden" name="enquiryId" value={id} />
-        <Button type="submit" variant="outline">Reopen</Button>
-      </form>
-    )}
   </PageHeader>
-  <div class="mx-auto max-w-3xl space-y-4">
+  <div class="space-y-4">
     <Panel title="Details">
       <form method="post" action={actions.enquiries.save} class="space-y-4">
         <input type="hidden" name="enquiryId" value={id} />
         <EnquiryFields enquiry={e} venues={book.venues} />
         <Button type="submit" variant="outline">Save enquiry</Button>
       </form>
+    </Panel>
+    <Panel title="Actions">
+      {state === "open" && (
+        <form method="post" action={actions.enquiries.convert} class="flex flex-wrap items-center justify-between gap-3">
+          <input type="hidden" name="enquiryId" value={id} />
+          <p class="text-sm text-muted-foreground">Worth pursuing? Converting makes a client and a wedding at Consultation, with these details.</p>
+          <Button type="submit">Convert to wedding</Button>
+        </form>
+      )}
+      {state === "converted" && wedding && (
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-muted-foreground">This enquiry is now a wedding.</p>
+          <a class={buttonVariants()} href={`/weddings/${wedding.id}`}>Open {wedding.title}</a>
+        </div>
+      )}
+      {state === "closed" && (
+        <form method="post" action={actions.enquiries.reopen} class="flex flex-wrap items-center justify-between gap-3">
+          <input type="hidden" name="enquiryId" value={id} />
+          <p class="text-sm text-muted-foreground">Closed enquiries can be reopened, then converted.</p>
+          <Button type="submit" variant="outline">Reopen</Button>
+        </form>
+      )}
     </Panel>
     {state === "open" && (
       <Panel title="Close" mobileClosed>

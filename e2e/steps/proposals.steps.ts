@@ -57,20 +57,23 @@ When("I add a section {string} with options:", async ({ page }, title: string, t
 When("I add a section {string} described as {string}", async ({ page }, title: string, description: string) => {
   const section = await blankSection(page);
   await section.locator('input[name$="_title"]').fill(title);
-  await section.locator('textarea[name$="_desc"]').fill(description);
+  await section.getByLabel("Description", { exact: true }).fill(description);
 });
 
 When("I add a fee {string} of {string}", async ({ page }, label: string, amount: string) => {
-  const labels = page.locator('input[name^="f"][name$="_label"]');
-  const count = await labels.count();
+  const rows = page.locator("[data-fee]");
+  let count = await rows.count();
   for (let i = 0; i < count; i++) {
-    if (!(await labels.nth(i).inputValue())) {
-      await labels.nth(i).fill(label);
-      await page.locator(`input[name="f${i}_price"]`).fill(amount);
+    if (!(await rows.nth(i).locator('input[name$="_label"]').inputValue())) {
+      await rows.nth(i).locator('input[name$="_label"]').fill(label);
+      await rows.nth(i).locator('input[name$="_price"]').fill(amount);
       return;
     }
   }
-  throw new Error("No empty fee row left.");
+  await page.getByRole("button", { name: "+ Add a fee" }).click();
+  await expect(rows).toHaveCount(++count);
+  await rows.last().locator('input[name$="_label"]').fill(label);
+  await rows.last().locator('input[name$="_price"]').fill(amount);
 });
 
 When("I choose {string} for {string}", async ({ page }, option: string, title: string) => {

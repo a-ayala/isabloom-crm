@@ -101,10 +101,10 @@ export async function loadSampleData(today: IsoDate) {
   ];
 
   const meetings: (typeof t.meetings.$inferInsert)[] = [
-    { weddingId: w.ward, purpose: "initial_consultation", format: "studio", date: on(-6), time: "11:00", notes: "They love peonies, no lilies. Soft whites and blush." },
+    { weddingId: w.ward, purpose: "initial_consultation", format: "call", date: on(-6), time: "11:00", notes: "They love peonies, no lilies. Soft whites and blush." },
     { weddingId: w.ward, purpose: "follow_up", format: "venue", date: on(6), time: "11:00", notes: "Walk round St Mary's with the verger." },
     { weddingId: w.nair, purpose: "follow_up", format: "call", date: on(2), time: "15:30", notes: "Go through the proposal." },
-    { weddingId: w.hart, purpose: "initial_consultation", format: "studio", date: on(-190), time: "10:00" },
+    { weddingId: w.hart, purpose: "initial_consultation", format: "call", date: on(-190), time: "10:00" },
   ];
 
   const timeOff: (typeof t.timeOff.$inferInsert)[] = [{ from: on(44), to: on(50), note: "Holiday" }];

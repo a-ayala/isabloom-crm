@@ -41,7 +41,7 @@ import { INVOICE_KIND_LABEL, STAGE_LABEL, today } from "@/lib/format";
 import { payments } from "@/lib/payments";
 import { clearAll, loadSampleData } from "@/lib/seed";
 import { store } from "@/lib/store";
-import { choice, date, id, optional, optionalDate, pounds, posted, required, text } from "./fields";
+import { choice, date, id, optional, optionalDate, pounds, posted, required, richText, text } from "./fields";
 import { proposals } from "./proposals";
 import { formAction, rawFormAction, readFields } from "./run";
 
@@ -65,7 +65,7 @@ const enquiryFields = {
   venue: optional(),
   source: optionalChoice(SOURCES, "Choose where it came from."),
   budget: pounds(),
-  notes: optional(),
+  notes: richText(),
 };
 const enquiryValues = ({ budget, ...v }: z.output<z.ZodObject<typeof enquiryFields>>) => ({ ...v, budgetPence: budget });
 
@@ -74,7 +74,7 @@ const meetingFields = {
   format: choice(MEETING_FORMATS, "Choose how the meeting is held."),
   date: optionalDate(),
   time: text(),
-  notes: optional(),
+  notes: richText(),
 };
 
 const clientFields = { name: required("Give the client a name."), email: optional(), phone: optional(), payer: optional(), notes: optional() };
@@ -126,14 +126,14 @@ export const server = {
       },
     ),
     save: formAction(
-      z.object({ weddingId: id(), title: required("Give the wedding a title."), date: optionalDate(), roughDate: optional(), venue: optional(), budget: pounds(), notes: optional() }),
+      z.object({ weddingId: id(), title: required("Give the wedding a title."), date: optionalDate(), roughDate: optional(), venue: optional(), budget: pounds(), notes: richText() }),
       async ({ weddingId, budget, ...v }) => {
         await saveWeddingDetails(store(), weddingId, { ...v, budgetPence: budget });
         return { notice: "Details saved." };
       },
     ),
     saveDay: rawFormAction(async (f) => {
-      const v = readFields(z.object({ weddingId: id(), ceremonyTime: text(), arrivalTime: text(), takedown: optional(), venueContact: optional(), dayNotes: optional() }), f);
+      const v = readFields(z.object({ weddingId: id(), ceremonyTime: text(), arrivalTime: text(), takedown: optional(), venueContact: optional(), dayNotes: richText() }), f);
       const customDetails = [];
       for (let i = 0; f.has(`cd${i}_label`); i++) customDetails.push({ label: posted(f, `cd${i}_label`), value: posted(f, `cd${i}_value`) });
       await saveDayDetails(store(), v.weddingId, { ...v, customDetails });

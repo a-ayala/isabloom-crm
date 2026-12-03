@@ -1,5 +1,6 @@
 ---
 import StatusBadge from "@/components/app/StatusBadge.astro";
+import ItemBox from "@/components/app/ItemBox.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import type { Invoice } from "@/app";
@@ -19,7 +20,7 @@ const { invoice: i, today, showWedding = false, weddingPage = false, standIn } =
 const state = invoiceState(i, today);
 const can = invoiceActions(i.status);
 ---
-<li class="flex flex-wrap items-center justify-between gap-3 py-3" data-invoice={i.number}>
+<ItemBox as="li" class="flex flex-wrap items-center justify-between gap-3" data-invoice={i.number}>
   <div class="min-w-0">
     <div class="font-medium">{i.number} <span class="font-normal text-muted-foreground">· {INVOICE_KIND_LABEL[i.kind]}</span></div>
     <div class="text-sm text-muted-foreground">{i.description}</div>
@@ -61,4 +62,4 @@ const can = invoiceActions(i.status);
       </form>
     )}
   </div>
-</li>
+</ItemBox>

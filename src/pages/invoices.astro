@@ -32,7 +32,7 @@ const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
   <Panel>
     {list.length === 0 ? <Empty message="No invoices here." /> : (
       <>
-        <ul class="divide-y divide-border">{list.map((i) => <InvoiceRow invoice={i} today={t} showWedding standIn={standIn} />)}</ul>
+        <ul class="space-y-2">{list.map((i) => <InvoiceRow invoice={i} today={t} showWedding standIn={standIn} />)}</ul>
         <p class="mt-4 text-sm text-muted-foreground">{list.length} invoices · <span class="num font-medium text-foreground">{money(total)}</span> {filter === "unpaid" || filter === "overdue" ? "still to be paid" : "excluding voided"}</p>
       </>
     )}

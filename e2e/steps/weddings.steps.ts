@@ -222,7 +222,10 @@ When("I try to save the day with:", async ({ page, world }, table: DataTable) =>
 
 Then("the wedding's {string} field says {string}", async ({ page, world }, field: string, value: string) => {
   await openWedding(page, world);
-  await expect(page.locator('[data-section="details"], [data-section="day"]').getByLabel(field, { exact: true })).toHaveValue(value);
+  const el = page.locator('[data-section="details"], [data-section="day"]').getByLabel(field, { exact: true });
+  // Notes are rich text: the editor shows the text rather than holding a value.
+  if (await el.evaluate((e) => (e as HTMLElement).isContentEditable)) await expect(el).toHaveText(value);
+  else await expect(el).toHaveValue(value);
 });
 
 Then("the wedding's day has {int} detail rows", async ({ page, world }, count: number) => {
