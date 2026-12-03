@@ -5,21 +5,13 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
 import ClientFields from "@/components/app/ClientFields.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { createClient, loadAll, revenueOf } from "@/lib/data";
+import { loadBook, revenueOf } from "@/app";
 import { CLIENT_KIND_LABEL, money } from "@/lib/format";
-import { oneOf, optional, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
+import { store } from "@/lib/store";
 
-const res = await handlePost(Astro, async (f) => {
-  const name = str(f, "name") || fail("Give the client a name.");
-  const kind = oneOf(f, "kind", ["individual", "couple", "business"] as const) ?? "couple";
-  const c = await createClient({ name, kind, email: optional(f, "email"), phone: optional(f, "phone"), notes: optional(f, "notes") });
-  return { to: `/clients/${c.id}`, notice: "Client added." };
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const q = (Astro.url.searchParams.get("q") ?? "").toLowerCase();
 const rows = book.clients
   .filter((c) => !q || c.name.toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q))
@@ -58,7 +50,7 @@ const rows = book.clients
       )}
     </Panel>
     <Panel title="Add a client" id="add-client" mobileClosed>
-      <form method="post" class="space-y-4">
+      <form method="post" action={actions.clients.add} class="space-y-4">
         <ClientFields prefix="new-" />
         <Button type="submit">Add client</Button>
       </form>

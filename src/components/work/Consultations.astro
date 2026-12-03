@@ -1,21 +1,21 @@
 ---
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
+import OwnerFields from "./OwnerFields.astro";
 import { addDays } from "@/core";
-import type { Consultation } from "@/lib/data";
+import type { Consultation, Owner } from "@/app";
 import { CONSULTATION_MODE_LABEL, longDate, today } from "@/lib/format";
 
-/**
- * A Job's or Contract's Consultations, each editable in place, and a form to add one.
- * Posts consultation, consultation-edit and consultation-remove (see workAction).
- */
+/** A Job's or Contract's Consultations, each editable in place, and a form to add one. */
 interface Props {
+  owner: Owner;
   consultations: Consultation[];
   /** What a new one is called, such as "Wedding consultation". */
   title: string;
   /** Whether to show its own heading, when it sits inside a larger section. */
   heading?: boolean;
 }
-const { consultations, title, heading = true } = Astro.props;
+const { owner, consultations, title, heading = true } = Astro.props;
 const modes = Object.entries(CONSULTATION_MODE_LABEL);
 ---
 <section data-consultations>
@@ -30,15 +30,15 @@ const modes = Object.entries(CONSULTATION_MODE_LABEL);
               <span class="block text-muted-foreground">{CONSULTATION_MODE_LABEL[c.mode]}{c.date && ` · ${longDate(c.date)}`}{c.time && ` · ${c.time}`}</span>
               {c.notes && <span class="block whitespace-pre-line">{c.notes}</span>}
             </span>
-            <form method="post">
-              <input type="hidden" name="intent" value="consultation-remove" /><input type="hidden" name="consultationId" value={c.id} />
+            <form method="post" action={actions.consultations.remove}>
+              <OwnerFields owner={owner} /><input type="hidden" name="consultationId" value={c.id} />
               <Button type="submit" size="sm" variant="ghost">Remove</Button>
             </form>
           </div>
           <details class="mt-1">
             <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Edit</summary>
-            <form method="post" class="mt-2 grid gap-3 rounded-lg bg-muted/60 p-3 sm:grid-cols-3">
-              <input type="hidden" name="intent" value="consultation-edit" /><input type="hidden" name="consultationId" value={c.id} />
+            <form method="post" action={actions.consultations.save} class="mt-2 grid gap-3 rounded-lg bg-muted/60 p-3 sm:grid-cols-3">
+              <OwnerFields owner={owner} /><input type="hidden" name="consultationId" value={c.id} />
               <div><label class="label" for={`c-${c.id}-mode`}>How</label><select class="field" id={`c-${c.id}-mode`} name="mode">{modes.map(([k, label]) => <option value={k} selected={k === c.mode}>{label}</option>)}</select></div>
               <div><label class="label" for={`c-${c.id}-date`}>Date</label><input class="field" id={`c-${c.id}-date`} name="date" type="date" required value={c.date ?? ""} /></div>
               <div><label class="label" for={`c-${c.id}-time`}>Time</label><input class="field" id={`c-${c.id}-time`} name="time" type="time" value={c.time ?? ""} /></div>
@@ -53,8 +53,8 @@ const modes = Object.entries(CONSULTATION_MODE_LABEL);
   )}
   <details class="mt-3 rounded-lg bg-muted/60 p-3">
     <summary class="cursor-pointer text-sm font-medium">Add a consultation</summary>
-    <form method="post" class="mt-3 grid gap-3 sm:grid-cols-3">
-      <input type="hidden" name="intent" value="consultation" />
+    <form method="post" action={actions.consultations.addToWork} class="mt-3 grid gap-3 sm:grid-cols-3">
+      <OwnerFields owner={owner} />
       <div><label class="label" for="c-mode">How</label><select class="field" id="c-mode" name="mode">{modes.map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
       <div><label class="label" for="c-date">Date</label><input class="field" id="c-date" name="date" type="date" required value={addDays(today(), 7)} /></div>
       <div><label class="label" for="c-time">Time</label><input class="field" id="c-time" name="time" type="time" value="10:00" /></div>

@@ -5,53 +5,14 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
 import ClientFields from "@/components/app/ClientFields.astro";
+import { actions } from "astro:actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { archiveClient, createConsultation, deleteConsultation, loadAll, revenueOf, updateClient } from "@/lib/data";
-import { CONSULTATION_MODES } from "@/core";
+import { loadBook, revenueOf } from "@/app";
 import { CLIENT_KIND_LABEL, CONSULTATION_MODE_LABEL, longDate, money, today, jobStatus } from "@/lib/format";
-import { isoDate, oneOf, optional, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
+import { store } from "@/lib/store";
 
 const id = Astro.params.id!;
-const res = await handlePost(Astro, async (f) => {
-  const intent = str(f, "intent");
-  if (intent === "edit") {
-    await updateClient(id, {
-      name: str(f, "name") || fail("Give the client a name."),
-      kind: oneOf(f, "kind", ["individual", "couple", "business"] as const) ?? "couple",
-      email: optional(f, "email"),
-      phone: optional(f, "phone"),
-      notes: optional(f, "notes"),
-    });
-    return { notice: "Client saved." };
-  }
-  if (intent === "consultation") {
-    const [kind, workId] = str(f, "work").split(":");
-    await createConsultation({
-      clientId: id,
-      jobId: kind === "job" ? workId : null,
-      contractId: kind === "contract" ? workId : null,
-      mode: oneOf(f, "mode", CONSULTATION_MODES) ?? "video",
-      date: isoDate(f, "date"),
-      time: str(f, "time"),
-      title: str(f, "title"),
-      notes: optional(f, "notes"),
-    });
-    return { notice: "Consultation added to the calendar." };
-  }
-  if (intent === "archive") {
-    await archiveClient(id, today());
-    return { to: "/clients", notice: "Client archived, with their contracts and jobs. You can restore them from Archive." };
-  }
-  if (intent === "delete-consultation") {
-    await deleteConsultation(str(f, "consultationId"), { clientId: id });
-    return { notice: "Consultation removed." };
-  }
-  return;
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const client = book.clients.find((c) => c.id === id);
 if (!client) return Astro.redirect("/clients?error=That+client+is+archived+or+no+longer+exists.", 303);
 const jobs = book.jobs.filter((j) => j.clientId === id);
@@ -107,13 +68,13 @@ const t = today();
             {consultations.map((c) => (
               <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span><span class="font-medium">{c.title}</span><span class="block text-muted-foreground">{CONSULTATION_MODE_LABEL[c.mode]}{c.date && ` · ${longDate(c.date)}`}{c.time && ` at ${c.time}`}</span></span>
-                <form method="post"><input type="hidden" name="intent" value="delete-consultation" /><input type="hidden" name="consultationId" value={c.id} /><Button type="submit" variant="ghost" size="sm">Remove</Button></form>
+                <form method="post" action={actions.consultations.remove}><input type="hidden" name="clientId" value={id} /><input type="hidden" name="consultationId" value={c.id} /><Button type="submit" variant="ghost" size="sm">Remove</Button></form>
               </li>
             ))}
           </ul>
         )}
-        <form method="post" class="mt-4 grid gap-3 sm:grid-cols-2 rounded-lg bg-muted/60 p-3">
-          <input type="hidden" name="intent" value="consultation" />
+        <form method="post" action={actions.consultations.add} class="mt-4 grid gap-3 sm:grid-cols-2 rounded-lg bg-muted/60 p-3">
+          <input type="hidden" name="clientId" value={id} />
           <div class="sm:col-span-2"><label class="label" for="c-title">What</label><input class="field" id="c-title" name="title" value="Wedding consultation" /></div>
           <div><label class="label" for="c-mode">How</label><select class="field" id="c-mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
           <div><label class="label" for="c-date">Date</label><input class="field" id="c-date" name="date" type="date" required /></div>
@@ -127,15 +88,15 @@ const t = today();
     </div>
     <div class="space-y-4">
       <Panel title="Details" mobileClosed note={client.email ?? client.phone ?? undefined}>
-        <form method="post" class="space-y-4">
-          <input type="hidden" name="intent" value="edit" />
+        <form method="post" action={actions.clients.save} class="space-y-4">
+          <input type="hidden" name="clientId" value={id} />
           <ClientFields client={client} />
           <Button type="submit">Save</Button>
         </form>
       </Panel>
       <Panel title="Archive" mobileClosed>
-        <form method="post" class="space-y-3">
-          <input type="hidden" name="intent" value="archive" />
+        <form method="post" action={actions.clients.archive} class="space-y-3">
+          <input type="hidden" name="clientId" value={id} />
           <p class="text-sm text-muted-foreground">Archiving takes this client and all their contracts and jobs out of every list. Paid invoices stay in the totals. You can archive once no invoice is outstanding, and restore them from Archive.</p>
           <Button type="submit" variant="ghost">Archive client</Button>
         </form>

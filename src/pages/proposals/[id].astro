@@ -3,68 +3,17 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
 import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro";
-import { PROPOSAL_STATUSES, proposalTotals, readDepositPercent, readSections, sectionPrice, type ProposalSection } from "@/core";
-import { loadAll, updateProposal } from "@/lib/data";
-import { longDate, money, PROPOSAL_STATUS_LABEL, sectionPriceLabel, today } from "@/lib/format";
-import { isoDate, oneOf, optional, str } from "@/lib/forms";
-import { fail, handlePost, messageFor } from "@/lib/page";
-import { readProposalForm } from "@/lib/proposal-form";
+import { loadBook } from "@/app";
+import { PROPOSAL_STATUSES, proposalTotals, readSections, sectionPrice, type ProposalSection } from "@/core";
+import { longDate, money, PROPOSAL_STATUS_LABEL } from "@/lib/format";
+import { store } from "@/lib/store";
 
 const id = Astro.params.id!;
-/** Saves the editor's fields. The business logic checks them and works out every figure. */
-async function save(f: FormData) {
-  const status = oneOf(f, "status", PROPOSAL_STATUSES) ?? "draft";
-  const canva = str(f, "canvaUrl");
-  if (canva && !/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(canva)) fail("The design link should be a canva.com link.");
-  const deposit = readDepositPercent(str(f, "depositPercent"));
-  const { sections, fees, postedAt } = readProposalForm(f);
-  const saved = await updateProposal(
-    id,
-    {
-      status,
-      canvaUrl: canva || null,
-      names: optional(f, "names"),
-      date: isoDate(f, "date"),
-      venue: optional(f, "venue"),
-      depositPercent: deposit,
-      sections,
-      fees,
-    },
-    today(),
-  );
-  return { accepted: saved.accepted, valueSet: saved.valuePence != null, sections, fees, deposit, postedAt };
-}
-
-// Autosave: the page posts the form as you type and shows the figures the server sends back.
-if (Astro.request.method === "POST" && Astro.request.headers.get("x-autosave") === "1") {
-  const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
-  try {
-    const r = await save(await Astro.request.formData());
-    const t = proposalTotals({ sections: r.sections, fees: r.fees, depositPercent: r.deposit });
-    return json({
-      ok: true,
-      totals: { sections: money(t.sectionsPence), fees: money(t.feesPence), total: money(t.totalPence), deposit: money(t.depositPence) },
-      depositLabel: `Deposit (${r.deposit}%)`,
-      undecided: t.undecided.length ? `Not in the total until an option is chosen: ${t.undecided.join(", ")}.` : "",
-      // Keyed by the posted section number, which is the editor's data-section.
-      sectionPrices: Object.fromEntries(r.sections.map((s, k) => [r.postedAt[k], sectionPriceLabel(sectionPrice(s))])),
-      saved: r.valueSet ? "Saved. Accepted: the job's value is now this total." : r.accepted ? "Saved. Accepted." : "All changes saved.",
-    });
-  } catch (e) {
-    return json({ ok: false, error: messageFor(e) });
-  }
-}
-
-const res = await handlePost(Astro, async (f) => {
-  const r = await save(f);
-  return { notice: r.valueSet ? "Proposal accepted. The job's value is now its total." : r.accepted ? "Proposal accepted." : "Proposal saved." };
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const proposal = book.proposals.find((p) => p.id === id);
 if (!proposal) return Astro.redirect("/proposals?error=That+proposal+no+longer+exists.", 303);
 const job = book.jobs.find((j) => j.id === proposal.jobId);
@@ -80,7 +29,8 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
   <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${job?.title ?? ""}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} back={{ href: job ? `/jobs/${job.id}` : "/proposals", label: job ? "Job" : "Proposals" }}>
     <StatusBadge status={proposal.status} />
   </PageHeader>
-  <form method="post" id="proposal-form" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <form method="post" action={actions.proposals.save} id="proposal-form" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <input type="hidden" name="proposalId" value={id} />
     <div class="space-y-4">
       <Panel title="Headline" mobileClosed>
         <p class="mb-3 text-sm text-muted-foreground">Taken from the job when the proposal was started. Change it here if the Canva version differs.</p>
@@ -135,6 +85,11 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
       </Panel>
     </div>
   </form>
+  <script>
+    // The editor's autosave calls the proposals.autosave action; the inline script below uses this.
+    import { actions } from "astro:actions";
+    (window as unknown as { autosaveProposal: typeof actions.proposals.autosave }).autosaveProposal = actions.proposals.autosave;
+  </script>
   <script is:inline>
     // Adds empty sections and option rows in the page, so they can be filled in before saving.
     // Nothing is calculated here: totals are worked out on the server when the proposal is saved.
@@ -183,9 +138,8 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
           if (at === saved) return;
           state.textContent = "Saving…";
           try {
-            const res = await fetch(location.pathname, { method: "POST", body: new FormData(form), headers: { "x-autosave": "1" } });
-            const r = await res.json();
-            if (!r.ok) { state.textContent = `Not saved yet: ${r.error}`; return; }
+            const { data: r, error } = await window.autosaveProposal(new FormData(form));
+            if (error) { state.textContent = `Not saved yet: ${error.message}`; return; }
             saved = at;
             for (const [k, v] of Object.entries(r.totals)) document.querySelector(`[data-total="${k}"]`).textContent = v;
             document.querySelector("[data-deposit-label]").textContent = r.depositLabel;

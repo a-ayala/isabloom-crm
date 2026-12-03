@@ -17,6 +17,7 @@ import {
   moveVisit,
   restoreClient,
   saveDayPlan,
+  saveJobDetails,
   setInvoiceStatus,
   toggleSkippedVisit,
   updateConsultation,
@@ -67,6 +68,36 @@ describe("jobs", () => {
     await saveDayPlan(store, id, { deliveryTime: "09:00", notes: null, onSiteContact: null, access: null, hireItems: null, freelancers: null });
     await saveDayPlan(store, id, { deliveryTime: "10:30", notes: "Side gate", onSiteContact: null, access: null, hireItems: null, freelancers: null });
     expect((await loadBook(store)).dayPlans).toMatchObject([{ jobId: id, deliveryTime: "10:30", notes: "Side gate" }]);
+  });
+});
+
+describe("a job's details", () => {
+  const details = { title: "Ada Lovelace wedding", date: "2027-06-12", venue: null, budgetPence: null, notes: null, valuePence: 900_00 };
+  const day = { deliveryTime: "14:30", onSiteContact: null, access: "Side gate", hireItems: null, freelancers: null, notes: null };
+
+  it("save the day with the enquiry, and leave a value that comes from the proposal alone", async () => {
+    const { id: clientId } = await aClient();
+    const { id } = await createJob(store, { clientId, type: "wedding" });
+    await saveJobDetails(store, id, { ...details, day });
+    const book = await loadBook(store);
+    expect(book.jobs[0]).toMatchObject({ date: "2027-06-12", valuePence: null });
+    expect(book.dayPlans).toMatchObject([{ jobId: id, deliveryTime: "14:30", access: "Side gate" }]);
+  });
+
+  it("take a typed value for a one-off order, which has no day", async () => {
+    const { id: clientId } = await aClient();
+    const { id } = await createJob(store, { clientId, type: "order" });
+    await saveJobDetails(store, id, { ...details, title: "Posy", day });
+    const book = await loadBook(store);
+    expect(book.jobs[0]).toMatchObject({ title: "Posy", valuePence: 900_00 });
+    expect(book.dayPlans).toEqual([]);
+  });
+
+  it("save nothing when the delivery time can't be read", async () => {
+    const { id: clientId } = await aClient();
+    const { id } = await createJob(store, { clientId, type: "wedding" });
+    await expect(saveJobDetails(store, id, { ...details, title: "Renamed", day: { ...day, deliveryTime: "half two" } })).rejects.toThrow("Enter the time like 14:30.");
+    expect(await titles(store)).toEqual(["Ada Lovelace wedding"]);
   });
 });
 

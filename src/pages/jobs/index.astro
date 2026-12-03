@@ -6,13 +6,14 @@ import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
 import { inJobFilter, JOB_TYPES, jobFilters, type JobType } from "@/core";
-import { loadAll, revenueOf, type Job } from "@/lib/data";
+import { loadBook, revenueOf, type Job } from "@/app";
+import { store } from "@/lib/store";
 import { jobStatus, KIND_DOT, longDate, money, today, TYPE_PLURAL } from "@/lib/format";
 
 const types = JOB_TYPES;
 const raw = Astro.url.searchParams.get("type");
 const type = types.includes(raw as JobType) ? (raw as JobType) : null;
-const book = await loadAll();
+const book = await loadBook(store());
 const t = today();
 const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
 const filters = jobFilters(type);

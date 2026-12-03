@@ -4,23 +4,13 @@ import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { loadAll, restoreClient, restoreContract, restoreJob } from "@/lib/data";
+import { loadBook } from "@/app";
 import { longDate } from "@/lib/format";
-import { oneOf, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
+import { store } from "@/lib/store";
 
-const res = await handlePost(Astro, async (f) => {
-  const what = oneOf(f, "what", ["client", "contract", "job"] as const) ?? fail("Choose what to restore.");
-  const id = str(f, "id");
-  if (what === "client") await restoreClient(id);
-  if (what === "contract") await restoreContract(id);
-  if (what === "job") await restoreJob(id);
-  return { notice: what === "client" ? "Client restored, with their contracts and jobs." : what === "contract" ? "Contract restored, with its jobs." : "Job restored." };
-});
-if (res) return res;
-
-const { archived, clients } = await loadAll();
+const { archived, clients } = await loadBook(store());
 const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? archived.clients.find((c) => c.id === id)?.name ?? "";
 const rows = [
   ...archived.clients.map((c) => ({ what: "client" as const, id: c.id, title: c.name, note: "Client, with their contracts and jobs", on: c.archivedOn, kind: null })),
@@ -39,7 +29,7 @@ const rows = [
               {r.kind && <TypeChip kind={r.kind} />}
               <span><span class="font-medium">{r.title}</span><span class="block text-muted-foreground">{r.note}, archived {longDate(r.on)}</span></span>
             </span>
-            <form method="post"><input type="hidden" name="what" value={r.what} /><input type="hidden" name="id" value={r.id} /><Button type="submit" size="sm" variant="outline">Restore</Button></form>
+            <form method="post" action={actions.archive.restore}><input type="hidden" name="what" value={r.what} /><input type="hidden" name="id" value={r.id} /><Button type="submit" size="sm" variant="outline">Restore</Button></form>
           </li>
         ))}
       </ul>

@@ -5,10 +5,11 @@ import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
 import { inJobFilter, jobFilters } from "@/core";
-import { loadAll, revenueOf } from "@/lib/data";
+import { loadBook, revenueOf } from "@/app";
+import { store } from "@/lib/store";
 import { jobStatus, longDate, money, today } from "@/lib/format";
 
-const book = await loadAll();
+const book = await loadBook(store());
 const t = today();
 const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
 const filters = jobFilters("contract");

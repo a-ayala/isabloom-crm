@@ -1,5 +1,5 @@
-import { refuse, type ProposalFee, type ProposalOption, type ProposalSection } from "../core";
-import { str } from "./forms";
+import { refuse, type ProposalFee, type ProposalOption, type ProposalSection } from "@/core";
+import { posted as str } from "./fields";
 
 const money = (raw: string): number | null => {
   const v = raw.replace(/[£,\s]/g, "");

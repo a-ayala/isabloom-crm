@@ -1,0 +1,10 @@
+---
+import type { Owner } from "@/app";
+
+/** The hidden field naming the Job or Contract a shared form is for. */
+interface Props {
+  owner: Owner;
+}
+const { owner } = Astro.props;
+---
+{"jobId" in owner ? <input type="hidden" name="jobId" value={owner.jobId} /> : <input type="hidden" name="contractId" value={owner.contractId} />}

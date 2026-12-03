@@ -1,5 +1,5 @@
-import { refuse, type QuoteLine } from "../core";
-import { str } from "./forms";
+import { refuse, type QuoteLine } from "@/core";
+import { posted as str } from "./fields";
 
 /**
  * Read the Quote editor's numbered lines: l0_desc and l0_price, l1_desc and so on.

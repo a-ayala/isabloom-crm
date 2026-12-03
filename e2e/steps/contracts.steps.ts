@@ -19,7 +19,7 @@ When("I try to pause the contract from {string} to {string}", async ({ page, wor
 
 When("I remove the pause", async ({ page, world }) => {
   await openJob(page, world);
-  const pause = page.locator("li").filter({ has: page.locator('input[name="intent"][value="unpause"]') });
+  const pause = page.locator("li").filter({ has: page.locator('form[data-form="unpause"]') });
   await submit(page, pause.getByRole("button", { name: "Remove" }));
 });
 
@@ -50,7 +50,7 @@ When("I put the visit on {string} back on its usual date", async ({ page, world 
 /** The button for a visit in the job's list of visits, which skips it or brings it back. */
 const visitButton = (page: Page, date: string) =>
   page
-    .locator('form:has(input[name="intent"][value="skip"])')
+    .locator('form[data-form="skip"]')
     .filter({ has: page.locator(`input[name="date"][value="${date}"]`) })
     .getByRole("button");
 

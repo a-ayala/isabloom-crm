@@ -6,10 +6,11 @@ import Empty from "@/components/app/Empty.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import { quoteTotal, type WorkKind } from "@/core";
-import { loadAll } from "@/lib/data";
+import { loadBook } from "@/app";
+import { store } from "@/lib/store";
 import { longDate, money } from "@/lib/format";
 
-const book = await loadAll();
+const book = await loadBook(store());
 const clientName = (id: string | undefined) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
 // Proposals price Weddings; Quotes price everything else. Both are listed newest first.
 const rows = [

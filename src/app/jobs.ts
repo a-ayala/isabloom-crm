@@ -1,6 +1,21 @@
-import { checkArchive, checkContractJob, checkPriceTyped, defaultTitle, initialStage, markLost, moveStage, refuse, reopen, type IsoDate, type JobType, type LostReason } from "@/core";
+import {
+  checkArchive,
+  checkContractJob,
+  checkPriceTyped,
+  defaultTitle,
+  deliveryTime,
+  initialStage,
+  jobActions,
+  markLost,
+  moveStage,
+  refuse,
+  reopen,
+  type IsoDate,
+  type JobType,
+  type LostReason,
+} from "@/core";
 import { findClient, findContract, findJob } from "./find";
-import { newId, type NewRow, type Store } from "./store";
+import { newId, type Change, type NewRow, type Store } from "./store";
 import { venueFor } from "./venues";
 
 /** Fields a page can write. The Venue is given by name and found or added; a blank title gets the default. */
@@ -23,16 +38,46 @@ export async function createJob(store: Store, values: JobValues) {
   return { id };
 }
 
-export async function updateJob(store: Store, id: string, values: Partial<Omit<JobValues, "type" | "clientId" | "contractId">>) {
+type JobEdit = Partial<Omit<JobValues, "type" | "clientId" | "contractId">>;
+
+/** The changes that edit a Job, checked against the rules. */
+async function jobEdit(store: Store, id: string, values: JobEdit): Promise<Change[]> {
   const { venue, title, ...rest } = values;
   const job = await findJob(store, id);
   if (rest.valuePence !== undefined) checkPriceTyped(job);
   if (title !== undefined && !title?.trim()) refuse("Give the job a title.");
   const { venueId, changes } = await venueFor(store, venue);
-  await store.commit([
+  return [
     ...changes,
     { update: "jobs", where: { id }, set: { ...rest, ...(venueId !== undefined ? { venueId } : {}), ...(title ? { title: title.trim() } : {}) } },
-  ]);
+  ];
+}
+
+export async function updateJob(store: Store, id: string, values: JobEdit) {
+  await store.commit(await jobEdit(store, id, values));
+}
+
+/** What a Job's page posts as its Details. The day's delivery time is as typed, like 14:30. */
+export type JobDetails = {
+  title: string;
+  date: IsoDate;
+  venue: string | null;
+  budgetPence: number | null;
+  notes: string | null;
+  valuePence: number | null;
+  day: { deliveryTime: string; onSiteContact: string | null; access: string | null; hireItems: string | null; freelancers: string | null; notes: string | null };
+};
+
+/**
+ * Save a Job's Details from its page: the enquiry, the value where its kind lets it be typed,
+ * and the day where its kind has one. All of it is saved, or none.
+ */
+export async function saveJobDetails(store: Store, id: string, details: JobDetails) {
+  const { valuePence, day, ...enquiry } = details;
+  const can = jobActions(await findJob(store, id));
+  const changes = await jobEdit(store, id, { ...enquiry, ...(can.priceTyped ? { valuePence } : {}) });
+  const plan: Change[] = can.takesDay ? [{ upsert: "dayPlans", row: { jobId: id, ...day, deliveryTime: deliveryTime(day.deliveryTime) }, on: "jobId" }] : [];
+  await store.commit([...changes, ...plan]);
 }
 
 export async function setStage(store: Store, id: string, stage: string, today: IsoDate) {
