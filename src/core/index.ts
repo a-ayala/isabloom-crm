@@ -84,6 +84,7 @@ export {
   inInvoiceView,
   INVOICE_VIEWS,
   liveTotalPence,
+  nextInvoiceNumber,
   type InvoiceState,
   type InvoiceStatusChange,
   type InvoiceStatusTarget,
