@@ -1,4 +1,4 @@
-import { expect, Given, openJob, submit, Then, When } from "./fixtures";
+import { expect, Given, openJob, submit, Then, trySubmit, When } from "./fixtures";
 
 Given("the studio book is empty", async ({ page }) => {
   await page.goto("/settings");
@@ -129,10 +129,18 @@ Then("the job's {string} is {string}", async ({ page, world }, label: string, va
   await expect(page.locator(`[data-stat="${label}"]`)).toContainText(value);
 });
 
-When("I save the day plan with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
+async function fillDayPlan(page: import("@playwright/test").Page, world: Parameters<typeof openJob>[1], table: import("playwright-bdd").DataTable) {
   await openJob(page, world);
   for (const row of table.hashes()) await page.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
-  await submit(page, page.getByRole("button", { name: "Save day plan" }));
+  return page.getByRole("button", { name: "Save day plan" });
+}
+
+When("I save the day plan with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
+  await submit(page, await fillDayPlan(page, world, table));
+});
+
+When("I try to save the day plan with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
+  await trySubmit(page, await fillDayPlan(page, world, table));
 });
 
 Then("the day plan shows {string} for {string}", async ({ page }, value: string, field: string) => {

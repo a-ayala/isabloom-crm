@@ -15,6 +15,8 @@ export const clients = sqliteTable("clients", {
   email: text("email"),
   phone: text("phone"),
   notes: text("notes"),
+  // Set when the Client is archived: they and all their Jobs are left out of every list and total.
+  archivedOn: text("archived_on"),
   createdAt: createdAt(),
 });
 
@@ -56,6 +58,8 @@ export const jobs = sqliteTable(
     everyDays: integer("every_days"),
     perVisitPence: integer("per_visit_pence"),
     billing: text("billing", { enum: ["monthly", "per_visit"] }),
+    // Set when the Job is archived: it and its Proposal, Invoices and plans are left out of every list and total.
+    archivedOn: text("archived_on"),
     createdAt: createdAt(),
   },
   (t) => [index("jobs_client_idx").on(t.clientId), index("jobs_type_idx").on(t.type)],
@@ -81,11 +85,12 @@ export const visitMoves = sqliteTable(
   (t) => [primaryKey({ columns: [t.jobId, t.from] })],
 );
 
-// The plan for a Wedding or Event day. One per Job; free text, as every day differs.
+// The plan for a Wedding or Event day. One per Job. Times are HH:MM; the rest is free text, as every day differs.
 export const dayPlans = sqliteTable("day_plans", {
   jobId: text("job_id").primaryKey().references(() => jobs.id, { onDelete: "cascade" }),
   deliveryTime: text("delivery_time"),
   setupTime: text("setup_time"),
+  setupUntil: text("setup_until"),
   breakdownTime: text("breakdown_time"),
   onSiteContact: text("on_site_contact"),
   access: text("access"),

@@ -3,7 +3,7 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import { Button } from "@/components/ui/button";
-import { getSettings, saveSettings } from "@/lib/data";
+import { getSettings, loadAll, restoreClient, restoreJob, saveSettings } from "@/lib/data";
 import { clearAll, loadSampleData } from "@/lib/seed";
 import { str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
@@ -29,6 +29,14 @@ const res = await handlePost(Astro, async (f) => {
     const { snapshots } = await gatherInsights(today());
     return { notice: `Insights gathered for ${snapshots} booked wedding${snapshots === 1 ? "" : "s"}.` };
   }
+  if (intent === "restore-client") {
+    await restoreClient(str(f, "id"));
+    return { notice: "Client restored, with their jobs." };
+  }
+  if (intent === "restore-job") {
+    await restoreJob(str(f, "id"));
+    return { notice: "Job restored." };
+  }
   if (!sampleData) fail("Sample data can only be loaded or wiped on the preview site.");
   if (str(f, "confirm") !== "yes") fail("Tick the box to confirm. This replaces every record.");
   if (intent === "sample") {
@@ -45,6 +53,8 @@ if (res) return res;
 
 const s = await getSettings();
 const insights = await insightsSummary();
+const { archived, clients } = await loadAll();
+const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? "";
 ---
 <AppLayout title="Settings">
   <PageHeader title="Settings" subtitle={sampleData ? "Business details, connections, insights and sample data." : "Business details, connections and insights."} />
@@ -76,6 +86,26 @@ const insights = await insightsSummary();
         <p class="text-sm text-muted-foreground mb-3">Every Monday morning the app records facts about each booked wedding, such as the budget against what was proposed. They'll be turned into insights later.</p>
         <p class="text-sm mb-4" data-insights>{insights.snapshots === 0 ? "Nothing gathered yet." : `${insights.snapshots} snapshot${insights.snapshots === 1 ? "" : "s"} of ${insights.weddings} wedding${insights.weddings === 1 ? "" : "s"}, last on ${longDate(insights.lastTakenOn)}.`}</p>
         <form method="post"><input type="hidden" name="intent" value="insights" /><Button type="submit" variant="outline">Gather now</Button></form>
+      </Panel>
+
+      <Panel title="Archived">
+        <div id="archived"></div>
+        {archived.clients.length + archived.jobs.length === 0 ? <p class="text-sm text-muted-foreground">Nothing archived.</p> : (
+          <ul class="divide-y divide-border text-sm" data-archived>
+            {archived.clients.map((c) => (
+              <li class="flex items-center justify-between gap-3 py-2.5">
+                <span><span class="font-medium">{c.name}</span><br /><span class="text-muted-foreground">Client and their jobs, archived {longDate(c.archivedOn)}</span></span>
+                <form method="post"><input type="hidden" name="intent" value="restore-client" /><input type="hidden" name="id" value={c.id} /><Button type="submit" size="sm" variant="outline">Restore</Button></form>
+              </li>
+            ))}
+            {archived.jobs.map((j) => (
+              <li class="flex items-center justify-between gap-3 py-2.5">
+                <span><span class="font-medium">{j.title}</span><br /><span class="text-muted-foreground">{clientName(j.clientId)}, archived {longDate(j.archivedOn)}</span></span>
+                <form method="post"><input type="hidden" name="intent" value="restore-job" /><input type="hidden" name="id" value={j.id} /><Button type="submit" size="sm" variant="outline">Restore</Button></form>
+              </li>
+            ))}
+          </ul>
+        )}
       </Panel>
 
       {sampleData && (

@@ -31,6 +31,18 @@ When(
   },
 );
 
+When(
+  "I add a(n) {string} consultation {string} on the job page on {string} at {string}",
+  async ({ page, world }, mode: string, title: string, date: string, time: string) => {
+    await openJob(page, world);
+    await page.locator("#c-mode").selectOption({ label: mode });
+    await page.locator("#c-date").fill(date);
+    await page.locator("#c-time").fill(time);
+    await page.locator("#c-title").fill(title);
+    await submit(page, page.getByRole("button", { name: "Add consultation" }));
+  },
+);
+
 Then("the job lists the consultation {string} held by {string}", async ({ page, world }, title: string, mode: string) => {
   await openJob(page, world);
   const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Consultations" }) });

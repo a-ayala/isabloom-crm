@@ -139,7 +139,7 @@ export async function loadSampleData(today: IsoDate) {
     ...chunks(proposals, 10).map((r) => d.insert(t.proposals).values(r)),
     ...chunks(consultations, 10).map((r) => d.insert(t.consultations).values(r)),
     d.insert(t.dayPlans).values({
-      jobId: j.hart, deliveryTime: "08:00", setupTime: "08:30 to 11:30", breakdownTime: "23:30",
+      jobId: j.hart, deliveryTime: "08:00", setupTime: "08:30", setupUntil: "11:30", breakdownTime: "23:30",
       onSiteContact: "Mel, venue coordinator", access: "Side gate on Church Lane; van can park by the barn",
       hireItems: "Arch frame, 12 gold candlesticks, 6 bud vases", freelancers: "Jo helping with set-up, 08:00 to 12:00",
     }),
