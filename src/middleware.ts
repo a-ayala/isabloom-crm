@@ -23,9 +23,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Local development only: `import.meta.env.DEV` is false in every production build.
   const devEmail = import.meta.env.DEV ? vars["ACCESS_DEV_BYPASS_EMAIL"] : undefined;
-  // AUTH_MODE=open turns sign-in off entirely, for early testing with test data only.
-  // For now it works on live and staging alike; with it unset, the Access check is on.
-  const open = isOpenMode({ authMode: vars["AUTH_MODE"] });
+  // AUTH_MODE=open turns sign-in off, on staging only (test data). Live always checks Access.
+  const open = isOpenMode({ authMode: vars["AUTH_MODE"], environment: vars["ENVIRONMENT"] });
   const identity = devEmail
     ? { email: devEmail }
     : open

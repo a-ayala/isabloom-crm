@@ -1,6 +1,7 @@
 import { ActionError, defineAction } from "astro:actions";
 import type { z } from "astro/zod";
 import { Refusal, refuse } from "@/core";
+import { faultSummary } from "@/lib/fault";
 
 /** What the Florist is told when something other than a rule's refusal goes wrong. */
 export const FAULT_MESSAGE = "Something went wrong. Nothing was saved.";
@@ -17,7 +18,7 @@ export async function refusals<T>(run: () => Promise<T>): Promise<T> {
     return await run();
   } catch (e) {
     if (e instanceof Refusal) throw new ActionError({ code: "BAD_REQUEST", message: e.message });
-    console.error(e);
+    console.error(faultSummary(e));
     throw new ActionError({ code: "INTERNAL_SERVER_ERROR", message: FAULT_MESSAGE });
   }
 }

@@ -1,4 +1,5 @@
 ---
+import { banners } from "@/lib/banner";
 import "@/styles/global.css";
 import { Menu, Plus } from "lucide-react";
 
@@ -19,8 +20,7 @@ const nav = [
 const path = Astro.url.pathname;
 const studio = path === "/" || path.startsWith("/folders/") || path.startsWith("/couples") || path.startsWith("/notes/") || path.startsWith("/proposals/") || path === "/new";
 const active = (href: string) => (href === "/" ? studio : path === href || path.startsWith(`${href}/`));
-const notice = Astro.url.searchParams.get("notice");
-const error = Astro.url.searchParams.get("error");
+const { notice, error } = banners(Astro.url, Astro.request.headers.get("referer"));
 ---
 <!doctype html>
 <html lang="en-GB">

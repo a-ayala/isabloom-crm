@@ -61,11 +61,11 @@ export function createAccessVerifier(config: AccessConfig) {
 }
 
 /**
- * Whether AUTH_MODE=open turns sign-in off. For now it is honoured on live and staging alike,
- * while both hold test data; restricting it to staging is to be revisited before real data.
+ * Whether AUTH_MODE=open turns sign-in off. Only staging honours it, as it only ever holds test
+ * data: on live (or with ENVIRONMENT unset) the Access check always runs.
  */
-export function isOpenMode(env: { authMode: string | undefined }): boolean {
-  return env.authMode === "open";
+export function isOpenMode(env: { authMode: string | undefined; environment: string | undefined }): boolean {
+  return env.authMode === "open" && env.environment === "staging";
 }
 
 /**
