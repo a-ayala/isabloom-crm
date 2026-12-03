@@ -15,5 +15,10 @@ export default defineConfig({
   integrations: [react()],
   // Cloudflare Access handles sign-in, so Astro sessions (and their KV binding) are not needed.
   session: false,
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    // Icons render on the server through React. Bundling lucide-react with React up front stops a
+    // cold dev server finding it mid-request and loading a second copy of React (an "invalid hook call").
+    ssr: { optimizeDeps: { include: ["lucide-react"] } },
+  },
 });
