@@ -1,0 +1,31 @@
+---
+import VenueField from "@/components/app/VenueField.astro";
+import type { Enquiry, Venue } from "@/app";
+import { SOURCES } from "@/core";
+import { SOURCE_LABEL } from "@/lib/format";
+
+/** The fields of an Enquiry. Only the name is needed. */
+interface Props {
+  enquiry?: Enquiry | undefined;
+  venues: readonly Venue[];
+}
+const { enquiry: e, venues } = Astro.props;
+const pounds = (p: number | null | undefined) => (p != null ? (p / 100).toFixed(2) : "");
+---
+<div class="grid gap-3 @md:grid-cols-2">
+  <div class="col-span-full"><label class="label" for="e-name">Name</label><input class="field" id="e-name" name="name" required value={e?.name ?? ""} placeholder="e.g. Sophie & James Hart" /></div>
+  <div><label class="label" for="e-email">Email</label><input class="field" id="e-email" name="email" type="email" value={e?.email ?? ""} /></div>
+  <div><label class="label" for="e-phone">Phone</label><input class="field" id="e-phone" name="phone" type="tel" value={e?.phone ?? ""} /></div>
+  <div><label class="label" for="e-date">Wedding date</label><input class="field" id="e-date" name="date" type="date" value={e?.date ?? ""} /></div>
+  <div><label class="label" for="e-roughDate">Or roughly</label><input class="field" id="e-roughDate" name="roughDate" value={e?.roughDate ?? ""} placeholder="e.g. summer 2028" /></div>
+  <VenueField id="e-venue" venues={venues} value={e?.venue ?? null} />
+  <div>
+    <label class="label" for="e-source">Came from</label>
+    <select class="field" id="e-source" name="source">
+      <option value="">Not sure</option>
+      {SOURCES.map((s) => <option value={s} selected={e?.source === s}>{SOURCE_LABEL[s]}</option>)}
+    </select>
+  </div>
+  <div><label class="label" for="e-budget">Budget (£)</label><input class="field" id="e-budget" name="budget" inputmode="decimal" value={pounds(e?.budgetPence)} placeholder="If they mentioned one" /></div>
+  <div class="col-span-full"><label class="label" for="e-notes">Notes</label><textarea class="field" id="e-notes" name="notes" rows="3" data-rich placeholder="Paste their message, or what they asked for">{e?.notes ?? ""}</textarea></div>
+</div>

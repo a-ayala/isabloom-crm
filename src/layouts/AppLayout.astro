@@ -1,14 +1,6 @@
 ---
 import "@/styles/global.css";
-import {
-  LayoutDashboard,
-  BriefcaseBusiness,
-  Users,
-  ReceiptText,
-  FileText,
-  CalendarDays,
-  Settings,
-} from "lucide-react";
+import { LayoutDashboard, Inbox, Heart, Users, ReceiptText, CalendarDays, Settings, Archive, Menu } from "lucide-react";
 
 interface Props {
   title: string;
@@ -16,15 +8,19 @@ interface Props {
 const { title } = Astro.props;
 const nav = [
   { href: "/", label: "Dashboard", Icon: LayoutDashboard },
-  { href: "/clients", label: "Clients", Icon: Users },
-  { href: "/jobs", label: "Jobs", Icon: BriefcaseBusiness },
-  { href: "/proposals", label: "Proposals", Icon: FileText },
+  { href: "/enquiries", label: "Enquiries", Icon: Inbox },
+  { href: "/weddings", label: "Weddings", Icon: Heart },
   { href: "/invoices", label: "Invoices", Icon: ReceiptText },
   { href: "/calendar", label: "Calendar", Icon: CalendarDays },
+  { href: "/clients", label: "Clients", Icon: Users },
   { href: "/settings", label: "Settings", Icon: Settings },
+  { href: "/archive", label: "Archive", Icon: Archive },
 ];
 const path = Astro.url.pathname;
-const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+const active = (href: string) =>
+  href === "/" ? path === "/"
+  : href === "/weddings" ? path.startsWith("/weddings") || path.startsWith("/proposals/")
+  : path === href || path.startsWith(`${href}/`);
 const notice = Astro.url.searchParams.get("notice");
 const error = Astro.url.searchParams.get("error");
 ---
@@ -48,12 +44,16 @@ const error = Astro.url.searchParams.get("error");
       </div>
     )}
     <div class="md:flex min-h-screen">
-      <aside class="bg-sidebar md:border-r md:border-sidebar-border text-sidebar-foreground md:w-60 md:shrink-0 md:min-h-screen md:sticky md:top-0 md:h-screen">
-        <a href="/" class="flex flex-col gap-1 px-5 pt-5 pb-3 md:pt-7 md:pb-6">
-          <img src="/brand/isabloom-logo.svg" alt="Isabloom" width="176" height="80" class="h-12 md:h-16 w-auto self-start" />
-          <span class="font-display italic text-sm text-muted-foreground">studio book</span>
-        </a>
-        <nav aria-label="Main" class="flex md:flex-col gap-1 px-3 pb-3 overflow-x-auto">
+      <aside class="sticky top-0 z-30 border-b border-sidebar-border bg-sidebar text-sidebar-foreground md:border-b-0 md:border-r md:w-60 md:shrink-0 md:min-h-screen md:h-screen md:overflow-y-auto">
+        <div class="grid grid-cols-[2.75rem_1fr_2.75rem] items-center px-2 py-1.5 md:flex md:justify-center md:px-5 md:pt-7 md:pb-6">
+          <button type="button" class="inline-flex size-11 items-center justify-center rounded-lg hover:bg-sidebar-accent md:hidden" aria-label="Menu" aria-controls="main-nav" aria-expanded="false" data-menu-button>
+            <Menu className="size-5" aria-hidden="true" />
+          </button>
+          <a href="/" class="flex justify-center">
+            <img src="/brand/isabloom-logo.svg" alt="Isabloom" width="176" height="80" class="h-10 md:h-16 w-auto" />
+          </a>
+        </div>
+        <nav id="main-nav" aria-label="Main" class="hidden max-h-[calc(100dvh-3.5rem)] flex-col gap-1 overflow-y-auto px-3 pb-3 md:flex md:max-h-none" data-menu>
           {nav.map(({ href, label, Icon }) => (
             <a
               href={href}
@@ -71,13 +71,56 @@ const error = Astro.url.searchParams.get("error");
           ))}
         </nav>
       </aside>
-      <main class="flex-1 min-w-0 px-4 py-6 md:px-10 md:py-10">
+      <main class="flex-1 min-w-0 px-3 py-5 sm:px-4 md:px-10 md:py-10">
         <div class="mx-auto max-w-6xl">
-          {notice && <p role="status" class="mb-6 rounded-lg border border-kind-contract/30 bg-secondary px-4 py-3 text-sm">{notice}</p>}
+          {notice && <p role="status" class="mb-6 rounded-lg border border-brand/30 bg-secondary px-4 py-3 text-sm">{notice}</p>}
           {error && <p role="alert" class="mb-6 rounded-lg border border-destructive/30 bg-accent px-4 py-3 text-sm text-destructive">{error}</p>}
           <slot />
         </div>
       </main>
     </div>
+    <script is:inline>
+      // Sections fold on a phone. Ones marked mobile-closed start folded there; any section
+      // the Florist opens or folds stays that way for the visit, and a link to one opens it.
+      (() => {
+        const key = (d) => `panel:${location.pathname}:${d.dataset.panel}`;
+        const phone = matchMedia("(max-width: 767px)").matches;
+        document.querySelectorAll("details[data-panel]").forEach((d) => {
+          const kept = sessionStorage.getItem(key(d));
+          if (kept) d.open = kept === "open";
+          else if (phone && d.hasAttribute("data-mobile-closed")) d.open = false;
+          d.addEventListener("toggle", () => sessionStorage.setItem(key(d), d.open ? "open" : "closed"));
+        });
+        const target = location.hash && document.getElementById(location.hash.slice(1));
+        target?.querySelector("details[data-panel]")?.setAttribute("open", "");
+      })();
+    </script>
+    <script>
+      // The menu opens under the logo on a phone.
+      const button = document.querySelector<HTMLElement>("[data-menu-button]")!;
+      const menu = document.querySelector<HTMLElement>("[data-menu]")!;
+      button.addEventListener("click", () => {
+        const open = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(open));
+        menu.classList.toggle("hidden", !open);
+        menu.classList.toggle("flex", open);
+      });
+
+      // Notes and descriptions get the rich text editor, loaded only on pages that have them.
+      if (document.querySelector("textarea[data-rich], template")) import("@/scripts/rich-text");
+
+      // Text areas grow with their content. Browsers with CSS field-sizing do this already.
+      if (!CSS.supports("field-sizing", "content")) {
+        const fit = (el: HTMLElement) => {
+          el.style.height = "auto";
+          el.style.height = `${el.scrollHeight + 2}px`;
+        };
+        document.querySelectorAll<HTMLElement>("textarea.field").forEach(fit);
+        document.addEventListener("input", (e) => {
+          const el = e.target as HTMLElement;
+          if (el.tagName === "TEXTAREA" && el.classList.contains("field")) fit(el);
+        });
+      }
+    </script>
   </body>
 </html>

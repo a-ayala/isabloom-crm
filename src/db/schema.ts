@@ -1,24 +1,29 @@
 import { sql } from "drizzle-orm";
-import type { ProposalFee, ProposalSection } from "@/core";
-import { integer, sqliteTable, text, primaryKey, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { CustomDetail, LostReason, MeetingFormat, MeetingPurpose, ProposalFee, ProposalSection, Source, Stage } from "@/core";
+import { integer, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Money is stored as whole pence. Dates are ISO strings: YYYY-MM-DD for calendar dates,
-// full ISO timestamps for moments.
+// full ISO timestamps for moments. Times of day are HH:MM.
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
 const createdAt = () => text("created_at").notNull().default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`);
+const lostReason = () => text("lost_reason").$type<LostReason>();
 
+// The couple a Wedding is for, as one record.
 export const clients = sqliteTable("clients", {
   id: id(),
   name: text("name").notNull(),
-  kind: text("kind", { enum: ["individual", "couple", "business"] }).notNull(),
   email: text("email"),
   phone: text("phone"),
+  // Who is paying, when it isn't the couple, such as "Bride's parents".
+  payer: text("payer"),
   notes: text("notes"),
+  // Set when the Client is archived: they and their Weddings leave every list.
+  archivedOn: text("archived_on"),
   createdAt: createdAt(),
 });
 
-// A Venue or site the Florist works at. Typed once, then offered as the Florist types it again.
+// A Venue the Florist works at. Typed once, then offered as the Florist types it again.
 export const venues = sqliteTable(
   "venues",
   {
@@ -31,137 +36,140 @@ export const venues = sqliteTable(
   (t) => [uniqueIndex("venues_key_idx").on(t.key)],
 );
 
-export const jobs = sqliteTable(
-  "jobs",
+// A loose note that someone asked about a wedding, before there is a Client.
+export const enquiries = sqliteTable(
+  "enquiries",
   {
     id: id(),
-    clientId: text("client_id").notNull().references(() => clients.id),
-    type: text("type", { enum: ["wedding", "contract", "event", "order"] }).notNull(),
-    title: text("title").notNull(),
-    venueId: text("venue_id").references(() => venues.id),
-    // What the Client said they want to spend, in pence. Compared with the Proposal by Insights.
-    budgetPence: integer("budget_pence"),
-    // Free notes about the Job, such as when to arrive.
-    notes: text("notes"),
-    // Null for job types without a pipeline (one-off orders). A Lost Job keeps the Stage it was lost at.
-    stage: text("stage"),
-    lostReason: text("lost_reason", { enum: ["budget", "date_taken", "went_elsewhere", "no_reply", "other"] }),
-    lostOn: text("lost_on"),
-    // Weddings, events and one-off orders.
+    name: text("name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    // An exact date, or a rough one in words ("summer 2028"), or neither.
     date: text("date"),
-    valuePence: integer("value_pence"),
-    // Contracts.
-    startDate: text("start_date"),
-    endDate: text("end_date"),
-    everyDays: integer("every_days"),
-    perVisitPence: integer("per_visit_pence"),
-    billing: text("billing", { enum: ["monthly", "per_visit"] }),
+    roughDate: text("rough_date"),
+    venueId: text("venue_id").references(() => venues.id),
+    source: text("source").$type<Source>(),
+    budgetPence: integer("budget_pence"),
+    notes: text("notes"),
+    // Set when converted: the Wedding it became.
+    weddingId: text("wedding_id"),
+    // Set when closed without converting.
+    closedOn: text("closed_on"),
+    lostReason: lostReason(),
+    lostNote: text("lost_note"),
     createdAt: createdAt(),
   },
-  (t) => [index("jobs_client_idx").on(t.clientId), index("jobs_type_idx").on(t.type)],
+  (t) => [index("enquiries_wedding_idx").on(t.weddingId)],
 );
 
-export const skippedVisits = sqliteTable(
-  "skipped_visits",
-  {
-    jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
-    date: text("date").notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.jobId, t.date] })],
-);
-
-// A Contract Visit moved off its scheduled date. It is still invoiced, in the month it moved to.
-export const visitMoves = sqliteTable(
-  "visit_moves",
-  {
-    jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
-    from: text("from_date").notNull(),
-    to: text("to_date").notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.jobId, t.from] })],
-);
-
-// The plan for a Wedding or Event day. One per Job; free text, as every day differs.
-export const dayPlans = sqliteTable("day_plans", {
-  jobId: text("job_id").primaryKey().references(() => jobs.id, { onDelete: "cascade" }),
-  deliveryTime: text("delivery_time"),
-  setupTime: text("setup_time"),
-  breakdownTime: text("breakdown_time"),
-  onSiteContact: text("on_site_contact"),
-  access: text("access"),
-  hireItems: text("hire_items"),
-  freelancers: text("freelancers"),
-  notes: text("notes"),
-});
-
-// A Contract on hold. No end date means paused until further notice.
-export const contractPauses = sqliteTable(
-  "contract_pauses",
+export const weddings = sqliteTable(
+  "weddings",
   {
     id: id(),
-    jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
-    from: text("from_date").notNull(),
-    to: text("to_date"),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => clients.id),
+    enquiryId: text("enquiry_id"),
+    title: text("title").notNull(),
+    date: text("date"),
+    roughDate: text("rough_date"),
+    venueId: text("venue_id").references(() => venues.id),
+    budgetPence: integer("budget_pence"),
+    notes: text("notes"),
+    stage: text("stage").$type<Stage>().notNull().default("consultation"),
+    // A Lost Wedding keeps the Stage it was lost at.
+    lostOn: text("lost_on"),
+    lostReason: lostReason(),
+    lostNote: text("lost_note"),
+    // Day details.
+    ceremonyTime: text("ceremony_time"),
+    arrivalTime: text("arrival_time"),
+    takedown: text("takedown"),
+    venueContact: text("venue_contact"),
+    dayNotes: text("day_notes"),
+    customDetails: text("custom_details", { mode: "json" }).$type<CustomDetail[]>().notNull().default([]),
+    archivedOn: text("archived_on"),
+    createdAt: createdAt(),
   },
-  (t) => [index("contract_pauses_job_idx").on(t.jobId)],
+  (t) => [index("weddings_client_idx").on(t.clientId)],
 );
 
+// A dated conversation with the couple about their Wedding.
+export const meetings = sqliteTable(
+  "meetings",
+  {
+    id: id(),
+    weddingId: text("wedding_id")
+      .notNull()
+      .references(() => weddings.id, { onDelete: "cascade" }),
+    purpose: text("purpose").$type<MeetingPurpose>().notNull(),
+    format: text("format").$type<MeetingFormat>().notNull(),
+    date: text("date").notNull(),
+    time: text("time"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("meetings_wedding_idx").on(t.weddingId)],
+);
+
+// A Wedding's one Proposal, a living document: the unique index stops a double click making two.
+export const proposals = sqliteTable(
+  "proposals",
+  {
+    id: id(),
+    weddingId: text("wedding_id")
+      .notNull()
+      .references(() => weddings.id, { onDelete: "cascade" }),
+    // The day the Florist last sent it to the couple.
+    sentOn: text("sent_on"),
+    canvaUrl: text("canva_url"),
+    // Headline, taken from the Wedding when the Proposal is started.
+    names: text("names"),
+    date: text("date"),
+    venue: text("venue"),
+    sections: text("sections", { mode: "json" }).$type<ProposalSection[]>().notNull().default([]),
+    fees: text("fees", { mode: "json" }).$type<ProposalFee[]>().notNull().default([]),
+    depositPercent: integer("deposit_percent").notNull().default(10),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("proposals_wedding_idx").on(t.weddingId)],
+);
+
+// A request for payment, labelled with the Wedding it is for so money figures need nothing else.
 export const invoices = sqliteTable(
   "invoices",
   {
     id: id(),
     number: text("number").notNull().unique(),
-    jobId: text("job_id").notNull().references(() => jobs.id),
-    kind: text("kind", { enum: ["deposit", "final", "monthly", "visit", "one_off"] }).notNull(),
+    weddingId: text("wedding_id")
+      .notNull()
+      .references(() => weddings.id),
+    label: text("label").notNull(),
+    kind: text("kind", { enum: ["deposit", "final", "extra"] }).notNull(),
     description: text("description").notNull(),
     amountPence: integer("amount_pence").notNull(),
     status: text("status", { enum: ["draft", "sent", "paid", "void"] }).notNull().default("draft"),
     issuedOn: text("issued_on"),
     dueOn: text("due_on"),
     paidAt: text("paid_at"),
-    // Contract billing: the month (YYYY-MM) or the visit date this invoice covers.
-    period: text("period"),
-    visitDate: text("visit_date"),
+    // From the payments port when the Invoice is sent.
     stripeInvoiceId: text("stripe_invoice_id"),
+    stripeUrl: text("stripe_url"),
     createdAt: createdAt(),
   },
-  (t) => [index("invoices_job_idx").on(t.jobId), index("invoices_status_idx").on(t.status)],
+  (t) => [index("invoices_wedding_idx").on(t.weddingId), index("invoices_status_idx").on(t.status)],
 );
 
-// A Job has one Proposal, revised in place: the unique index stops a double click making two.
-export const proposals = sqliteTable(
-  "proposals",
-  {
-    id: id(),
-    jobId: text("job_id").notNull().references(() => jobs.id),
-    status: text("status", { enum: ["draft", "generated", "sent", "accepted", "declined"] }).notNull().default("draft"),
-    sentOn: text("sent_on"),
-    canvaUrl: text("canva_url"),
-    // Headline, captured from the Job when the Proposal is started.
-    names: text("names"),
-    date: text("date"),
-    venue: text("venue"),
-    // Custom sections, each with optional priced options. Rows from the first version hold
-    // fixed text sections ({ palette: "…" }); read them with readSections().
-    sections: text("sections", { mode: "json" }).$type<ProposalSection[] | Record<string, string>>().notNull().default([]),
-    fees: text("fees", { mode: "json" }).$type<ProposalFee[]>().notNull().default([]),
-    depositPercent: integer("deposit_percent").notNull().default(10),
-    createdAt: createdAt(),
-  },
-  (t) => [uniqueIndex("proposals_job_idx").on(t.jobId)],
-);
-
-export const consultations = sqliteTable("consultations", {
+// Each answer to a "Move to …?" prompt, so prompts the Florist always accepts can become rules.
+export const stagePrompts = sqliteTable("stage_prompts", {
   id: id(),
-  clientId: text("client_id").notNull().references(() => clients.id),
-  jobId: text("job_id").references(() => jobs.id),
-  mode: text("mode", { enum: ["in_person", "video", "email"] }).notNull().default("video"),
-  // Null for a Consultation held over email.
-  date: text("date"),
-  time: text("time"),
-  title: text("title").notNull(),
-  notes: text("notes"),
-  createdAt: createdAt(),
+  weddingId: text("wedding_id")
+    .notNull()
+    .references(() => weddings.id, { onDelete: "cascade" }),
+  after: text("after").notNull(),
+  suggested: text("suggested").$type<Stage>().notNull(),
+  accepted: integer("accepted", { mode: "boolean" }).notNull(),
+  answeredAt: createdAt(),
 });
 
 export const settings = sqliteTable("settings", {
@@ -169,19 +177,28 @@ export const settings = sqliteTable("settings", {
   value: text("value").notNull(),
 });
 
-// Insights context: facts gathered about Jobs on a schedule, kept as JSON for later analysis.
+// Days the Florist has blocked out, such as a holiday.
+export const timeOff = sqliteTable("time_off", {
+  id: id(),
+  from: text("from_date").notNull(),
+  to: text("to_date").notNull(),
+  note: text("note"),
+  createdAt: createdAt(),
+});
+
+// Insights context: facts gathered about booked Weddings, kept as JSON for later analysis.
 // It reads the rest of the book but nothing else reads or writes these rows.
 export const insightSnapshots = sqliteTable(
   "insight_snapshots",
   {
     id: id(),
     kind: text("kind", { enum: ["booked_wedding"] }).notNull(),
-    jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
-    // The day the facts were gathered (YYYY-MM-DD). One snapshot per Job, kind and day.
+    weddingId: text("wedding_id")
+      .notNull()
+      .references(() => weddings.id, { onDelete: "cascade" }),
     takenOn: text("taken_on").notNull(),
-    // Versioned facts, see src/insights. Shape: { version, ...facts }.
     data: text("data", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("insight_snapshots_job_kind_day_idx").on(t.jobId, t.kind, t.takenOn)],
+  (t) => [uniqueIndex("insight_snapshots_wedding_kind_day_idx").on(t.weddingId, t.kind, t.takenOn)],
 );

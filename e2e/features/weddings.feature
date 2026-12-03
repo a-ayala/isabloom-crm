@@ -1,69 +1,77 @@
-Feature: Weddings move through their pipeline
-  The Florist takes a wedding from first enquiry to the day itself. A wedding
-  can move back a stage, be lost from any open stage, and be reopened.
+Feature: I move each wedding through its stages myself
+  A wedding goes from consultation to proposal to booked to done. I set the
+  stage myself, in either direction. After a key action the app asks whether
+  to move the wedding on, and I can say not now. Lost is an outcome, not a
+  stage: a lost wedding keeps the stage it reached and can be reopened.
 
   Background:
     Given the studio book is empty
-    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens" worth "4,000"
+    And a wedding for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
 
-  Scenario: A new wedding starts as an enquiry
-    Then the job is at the "Enquiry" stage
-    And the "wedding" jobs filtered by "Enquiry" include "Ada Lovelace"
-    And the "wedding" jobs filtered by "Open" include "Ada Lovelace"
+  Scenario: A converted wedding starts at Consultation and is open
+    Then the wedding is at the "Consultation" stage
+    And the weddings filtered by "Consultation" include "Ada & Ben"
+    And the weddings filtered by "Open" include "Ada & Ben"
 
-  Scenario: A wedding that isn't booked is pencilled into the calendar
-    Then the calendar shows "Ada & Ben wedding (not booked)" on "2030-06-15"
+  Scenario: I can move a wedding to any stage, forwards or back
+    When I move the wedding to "Booked"
+    Then the wedding is at the "Booked" stage
+    When I move the wedding to "Proposal"
+    Then the wedding is at the "Proposal" stage
 
-  Scenario: Booking a wedding confirms the day and adds a pre-wedding check-in a month before
-    When I move the job to "Deposit taken & booked"
-    Then the calendar shows "Pre-wedding check-in: Ada & Ben wedding" on "2030-05-15"
-    And the calendar shows "Ada & Ben wedding" on "2030-06-15"
-    And the calendar doesn't show "not booked" on "2030-06-15"
-    And the calendar shows "Order flowers: Ada & Ben wedding" on "2030-06-12"
+  Scenario: A wedding I already have can be added at the stage it has reached
+    When I add a wedding I already have:
+      | field         | value      |
+      | Couple        | Cy & Di    |
+      | Date          | 2030-07-20 |
+      | Stage reached | Booked     |
+    Then the wedding is at the "Booked" stage
+    And the wedding shows "Cy & Di wedding"
+    And the weddings filtered by "Booked" include "Cy & Di"
 
-  Scenario: A proposal can go back to consultation to be refined
-    When I move the job to "Proposal"
-    And I move the job to "Consultation"
-    Then the job is at the "Consultation" stage
+  Scenario: Marking the proposal sent asks whether to move to Proposal
+    Given the wedding's proposal is started
+    When I mark the proposal sent
+    Then I'm asked "Move to Proposal?"
+    When I answer "Yes, move it"
+    Then the wedding is at the "Proposal" stage
 
-  Scenario: Losing a wedding records where and why, and it can be reopened
-    When I move the job to "Proposal"
-    And I mark the job lost because "Over budget"
-    Then the job shows "Lost at Proposal (over budget)"
-    And the "wedding" jobs filtered by "Lost" include "Ada Lovelace"
-    And the "wedding" jobs filtered by "Open" don't include "Ada Lovelace"
+  Scenario: Saying not now leaves the stage as it was
+    Given the wedding's proposal is started
+    When I mark the proposal sent
+    And I answer "Not now"
+    Then I'm not asked to move the wedding on
+    And the wedding is at the "Consultation" stage
+
+  Scenario: The app never suggests moving a wedding back
+    Given I move the wedding to "Booked"
+    And the wedding's proposal is started
+    When I mark the proposal sent
+    Then I'm not asked to move the wedding on
+
+  Scenario: Losing a wedding records why, and it can be reopened where it was
+    When I move the wedding to "Proposal"
+    And I mark the wedding lost because "Over budget"
+    Then the wedding shows "Lost at Proposal (over budget)"
+    And the weddings filtered by "Lost" include "Ada & Ben"
+    And the weddings filtered by "Open" don't include "Ada & Ben"
     And the calendar doesn't show "Ada & Ben wedding" on "2030-06-15"
-    When I reopen the job
-    Then the job is at the "Proposal" stage
+    When I reopen the wedding
+    Then the wedding is at the "Proposal" stage
 
   Scenario: A finished wedding can't be lost and leaves the open list
-    When I move the job to "Done"
-    Then I can't mark the job lost
-    And the job is at the "Done" stage
-    And the "wedding" jobs filtered by "Done" include "Ada Lovelace"
-    And the "wedding" jobs filtered by "Open" don't include "Ada Lovelace"
+    When I move the wedding to "Done"
+    Then I can't mark the wedding lost
+    And the weddings filtered by "Done" include "Ada & Ben"
+    And the weddings filtered by "Open" don't include "Ada & Ben"
 
-  Scenario: The client's budget and notes are kept on the job
-    When I save the job details with:
-      | field               | value                  |
-      | Client's budget (£) | 3,500                  |
-      | Notes               | Arrive 08:00, side gate |
-    Then the job's "Job value" is "Budget £3,500.00"
-    And the job's "Notes" field says "Arrive 08:00, side gate"
+  Scenario: The couple's budget and notes are kept on the wedding
+    When I save the wedding details with:
+      | field            | value                    |
+      | Their budget (£) | 3,500                    |
+      | Notes            | Loves peonies, no lilies |
+    Then the wedding's "Value" is "Budget £3,500.00"
+    And the wedding's "Notes" field says "Loves peonies, no lilies"
 
-  Scenario: A venue typed once is offered on the next job
-    Then a new job offers "Kew Gardens" as a venue
-    Given a wedding enquiry "Cy & Di wedding" for "Cy Young" on "2030-07-20" at "kew  gardens" worth "3,000"
-    Then a new job offers 1 venue
-    And the job shows "Kew Gardens"
-
-  Scenario: The day plan keeps times, access and freelancers
-    When I save the day plan with:
-      | field                   | value                          |
-      | Delivery                | 08:00                          |
-      | Set-up                  | 08:30 to 11:30                 |
-      | Freelancers             | Jo helping with set-up, 8 to 12 |
-      | Hire items out          | Arch frame, 6 bud vases        |
-    And I reload the page
-    Then the day plan shows "Jo helping with set-up, 8 to 12" for "Freelancers"
-    And the day plan shows "Arch frame, 6 bud vases" for "Hire items out"
+  Scenario: A wedding's value comes from its proposal, not typed in
+    Then the wedding's "Value" is "Set by the proposal"

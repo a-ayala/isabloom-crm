@@ -1,4 +1,4 @@
-import { jobState, LOST_REASONS, type EntryKind, type InvoiceState, type IsoDate, type JobType, type LostReason, type ProposalStatus } from "@/core";
+import { weddingState, type EntryKind, type InvoiceKind, type InvoiceState, type IsoDate, type LostReason, type MeetingFormat, type MeetingPurpose, type Source, type Stage } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -20,34 +20,62 @@ export const monthLabel = (ym: string) =>
   asDate(`${ym}-01`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 export const weekday = (d: IsoDate) => asDate(d).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
 
-export const TYPE_LABEL: Record<JobType, string> = {
+export const STAGE_LABEL: Record<Stage, string> = {
+  consultation: "Consultation",
+  proposal: "Proposal",
+  booked: "Booked",
+  done: "Done",
+};
+
+export const LOST_REASON_LABEL: Record<LostReason, string> = {
+  another_florist: "Went with another florist",
+  over_budget: "Over budget",
+  no_reply: "No reply",
+  date_not_available: "Date not available",
+  wedding_cancelled: "Wedding cancelled",
+  other: "Other",
+};
+
+export const SOURCE_LABEL: Record<Source, string> = {
+  website: "Website form",
+  instagram: "Instagram",
+  email: "Email",
+  referral: "Referral",
+  other: "Other",
+};
+
+export const PURPOSE_LABEL: Record<MeetingPurpose, string> = {
+  initial_consultation: "Initial consultation",
+  follow_up: "Follow-up",
+  check_in: "Pre-wedding check-in",
+};
+
+export const FORMAT_LABEL: Record<MeetingFormat, string> = { call: "Call", venue: "At the venue" };
+
+export const KIND_LABEL: Record<EntryKind, string> = {
   wedding: "Wedding",
-  contract: "Contract",
-  event: "Event",
-  order: "One-off order",
+  meeting: "Meeting",
+  check_in_due: "Check-in due",
+  final_due: "Final balance due",
+  off: "Time off",
 };
-export const TYPE_PLURAL: Record<JobType, string> = {
-  wedding: "Weddings",
-  contract: "Contracts",
-  event: "Events",
-  order: "One-off orders",
-};
-export const KIND_LABEL: Record<EntryKind, string> = { ...TYPE_LABEL, consultation: "Consultation", checkin: "Pre-wedding check-in", buy: "Order flowers" };
 export const KIND_DOT: Record<EntryKind, string> = {
-  wedding: "bg-kind-wedding",
-  contract: "bg-kind-contract",
-  event: "bg-kind-event",
-  order: "bg-kind-order",
-  consultation: "bg-kind-consultation",
-  checkin: "bg-kind-wedding/50",
-  buy: "bg-kind-buy",
+  wedding: "bg-entry-wedding",
+  meeting: "bg-entry-meeting",
+  check_in_due: "bg-entry-wedding/50",
+  final_due: "bg-entry-money",
+  off: "bg-muted-foreground/40",
 };
-/** A Job's state from the business logic, in a line. */
-export function jobStatus(j: { type: JobType; stage: string | null; lostReason?: LostReason | null; date?: IsoDate | null }, on: IsoDate) {
-  const s = jobState(j, on);
-  if (s.kind === "lost") return `Lost at ${s.stage} (${LOST_REASONS[s.reason].toLowerCase()})`;
-  return s.kind === "stage" ? s.stage : s.kind === "done" ? "Done" : "Upcoming";
+
+/** A Wedding's Stage in a line, or where and why it was lost. */
+export function stageText(w: { stage: Stage; lostOn: IsoDate | null; lostReason: LostReason | null }) {
+  const s = weddingState(w);
+  if (s.kind === "stage") return STAGE_LABEL[s.stage];
+  return `Lost at ${STAGE_LABEL[s.stage]}${s.reason ? ` (${LOST_REASON_LABEL[s.reason].toLowerCase()})` : ""}`;
 }
+
+/** A Wedding's date, or its rough date in words, or a dash. */
+export const weddingDate = (w: { date: IsoDate | null; roughDate: string | null }) => (w.date ? longDate(w.date) : w.roughDate || "—");
 
 export const INVOICE_STATE_LABEL: Record<InvoiceState, string> = {
   draft: "Draft",
@@ -57,25 +85,11 @@ export const INVOICE_STATE_LABEL: Record<InvoiceState, string> = {
   void: "Void",
 };
 
-export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
-  draft: "Draft",
-  generated: "Generated",
-  sent: "Sent",
-  accepted: "Accepted",
-  declined: "Declined",
-};
-
 /** A Proposal section's price line: its price, "No price", or a prompt to choose an option. */
 export const sectionPriceLabel = (price: number | null) => (price == null ? "Choose an option" : price ? money(price) : "No price");
 
-export const CONSULTATION_MODE_LABEL = { in_person: "In person", video: "Video call", email: "Over email" } as const;
-
-export const INVOICE_KIND_LABEL = {
+export const INVOICE_KIND_LABEL: Record<InvoiceKind, string> = {
   deposit: "Deposit",
   final: "Final balance",
-  monthly: "Monthly",
-  visit: "Visit",
-  one_off: "One-off",
-} as const;
-
-export const CLIENT_KIND_LABEL = { individual: "Individual", couple: "Couple", business: "Business" } as const;
+  extra: "Extra",
+};

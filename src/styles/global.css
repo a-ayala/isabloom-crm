@@ -46,13 +46,11 @@
   --forest: #404636;
   --peach: #e2a983;
   --rose: #464d3c; /* text accent (kept for existing class names) */
-  /* Job type colours: earthy, from the same family, used for dots and marks only */
-  --kind-wedding: #c08466;
-  --kind-contract: #7a826e;
-  --kind-event: #c4a15a;
-  --kind-order: #6f8290;
-  --kind-consultation: #8f7489;
-  --kind-buy: #b3ae98;
+  --steel: #6f8290;
+  /* Calendar entry colours: earthy, from the same family, used for dots and marks only */
+  --entry-wedding: #c08466;
+  --entry-meeting: #8f7489;
+  --entry-money: #c4a15a;
 }
 
 @theme inline {
@@ -62,12 +60,10 @@
   --color-forest: var(--forest);
   --color-peach: var(--peach);
   --color-rose: var(--rose);
-  --color-kind-wedding: var(--kind-wedding);
-  --color-kind-contract: var(--kind-contract);
-  --color-kind-event: var(--kind-event);
-  --color-kind-order: var(--kind-order);
-  --color-kind-consultation: var(--kind-consultation);
-  --color-kind-buy: var(--kind-buy);
+  --color-steel: var(--steel);
+  --color-entry-wedding: var(--entry-wedding);
+  --color-entry-meeting: var(--entry-meeting);
+  --color-entry-money: var(--entry-money);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -131,12 +127,59 @@ aside { view-transition-name: sidebar; }
 }
 
 @layer components {
+  /* Every input, select and button on a line shares one height, so a row of them lines up:
+     2.5rem with a mouse, 2.75rem (a comfortable tap) on a touch screen. */
   .field {
-    @apply w-full rounded-lg border border-input bg-card px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 focus-visible:border-ring;
+    @apply h-10 min-w-0 w-full rounded-lg border border-input bg-card px-3 py-0 text-base shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 focus-visible:border-ring pointer-coarse:h-11;
+  }
+  /* A select draws like the other fields, with its own chevron, in every browser. */
+  select.field {
+    @apply appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237a826e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+  }
+  /* Date and time pickers keep their text on the field's centre line. */
+  input.field:is([type="date"], [type="time"])::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  /* Text areas grow with what is typed (a script in AppLayout does this where field-sizing isn't supported). */
+  textarea.field {
+    @apply h-auto py-2 pointer-coarse:h-auto;
+    field-sizing: content;
+    min-height: 4.75rem;
+    line-height: 1.5;
+    resize: vertical;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-foreground;
   }
+  /* The rich text editor (src/scripts/rich-text.ts): a field with a slim toolbar on top. */
+  .rich {
+    @apply w-full overflow-hidden rounded-lg border border-input bg-card shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30;
+  }
+  .rich-bar {
+    @apply flex flex-wrap gap-1 border-b border-border bg-muted/50 px-2 py-1;
+  }
+  .rich-bar button {
+    @apply min-h-8 min-w-8 rounded-md px-2 text-sm text-muted-foreground hover:bg-background hover:text-foreground;
+  }
+  .rich-bar button:nth-child(1) { @apply font-bold; }
+  .rich-bar button:nth-child(2) { @apply italic; }
+  .rich-bar button[aria-pressed="true"] {
+    @apply bg-background text-foreground shadow-xs;
+  }
+  .rich-body {
+    @apply min-h-[4.75rem] px-3 py-2 text-base leading-normal outline-none;
+  }
+  .rich-body p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    @apply pointer-events-none float-left h-0 text-muted-foreground/70;
+  }
+  /* Rich text, in the editor and where it is shown. */
+  :is(.rich-body, .rich-text) :where(p + p, ul, ol) { @apply mt-2; }
+  :is(.rich-body, .rich-text) ul { @apply list-disc pl-5; }
+  :is(.rich-body, .rich-text) ol { @apply list-decimal pl-5; }
+  :is(.rich-body, .rich-text) a { @apply text-accent-foreground underline; }
   .num {
     @apply tabular-nums whitespace-nowrap;
     font-variant-numeric: lining-nums tabular-nums;

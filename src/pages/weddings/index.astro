@@ -1,0 +1,62 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import Empty from "@/components/app/Empty.astro";
+import VenueField from "@/components/app/VenueField.astro";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { loadBook, revenueOf } from "@/app";
+import { inWeddingFilter, STAGES, WEDDING_FILTERS, type WeddingFilter } from "@/core";
+import { money, STAGE_LABEL, stageText, weddingDate } from "@/lib/format";
+import { store } from "@/lib/store";
+
+const book = await loadBook(store());
+const asked = Astro.url.searchParams.get("filter");
+const filter: WeddingFilter = (WEDDING_FILTERS as readonly string[]).includes(asked ?? "") ? (asked as WeddingFilter) : "open";
+const FILTER_LABEL: Record<WeddingFilter, string> = { open: "Open", all: "All", ...STAGE_LABEL, lost: "Lost" };
+const rows = book.weddings.filter((w) => inWeddingFilter(w, filter));
+const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "";
+---
+<AppLayout title="Weddings">
+  <PageHeader title="Weddings" subtitle="Every wedding from its first consultation to the day, with what each has earned." />
+  <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <Panel>
+      <nav aria-label="Wedding filters" class="mb-4 flex flex-wrap gap-2">
+        {WEDDING_FILTERS.map((f) => (
+          <a href={`/weddings?filter=${f}`} aria-current={f === filter ? "page" : undefined} class:list={["rounded-full border px-3 py-1 text-sm", f === filter ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"]}>{FILTER_LABEL[f]}</a>
+        ))}
+      </nav>
+      {rows.length === 0 ? <Empty message="No weddings here." /> : (
+        <ul class="divide-y divide-border" data-section="weddings">
+          {rows.map((w) => {
+            const r = revenueOf(book, w.id);
+            return (
+              <li>
+                <a href={`/weddings/${w.id}`} class="-mx-2 grid gap-1 rounded-md px-2 py-3 hover:bg-muted/60 @lg:grid-cols-[minmax(0,1fr)_10rem_8rem] @lg:items-center @lg:gap-3">
+                  <span><span class="font-medium">{w.title}</span><span class="block text-sm text-muted-foreground">{clientName(w.clientId)}{w.venue && ` · ${w.venue}`}</span></span>
+                  <span class="text-sm"><span>{stageText(w)}</span><span class="block text-muted-foreground">{weddingDate(w)}</span></span>
+                  <span class="text-sm sm:text-right num"><span class="font-medium">{money(r.paidPence, true)}</span><span class="block text-xs text-muted-foreground">of {w.valuePence == null ? "no proposal yet" : money(w.valuePence, true)}</span></span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Panel>
+    <Panel title="Add a wedding" id="add-wedding" mobileClosed>
+      <p class="mb-3 text-sm text-muted-foreground">For a wedding you already have. New ones usually start as an enquiry.</p>
+      <form method="post" action={actions.weddings.add} class="grid gap-3">
+        <div><label class="label" for="n-name">Couple</label><input class="field" id="n-name" name="name" required placeholder="e.g. Sophie & James Hart" /></div>
+        <div><label class="label" for="n-email">Email</label><input class="field" id="n-email" name="email" type="email" /></div>
+        <div><label class="label" for="n-phone">Phone</label><input class="field" id="n-phone" name="phone" type="tel" /></div>
+        <div><label class="label" for="n-date">Date</label><input class="field" id="n-date" name="date" type="date" /></div>
+        <div><label class="label" for="n-roughDate">Or roughly</label><input class="field" id="n-roughDate" name="roughDate" placeholder="e.g. summer 2028" /></div>
+        <VenueField id="n-venue" venues={book.venues} />
+        <div><label class="label" for="n-stage">Stage reached</label><select class="field" id="n-stage" name="stage">{STAGES.map((s) => <option value={s}>{STAGE_LABEL[s]}</option>)}</select></div>
+        <div><label class="label" for="n-title">Title</label><input class="field" id="n-title" name="title" placeholder="Left blank, it's the couple's names" /></div>
+        <div><Button type="submit">Add wedding</Button></div>
+      </form>
+    </Panel>
+  </div>
+</AppLayout>

@@ -3,68 +3,72 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Stat from "@/components/app/Stat.astro";
-import StatusBadge from "@/components/app/StatusBadge.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
-import { businessSummary, comingUp, invoiceState } from "@/core";
-import { loadAll } from "@/lib/data";
-import { KIND_DOT, money, shortDate } from "@/lib/format";
-import { today as getToday } from "@/lib/format";
+import { comingUp, dashboard, type Attention } from "@/core";
+import { calendarInput, loadBook } from "@/app";
+import { store } from "@/lib/store";
+import { KIND_DOT, longDate, money, PURPOSE_LABEL, shortDate, STAGE_LABEL, today as getToday } from "@/lib/format";
 import { sampleDataHere } from "@/lib/environment";
 
 const today = getToday();
-const book = await loadAll();
-const jobById = new Map(book.jobs.map((j) => [j.id, j]));
-const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
+const book = await loadBook(store());
 
 // Every figure on this page comes from the business logic; the page only lays it out.
-const summary = businessSummary(book, today);
-const awaiting = summary.unpaid.invoices;
-const next14 = comingUp(
-  {
-    jobs: book.jobs,
-    consultations: book.consultations.map((c) => ({ ...c, title: `${c.title}, ${clientName(c.clientId)}` })),
-  },
-  today,
-  14,
-);
-const upcoming = next14.entries;
+const d = dashboard(book, today);
+const next = comingUp(calendarInput(book), today, 28);
+
+function attentionText(a: Attention): string {
+  switch (a.kind) {
+    case "overdue":
+      return `Invoice overdue: ${money(a.pence)}${a.date ? `, due ${longDate(a.date)}` : ""}`;
+    case "check_in":
+      return "Pre-wedding check-in due";
+    case "final_due":
+      return `Final balance due${a.pence != null ? `: ${money(a.pence)}` : ""}`;
+    case "unbilled":
+      return a.pence > 0 ? `${money(a.pence)} unbilled` : `${money(-a.pence)} over`;
+    case "enquiry":
+      return "Enquiry to follow up";
+  }
+}
+const attentionLink = (a: Attention) => ("enquiryId" in a ? `/enquiries/${a.enquiryId}` : `/weddings/${a.weddingId}`);
+const empty = book.weddings.length === 0 && book.enquiries.length === 0;
 
 const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 ---
 <AppLayout title="Dashboard">
-  <PageHeader title={greeting} subtitle="What's coming up, and where the money is.">
-    <a class={buttonVariants()} href="/jobs/new">New job</a>
+  <PageHeader title={greeting} subtitle="What's coming up, what needs you, and where the money is.">
+    <a class={buttonVariants()} href="/enquiries#add-enquiry">New enquiry</a>
   </PageHeader>
 
-  {book.clients.length === 0 ? (
+  {empty ? (
     <Panel>
-      <Empty message={sampleDataHere() ? "Nothing here yet. Add your first client and job, or load sample data to try things out." : "Nothing here yet. Add your first client and job."} />
+      <Empty message={sampleDataHere() ? "Nothing here yet. Add your first enquiry, or a wedding you already have, or load sample data to try things out." : "Nothing here yet. Add your first enquiry, or a wedding you already have."} />
       <div class="mt-4 flex flex-wrap justify-center gap-2">
-        <a class={buttonVariants()} href="/jobs/new">Add a job</a>
+        <a class={buttonVariants()} href="/enquiries#add-enquiry">Add an enquiry</a>
+        <a class={buttonVariants({ variant: "outline" })} href="/weddings#add-wedding">Add a wedding</a>
         {sampleDataHere() && <a class={buttonVariants({ variant: "outline" })} href="/settings#sample-data">Load sample data</a>}
       </div>
     </Panel>
   ) : (
     <>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <Stat label="Paid, last 30 days" value={money(summary.paidLast30DaysPence, true)} note="across every job type" />
-        <Stat label="Unpaid" value={money(summary.unpaid.totalPence, true)} note={`${awaiting.length} invoices sent, not yet paid`} />
-        <Stat label="Booked weddings" value={money(summary.bookedWeddings.valuePence, true)} note={`${summary.bookedWeddings.count} with deposit taken`} />
-        <Stat label="Next 14 days" value={String(next14.count)} note="jobs, visits and consultations" />
+      <div class="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:gap-3 lg:grid-cols-4" data-section="money">
+        <Stat label="Paid this month" value={money(d.money.paidThisMonthPence, true)} note={`${money(d.money.paidThisYearPence, true)} this year`} />
+        <Stat label="Outstanding" value={money(d.money.outstandingPence, true)} note="sent, not yet paid" />
+        <Stat label="Expected" value={money(d.money.expectedPence, true)} note="still to invoice" />
+        <Stat label="Next four weeks" value={String(next.count)} note="weddings and meetings" />
       </div>
 
       <div class="grid gap-4 lg:grid-cols-2">
-        <Panel title="Next 14 days">
-          <a slot="action" href="/calendar" class="text-sm text-muted-foreground hover:text-foreground">Calendar →</a>
-          {upcoming.length === 0 ? <Empty message="Nothing booked in the next two weeks." /> : (
-            <ul class="divide-y divide-border">
-              {upcoming.map((e) => (
+        <Panel title="Needs attention" note={d.attention.length ? `${d.attention.length}` : "Nothing"}>
+          {d.attention.length === 0 ? <Empty message="Nothing needs you right now." /> : (
+            <ul class="divide-y divide-border" data-section="attention">
+              {d.attention.map((a) => (
                 <li>
-                  <a href={e.jobId ? `/jobs/${e.jobId}` : "/calendar"} class="flex gap-3 py-2.5 hover:bg-muted/60 rounded-md px-1">
-                    <span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span>
-                    <span class:list={["mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span>
-                    <span class="text-sm">{e.title}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span>
+                  <a href={attentionLink(a)} class="flex flex-wrap justify-between gap-x-3 rounded-md px-1 py-2.5 text-sm hover:bg-muted/60">
+                    <span>{a.label}</span>
+                    <span class="text-muted-foreground">{attentionText(a)}</span>
                   </a>
                 </li>
               ))}
@@ -72,18 +76,37 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
           )}
         </Panel>
 
-        <Panel title="Unpaid invoices">
-          <a slot="action" href="/invoices?status=unpaid" class="text-sm text-muted-foreground hover:text-foreground">Invoices →</a>
-          {awaiting.length === 0 ? <Empty message="Nothing outstanding." /> : (
-            <ul class="divide-y divide-border">
-              {awaiting.map((i) => (
-                <li class="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <a href={`/jobs/${i.jobId}`} class="hover:underline">{clientName(jobById.get(i.jobId)?.clientId ?? "")} <span class="text-muted-foreground">{i.number}</span></a>
-                  <span class="flex items-center gap-2"><span class="num">{money(i.amountPence)}</span><StatusBadge status={invoiceState(i, today)} /></span>
+        <Panel title="Coming up">
+          <a slot="action" href="/calendar" class="text-sm text-muted-foreground hover:text-foreground">Calendar →</a>
+          {next.entries.filter((e) => e.kind !== "off").length === 0 ? <Empty message="Nothing in the next four weeks." /> : (
+            <ul class="divide-y divide-border" data-section="coming-up">
+              {next.entries.filter((e) => e.kind !== "off").map((e) => (
+                <li>
+                  <a href={e.weddingId ? `/weddings/${e.weddingId}` : "/calendar"} class="flex gap-3 rounded-md px-1 py-2.5 hover:bg-muted/60">
+                    <span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span>
+                    <span class:list={["mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span>
+                    <span class="text-sm">
+                      {e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "check_in_due" ? `Check-in due: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title}
+                      {e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}
+                    </span>
+                  </a>
                 </li>
               ))}
             </ul>
           )}
+        </Panel>
+
+        <Panel title="Pipeline" class="lg:col-span-2">
+          <a slot="action" href="/weddings" class="text-sm text-muted-foreground hover:text-foreground">Weddings →</a>
+          <div class="grid grid-cols-2 gap-2 md:grid-cols-4" data-section="pipeline">
+            {d.pipeline.map((p) => (
+              <a href={`/weddings?filter=${p.stage}`} class="rounded-lg border border-border p-3 hover:bg-muted/60" data-stage={p.stage}>
+                <div class="text-sm text-muted-foreground">{STAGE_LABEL[p.stage]}</div>
+                <div class="font-display text-2xl num">{p.count}</div>
+                <div class="text-xs text-muted-foreground num">{money(p.valuePence, true)}</div>
+              </a>
+            ))}
+          </div>
         </Panel>
       </div>
     </>

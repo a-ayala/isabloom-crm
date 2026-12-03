@@ -3,31 +3,28 @@
  * It reads the shapes the core publishes and owns nothing else in the book. Turning these
  * facts into an Insight the Florist reads comes later; until then they are stored as JSON.
  */
-import { isBooked, isLost, jobRevenue, proposalTotals, readSections, sectionPrice, type InvoiceSummary, type IsoDate, type JobType, type LostReason, type ProposalFee } from "../core";
+import { isBooked, proposalTotals, revenue, sectionPrice, type IsoDate, type MoneyInvoice, type ProposalFee, type ProposalSection, type Stage } from "../core";
 
 /** Bump when the shape of BookedWeddingFacts changes, so old snapshots can still be read. */
-export const FACTS_VERSION = 1;
+export const FACTS_VERSION = 2;
 
 /** How long after the day a Wedding is still snapshotted, so the last week is caught. */
 const DAYS_AFTER_THE_DAY = 7;
 
 export interface WeddingInput {
-  job: {
+  wedding: {
     id: string;
-    type: JobType;
-    stage: string | null;
-    lostReason?: LostReason | null;
-    date?: IsoDate | null;
-    venue?: string | null;
-    valuePence?: number | null;
-    budgetPence?: number | null;
+    stage: Stage;
+    lostOn: IsoDate | null;
+    date: IsoDate | null;
+    venue: string | null;
+    budgetPence: number | null;
     createdAt: string;
   };
-  invoices: readonly (Omit<InvoiceSummary, "amountPence"> & { amountPence: number | null; paidAt?: string | null })[];
+  invoices: readonly (MoneyInvoice & { paidAt: string | null })[];
   proposal?: {
-    status: string;
-    sentOn?: IsoDate | null;
-    sections: unknown;
+    sentOn: IsoDate | null;
+    sections: readonly ProposalSection[];
     fees: readonly ProposalFee[];
     depositPercent: number;
   } | null;
@@ -44,18 +41,13 @@ export interface BookedWeddingFacts {
   version: typeof FACTS_VERSION;
   weddingDate: IsoDate | null;
   venue: string | null;
-  stage: string | null;
+  stage: Stage;
   budgetPence: number | null;
-  proposedPence: number | null;
+  /** The Value: the Proposal total as it stood that day. */
   valuePence: number | null;
-  /** Proposal total against the Client's budget. */
-  proposedVsBudget: Gap | null;
-  /** Job value (what was agreed) against the Client's budget. */
+  /** The Value against the couple's budget. */
   valueVsBudget: Gap | null;
-  /** Job value against the Proposal total: how much the price moved after proposing. */
-  valueVsProposed: Gap | null;
   proposal: {
-    status: string;
     sections: { title: string; pricePence: number | null; options: number }[];
     feesPence: number;
     undecided: number;
@@ -84,58 +76,52 @@ export function gap(from: number | null | undefined, to: number | null | undefin
 }
 
 /**
- * Whether a Job is snapshotted on a run: a Wedding with its deposit taken (Booked), not
- * Lost, until a week after the day. A Wedding never snapshotted yet is always taken once,
- * so weddings booked before Insights existed are caught on the first run.
+ * Whether a Wedding is snapshotted on a run: Booked (or Done) and not Lost, until a week after
+ * the day. A Wedding never snapshotted yet is always taken once, so weddings booked before
+ * Insights existed are caught on the first run.
  */
-export function takesSnapshot(job: WeddingInput["job"], today: IsoDate, alreadySnapshotted: boolean): boolean {
-  if (job.type !== "wedding") return false;
-  if (isLost(job) || !isBooked(job)) return false;
+export function takesSnapshot(w: WeddingInput["wedding"], today: IsoDate, alreadySnapshotted: boolean): boolean {
+  if (!isBooked(w)) return false;
   if (!alreadySnapshotted) return true;
-  if (!job.date) return true;
-  return daysBetween(job.date, today)! <= DAYS_AFTER_THE_DAY;
+  if (!w.date) return true;
+  return daysBetween(w.date, today)! <= DAYS_AFTER_THE_DAY;
 }
 
 /** The facts about one booked Wedding, as they stand today. */
-export function bookedWeddingFacts({ job, invoices, proposal }: WeddingInput): BookedWeddingFacts {
-  const sections = proposal ? readSections(proposal.sections) : [];
+export function bookedWeddingFacts({ wedding: w, invoices, proposal }: WeddingInput): BookedWeddingFacts {
+  const sections = proposal?.sections ?? [];
   const totals = proposal ? proposalTotals({ sections, fees: proposal.fees, depositPercent: proposal.depositPercent }) : null;
-  const proposedPence = totals?.totalPence ?? null;
-  const revenue = jobRevenue(invoices.map((i) => ({ ...i, amountPence: i.amountPence ?? 0 })));
+  const valuePence = totals?.totalPence ?? null;
+  const money = revenue(invoices);
   const paidDeposits = invoices.filter((i) => i.kind === "deposit" && i.status === "paid");
   const depositPaidOn = paidDeposits.map((i) => (i.paidAt ? day(i.paidAt) : null)).filter((d): d is IsoDate => !!d).sort()[0] ?? null;
-  const enquiredOn = day(job.createdAt);
+  const enquiredOn = day(w.createdAt);
   return {
     version: FACTS_VERSION,
-    weddingDate: job.date ?? null,
-    venue: job.venue ?? null,
-    stage: job.stage,
-    budgetPence: job.budgetPence ?? null,
-    proposedPence,
-    valuePence: job.valuePence ?? null,
-    proposedVsBudget: gap(job.budgetPence, proposedPence),
-    valueVsBudget: gap(job.budgetPence, job.valuePence),
-    valueVsProposed: gap(proposedPence, job.valuePence),
-    proposal:
-      proposal && totals
-        ? {
-            status: proposal.status,
-            sections: sections.map((s) => ({ title: s.title, pricePence: sectionPrice(s), options: s.options.length })),
-            feesPence: totals.feesPence,
-            undecided: totals.undecided.length,
-          }
-        : null,
+    weddingDate: w.date,
+    venue: w.venue,
+    stage: w.stage,
+    budgetPence: w.budgetPence,
+    valuePence,
+    valueVsBudget: gap(w.budgetPence, valuePence),
+    proposal: totals
+      ? {
+          sections: sections.map((s) => ({ title: s.title, pricePence: sectionPrice(s), options: s.options.length })),
+          feesPence: totals.feesPence,
+          undecided: totals.undecided.length,
+        }
+      : null,
     money: {
-      invoicedPence: revenue.invoicedPence,
-      paidPence: revenue.paidPence,
-      depositPaidPence: paidDeposits.reduce((sum, i) => sum + (i.amountPence ?? 0), 0),
+      invoicedPence: money.invoicedPence,
+      paidPence: money.paidPence,
+      depositPaidPence: paidDeposits.reduce((sum, i) => sum + i.amountPence, 0),
     },
     timeline: {
       enquiredOn,
       proposalSentOn: proposal?.sentOn ?? null,
       depositPaidOn,
       daysEnquiryToDeposit: daysBetween(enquiredOn, depositPaidOn),
-      daysDepositToWedding: daysBetween(depositPaidOn, job.date ?? null),
+      daysDepositToWedding: daysBetween(depositPaidOn, w.date),
     },
   };
 }

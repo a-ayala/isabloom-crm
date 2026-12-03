@@ -2,91 +2,42 @@
 import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
-import StatusBadge from "@/components/app/StatusBadge.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
 import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro";
-import { PROPOSAL_STATUSES, proposalTotals, readDepositPercent, readSections, sectionPrice, type ProposalSection } from "@/core";
-import { loadAll, updateProposal } from "@/lib/data";
-import { longDate, money, PROPOSAL_STATUS_LABEL, sectionPriceLabel, today } from "@/lib/format";
-import { isoDate, oneOf, optional, str } from "@/lib/forms";
-import { fail, handlePost, messageFor } from "@/lib/page";
-import { readProposalForm } from "@/lib/proposal-form";
+import ProposalFeeRow from "@/components/app/ProposalFeeRow.astro";
+import { loadBook } from "@/app";
+import { proposalTotals, sectionPrice, type ProposalSection } from "@/core";
+import { longDate, money } from "@/lib/format";
+import { store } from "@/lib/store";
 
 const id = Astro.params.id!;
-/** Saves the editor's fields. The business logic checks them and works out every figure. */
-async function save(f: FormData) {
-  const status = oneOf(f, "status", PROPOSAL_STATUSES) ?? "draft";
-  const canva = str(f, "canvaUrl");
-  if (canva && !/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(canva)) fail("The design link should be a canva.com link.");
-  const deposit = readDepositPercent(str(f, "depositPercent"));
-  const { sections, fees, postedAt } = readProposalForm(f);
-  const saved = await updateProposal(
-    id,
-    {
-      status,
-      canvaUrl: canva || null,
-      names: optional(f, "names"),
-      date: isoDate(f, "date"),
-      venue: optional(f, "venue"),
-      depositPercent: deposit,
-      sections,
-      fees,
-    },
-    today(),
-  );
-  return { accepted: saved.accepted, valueSet: saved.valuePence != null, sections, fees, deposit, postedAt };
-}
-
-// Autosave: the page posts the form as you type and shows the figures the server sends back.
-if (Astro.request.method === "POST" && Astro.request.headers.get("x-autosave") === "1") {
-  const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
-  try {
-    const r = await save(await Astro.request.formData());
-    const t = proposalTotals({ sections: r.sections, fees: r.fees, depositPercent: r.deposit });
-    return json({
-      ok: true,
-      totals: { sections: money(t.sectionsPence), fees: money(t.feesPence), total: money(t.totalPence), deposit: money(t.depositPence) },
-      depositLabel: `Deposit (${r.deposit}%)`,
-      undecided: t.undecided.length ? `Not in the total until an option is chosen: ${t.undecided.join(", ")}.` : "",
-      // Keyed by the posted section number, which is the editor's data-section.
-      sectionPrices: Object.fromEntries(r.sections.map((s, k) => [r.postedAt[k], sectionPriceLabel(sectionPrice(s))])),
-      saved: r.valueSet ? "Saved. Accepted: the job's value is now this total." : r.accepted ? "Saved. Accepted." : "All changes saved.",
-    });
-  } catch (e) {
-    return json({ ok: false, error: messageFor(e) });
-  }
-}
-
-const res = await handlePost(Astro, async (f) => {
-  const r = await save(f);
-  return { notice: r.valueSet ? "Proposal accepted. The job's value is now its total." : r.accepted ? "Proposal accepted." : "Proposal saved." };
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const proposal = book.proposals.find((p) => p.id === id);
-if (!proposal) return Astro.redirect("/proposals?error=That+proposal+no+longer+exists.", 303);
-const job = book.jobs.find((j) => j.id === proposal.jobId);
-const client = job && book.clients.find((c) => c.id === job.clientId);
-const saved = readSections(proposal.sections);
+if (!proposal) return Astro.redirect("/weddings?error=That+proposal+is+archived+or+no+longer+exists.", 303);
+const wedding = book.weddings.find((w) => w.id === proposal.weddingId)!;
+const client = book.clients.find((c) => c.id === wedding.clientId);
+const saved = proposal.sections;
 // A new proposal opens with one empty section to fill in.
 const sections: ProposalSection[] = saved.length ? saved : [{ title: "", description: "", options: [], chosen: null }];
-const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }, { label: "", pricePence: 0 }];
-const totals = proposalTotals({ sections: readSections(proposal.sections), fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
+// Saved fees, and one blank row to add another; "+ Add a fee" adds more.
+const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
+const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
 <AppLayout title={`Proposal: ${client?.name ?? ""}`}>
-  <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${job?.title ?? ""}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} back={{ href: job ? `/jobs/${job.id}` : "/proposals", label: job ? "Job" : "Proposals" }}>
-    <StatusBadge status={proposal.status} />
+  <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${wedding.title}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} back={{ href: `/weddings/${wedding.id}`, label: wedding.title }}>
+    <span slot="meta" class="mt-2 block text-sm text-muted-foreground">{proposal.sentOn ? `Sent ${longDate(proposal.sentOn)}` : "Not sent yet"}</span>
   </PageHeader>
-  <form method="post" id="proposal-form" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <form method="post" action={actions.proposals.save} id="proposal-form" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <input type="hidden" name="proposalId" value={id} />
     <div class="space-y-4">
-      <Panel title="Headline">
-        <p class="mb-3 text-sm text-muted-foreground">Taken from the job when the proposal was started. Change it here if the Canva version differs.</p>
-        <div class="grid gap-3 sm:grid-cols-3">
+      <Panel title="Headline" mobileClosed>
+        <p class="mb-3 text-sm text-muted-foreground">Taken from the wedding when the proposal was started. Change it here if the Canva version differs.</p>
+        <div class="grid gap-3 @xl:grid-cols-3">
           <div><label class="label" for="names">Names</label><input class="field" id="names" name="names" value={proposal.names ?? ""} placeholder="e.g. Priya & Tom" /></div>
-          <div><label class="label" for="date">Wedding or event date</label><input class="field" id="date" name="date" type="date" value={proposal.date ?? ""} /></div>
+          <div><label class="label" for="date">Wedding date</label><input class="field" id="date" name="date" type="date" value={proposal.date ?? ""} /></div>
           <div><label class="label" for="venue">Venue</label><input class="field" id="venue" name="venue" value={proposal.venue ?? ""} /></div>
         </div>
       </Panel>
@@ -111,37 +62,40 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         <p class="mt-2 text-xs text-muted-foreground" id="save-state" role="status" aria-live="polite"></p>
         <div class="mt-4 space-y-2">
           <h3 class="font-sans text-sm font-semibold">Fees</h3>
-          {fees.map((fee, i) => (
-            <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
-              <div><label class="sr-only" for={`f${i}_label`}>Fee</label><input class="field" id={`f${i}_label`} name={`f${i}_label`} value={fee.label} placeholder={i === 0 ? "e.g. Travel" : i === 1 ? "e.g. Set-up and breakdown" : "Add a fee"} /></div>
-              <div><label class="sr-only" for={`f${i}_price`}>Amount (£)</label><input class="field num" id={`f${i}_price`} name={`f${i}_price`} inputmode="decimal" value={pounds(fee.pricePence)} placeholder="£" /></div>
-            </div>
-          ))}
+          <div class="space-y-2" id="fees">
+            {fees.map((fee, i) => <ProposalFeeRow f={i} label={fee.label} price={pounds(fee.pricePence)} />)}
+          </div>
+          <button type="button" id="add-fee" class="text-sm font-medium text-accent-foreground hover:underline">+ Add a fee</button>
+          <template id="fee-template"><ProposalFeeRow f="__F__" /></template>
           <div><label class="label" for="depositPercent">Deposit (%)</label><input class="field" id="depositPercent" name="depositPercent" inputmode="numeric" value={proposal.depositPercent} /></div>
         </div>
       </Panel>
-      <Panel title="Status and design">
+      <Panel title="Design">
         <div class="space-y-4">
-          <div><label class="label" for="status">Status</label><select class="field" id="status" name="status">{PROPOSAL_STATUSES.map((s) => <option value={s} selected={s === proposal.status}>{PROPOSAL_STATUS_LABEL[s]}</option>)}</select></div>
           <div>
             <label class="label" for="canvaUrl">Canva design link</label>
             <input class="field" id="canvaUrl" name="canvaUrl" type="url" value={proposal.canvaUrl ?? ""} placeholder="https://www.canva.com/design/…" />
             {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm text-accent-foreground hover:underline">Open in Canva ↗</a>}
           </div>
           {proposal.sentOn && <p class="text-sm text-muted-foreground">Sent {longDate(proposal.sentOn)}</p>}
-          <p class="text-xs text-muted-foreground">There is one proposal per job: revise it here. Accepting sets the job's value to the total so far, as a rough guide. The Canva design may change after.</p>
+          <p class="text-xs text-muted-foreground">There is one proposal per wedding, and it can change right up to the final balance. Its total is always the wedding's value.</p>
           <Button type="submit" className="w-full">Save proposal</Button>
         </div>
       </Panel>
     </div>
   </form>
+  <script>
+    // The editor's autosave calls the proposals.autosave action; the inline script below uses this.
+    import { actions } from "astro:actions";
+    (window as unknown as { autosaveProposal: typeof actions.proposals.autosave }).autosaveProposal = actions.proposals.autosave;
+  </script>
   <script is:inline>
     // Adds empty sections and option rows in the page, so they can be filled in before saving.
     // Nothing is calculated here: totals are worked out on the server when the proposal is saved.
     (() => {
       const list = document.getElementById("sections");
       const fill = (id, s, o) => {
-        const html = document.getElementById(id).innerHTML.replaceAll("__S__", String(s)).replaceAll("__O__", String(o ?? 0));
+        const html = document.getElementById(id).innerHTML.replaceAll("__S__", String(s)).replaceAll("__O__", String(o ?? 0)).replaceAll("__F__", String(s));
         const t = document.createElement("template");
         t.innerHTML = html.trim();
         return t.content.firstElementChild;
@@ -150,6 +104,22 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         const el = fill("section-template", list.querySelectorAll("[data-section]").length);
         list.append(el);
         el.querySelector("input")?.focus();
+      });
+      const fees = document.getElementById("fees");
+      document.getElementById("add-fee").addEventListener("click", () => {
+        const row = fill("fee-template", fees.querySelectorAll("[data-fee]").length);
+        fees.append(row);
+        row.querySelector("input")?.focus();
+      });
+      // Removing a section hides it and marks it removed, keeping the numbering of the rest;
+      // the next save leaves it out.
+      list.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-remove-section]");
+        if (!btn) return;
+        const section = btn.closest("[data-section]");
+        section.querySelector("[data-remove-field]").value = "1";
+        section.closest("section").hidden = true;
+        form.dispatchEvent(new Event("change"));
       });
       list.addEventListener("click", (e) => {
         const btn = e.target.closest("[data-add-option]");
@@ -173,9 +143,8 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
           if (at === saved) return;
           state.textContent = "Saving…";
           try {
-            const res = await fetch(location.pathname, { method: "POST", body: new FormData(form), headers: { "x-autosave": "1" } });
-            const r = await res.json();
-            if (!r.ok) { state.textContent = `Not saved yet: ${r.error}`; return; }
+            const { data: r, error } = await window.autosaveProposal(new FormData(form));
+            if (error) { state.textContent = `Not saved yet: ${error.message}`; return; }
             saved = at;
             for (const [k, v] of Object.entries(r.totals)) document.querySelector(`[data-total="${k}"]`).textContent = v;
             document.querySelector("[data-deposit-label]").textContent = r.depositLabel;

@@ -1,16 +1,37 @@
 ---
+import { ChevronRight } from "lucide-react";
+
+/**
+ * A card on a page. One with a title folds away under its heading, so a long page on a phone
+ * can be read a section at a time. Whether it is open is remembered for the visit.
+ */
 interface Props {
   title?: string | undefined;
   class?: string | undefined;
+  id?: string | undefined;
+  /** Start folded on a phone, for sections that are used less often, such as Archive. */
+  mobileClosed?: boolean | undefined;
+  /** A short line shown beside the title while it is folded, such as "2 invoices". */
+  note?: string | undefined;
 }
-const { title, class: cls } = Astro.props;
+const { title, class: cls, id, mobileClosed, note } = Astro.props;
 ---
-<section class:list={["rounded-xl border border-border bg-card p-4 md:p-6", cls]}>
-  {title && (
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <h2 class="text-lg font-semibold">{title}</h2>
-      <slot name="action" />
-    </div>
-  )}
-  <slot />
-</section>
+{title ? (
+  <section id={id} class:list={["rounded-xl border border-border bg-card", cls]}>
+    <details open class="group/panel" data-panel={title} data-mobile-closed={mobileClosed ? "" : undefined}>
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 md:px-6 md:pt-6 group-open/panel:pb-0 [&::-webkit-details-marker]:hidden">
+        <span class="flex min-w-0 items-center gap-2">
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open/panel:rotate-90" aria-hidden="true" />
+          <h2 class="text-lg font-semibold">{title}</h2>
+          {note && <span class="truncate text-sm text-muted-foreground group-open/panel:hidden">{note}</span>}
+        </span>
+        <slot name="action" />
+      </summary>
+      <div class="@container px-4 pb-4 pt-4 md:px-6 md:pb-6"><slot /></div>
+    </details>
+  </section>
+) : (
+  <section id={id} class:list={["@container rounded-xl border border-border bg-card p-4 md:p-6", cls]}>
+    <slot />
+  </section>
+)}

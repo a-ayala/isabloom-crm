@@ -20,9 +20,9 @@ const options = section.options.length ? section.options.map((o) => ({ ...o, pri
 <Panel title={section.title || "New section"}>
   <span slot="action" class="text-sm text-muted-foreground num" data-price>{saved ? sectionPriceLabel(price ?? null) : ""}</span>
   <div class="space-y-3" data-section={s}>
-    <div class="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
+    <div class="grid gap-3 @3xl:grid-cols-[14rem_minmax(0,1fr)]">
       <div><label class="label" for={`s${s}_title`}>Section title</label><input class="field" id={`s${s}_title`} name={`s${s}_title`} value={section.title} placeholder="e.g. Bridal bouquet" /></div>
-      <div><label class="label" for={`s${s}_desc`}>Description</label><textarea class="field" id={`s${s}_desc`} name={`s${s}_desc`} rows="2">{section.description}</textarea></div>
+      <div><label class="label" for={`s${s}_desc`}>Description</label><textarea class="field" id={`s${s}_desc`} name={`s${s}_desc`} rows="2" data-rich>{section.description}</textarea></div>
     </div>
     <fieldset>
       <legend class="label">Options and prices. Leave the price off a section that only describes, such as the palette. With several options, pick the one the client chose.</legend>
@@ -31,6 +31,7 @@ const options = section.options.length ? section.options.map((o) => ({ ...o, pri
       </div>
       <button type="button" class="mt-2 text-sm font-medium text-accent-foreground hover:underline" data-add-option>+ Add an option</button>
     </fieldset>
-    {saved && <label class="inline-flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" name={`s${s}_remove`} value="1" />Remove this section</label>}
+    <input type="hidden" name={`s${s}_remove`} value="" data-remove-field />
+    <button type="button" class="text-sm text-muted-foreground hover:text-destructive hover:underline" data-remove-section>Remove section</button>
   </div>
 </Panel>

@@ -1,0 +1,63 @@
+---
+import { actions } from "astro:actions";
+import ItemBox from "@/components/app/ItemBox.astro";
+import { Button } from "@/components/ui/button";
+import { addDays, MEETING_FORMATS, MEETING_PURPOSES, type MeetingPurpose } from "@/core";
+import type { Meeting } from "@/app";
+import { FORMAT_LABEL, longDate, PURPOSE_LABEL, today } from "@/lib/format";
+import { richTextHtml } from "@/lib/rich-text";
+
+/** A Wedding's Meetings, each editable in place, and a form to add one. */
+interface Props {
+  weddingId: string;
+  meetings: Meeting[];
+  /** The purpose to offer first for a new Meeting. */
+  next: MeetingPurpose;
+}
+const { weddingId, meetings, next } = Astro.props;
+---
+<section data-meetings>
+  {meetings.length === 0 ? <p class="text-sm text-muted-foreground">None yet.</p> : (
+    <ul class="space-y-2">
+      {meetings.map((m) => (
+        <ItemBox as="li" class="text-sm" data-meeting={PURPOSE_LABEL[m.purpose]}>
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <span>
+              <span class="font-medium">{PURPOSE_LABEL[m.purpose]}</span>
+              <span class="block text-muted-foreground">{FORMAT_LABEL[m.format]} · {longDate(m.date)}{m.time && ` · ${m.time}`}</span>
+              {m.notes && <div class="rich-text mt-1" set:html={richTextHtml(m.notes)} />}
+            </span>
+            <form method="post" action={actions.meetings.remove}>
+              <input type="hidden" name="weddingId" value={weddingId} /><input type="hidden" name="meetingId" value={m.id} />
+              <Button type="submit" size="sm" variant="ghost">Remove</Button>
+            </form>
+          </div>
+          <details class="mt-1">
+            <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Edit</summary>
+            <form method="post" action={actions.meetings.save} class="mt-2 grid gap-3 @md:grid-cols-2">
+              <input type="hidden" name="weddingId" value={weddingId} /><input type="hidden" name="meetingId" value={m.id} />
+              <div><label class="label" for={`m-${m.id}-purpose`}>What for</label><select class="field" id={`m-${m.id}-purpose`} name="purpose">{MEETING_PURPOSES.map((p) => <option value={p} selected={p === m.purpose}>{PURPOSE_LABEL[p]}</option>)}</select></div>
+              <div><label class="label" for={`m-${m.id}-format`}>How</label><select class="field" id={`m-${m.id}-format`} name="format">{MEETING_FORMATS.map((f) => <option value={f} selected={f === m.format}>{FORMAT_LABEL[f]}</option>)}</select></div>
+              <div><label class="label" for={`m-${m.id}-date`}>Date</label><input class="field" id={`m-${m.id}-date`} name="date" type="date" required value={m.date} /></div>
+              <div><label class="label" for={`m-${m.id}-time`}>Time</label><input class="field" id={`m-${m.id}-time`} name="time" type="time" value={m.time ?? ""} /></div>
+              <div class="col-span-full"><label class="label" for={`m-${m.id}-notes`}>Notes</label><textarea class="field" id={`m-${m.id}-notes`} name="notes" rows="3" data-rich>{m.notes ?? ""}</textarea></div>
+              <div class="col-span-full"><Button type="submit" variant="outline">Save meeting</Button></div>
+            </form>
+          </details>
+        </ItemBox>
+      ))}
+    </ul>
+  )}
+  <details class="mt-3 rounded-lg bg-muted/60 p-3">
+    <summary class="cursor-pointer text-sm font-medium">Add a meeting</summary>
+    <form method="post" action={actions.meetings.add} class="mt-3 grid gap-3 @md:grid-cols-2">
+      <input type="hidden" name="weddingId" value={weddingId} />
+      <div><label class="label" for="m-purpose">What for</label><select class="field" id="m-purpose" name="purpose">{MEETING_PURPOSES.map((p) => <option value={p} selected={p === next}>{PURPOSE_LABEL[p]}</option>)}</select></div>
+      <div><label class="label" for="m-format">How</label><select class="field" id="m-format" name="format">{MEETING_FORMATS.map((f) => <option value={f} selected={f === "call"}>{FORMAT_LABEL[f]}</option>)}</select></div>
+      <div><label class="label" for="m-date">Date</label><input class="field" id="m-date" name="date" type="date" required value={addDays(today(), 7)} /></div>
+      <div><label class="label" for="m-time">Time</label><input class="field" id="m-time" name="time" type="time" value="10:00" /></div>
+      <div class="col-span-full"><label class="label" for="m-notes">Notes</label><textarea class="field" id="m-notes" name="notes" rows="3" data-rich placeholder="Palette, flowers they love or dislike, must-haves, venue rules"></textarea></div>
+      <div class="col-span-full"><Button type="submit" variant="outline">Add meeting</Button></div>
+    </form>
+  </details>
+</section>
