@@ -9,7 +9,7 @@ import { store } from "@/lib/store";
 import { longDate } from "@/lib/format";
 import { insightsSummary } from "@/insights/gather";
 import { sampleDataHere } from "@/lib/environment";
-import { canvaConfig } from "@/lib/canva";
+import { CANVA_OUTCOMES, canvaConfig } from "@/lib/canva";
 import { canvaConnected as hasCanvaSignIn } from "@/app";
 
 // Live never offers sample data or "Delete everything"; staging and local development do.
@@ -17,12 +17,17 @@ const sampleData = sampleDataHere();
 
 const s = await getSettings(store());
 const canvaSetUp = !!canvaConfig();
+// How a Canva connect just ended: a fixed outcome, worded here (see src/pages/canva/callback.ts).
+const canvaParam = Astro.url.searchParams.get("canva");
+const canvaOutcome: { notice?: string; error?: string } | null = canvaParam && canvaParam in CANVA_OUTCOMES ? CANVA_OUTCOMES[canvaParam as keyof typeof CANVA_OUTCOMES] : null;
 const canvaTemplate = !!canvaConfig()?.brandTemplateId;
 const canvaConnected = canvaSetUp && (await hasCanvaSignIn(store()));
 const insights = await insightsSummary();
 ---
 <AppLayout title="Settings">
   <PageHeader title="Settings" subtitle={sampleData ? "Business details, connections, insights and sample data." : "Business details, connections and insights."} />
+  {canvaOutcome?.notice && <p role="status" class="mb-6 rounded-lg border border-brand/30 bg-secondary px-4 py-3 text-sm">{canvaOutcome.notice}</p>}
+  {canvaOutcome?.error && <p role="alert" class="mb-6 rounded-lg border border-destructive/30 bg-accent px-4 py-3 text-sm text-destructive">{canvaOutcome.error}</p>}
   <div class="grid gap-4 lg:grid-cols-2">
     <Panel title="Business details">
       <form method="post" action={actions.settings.save} class="space-y-4">
