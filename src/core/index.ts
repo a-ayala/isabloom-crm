@@ -67,4 +67,4 @@ export {
 export { checkArchive, withoutArchived } from "./archive";
 export { studioFolders, type BinderInFolder, type FolderBook, type FolderFigures } from "./folders";
 export { binderEntries, filterBinder, linkTitle, linkUrl, noteTitle, ENTRY_KINDS, type BinderEntry, type Entry, type EntryBook, type EntryKind, type KindInBinder } from "./entries";
-export { canvaCopy, CANVA_FEE_SLOTS, CANVA_SECTION_SLOTS, dateWords, plainText, pounds, type CanvaCopy, type CanvaCopyInput } from "./canva-copy";
+export { canvaCopy, CANVA_FEE_SLOTS, CANVA_OPTION_SLOTS, CANVA_SECTION_SLOTS, dateWords, plainText, pounds, type CanvaCopy, type CanvaCopyInput } from "./canva-copy";

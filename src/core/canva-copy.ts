@@ -1,5 +1,5 @@
 import { addMonths, type IsoDate } from "./dates";
-import { proposalTotals, sectionPrice, type ProposalFee, type ProposalSection } from "./proposal";
+import { proposalTotals, type ProposalFee, type ProposalSection } from "./proposal";
 
 /**
  * The Canva copy: the Proposal the Florist sends, laid out in her own Canva design. The CRM
@@ -7,12 +7,14 @@ import { proposalTotals, sectionPrice, type ProposalFee, type ProposalSection } 
  * brand template names its fields to match these, so the names below are the contract
  * between the two (docs/canva.md lists them for setting up the template).
  *
- * Autofill cannot add pages, so the template holds a fixed number of Section and Fee slots.
- * Slots past the last Section are filled with blanks for her to delete, and Sections that
- * don't fit are named so the page can say so. Swatch colours can't be autofilled either:
- * only the Palette's words are.
+ * Autofill cannot add pages, so the template holds a fixed number of Section, Option and Fee
+ * slots. Slots past the last are filled with blanks for her to delete, and Sections that don't
+ * fit are named so the page can say so. Swatch colours and photos can't come from the CRM:
+ * only the Palette's words do.
  */
 export const CANVA_SECTION_SLOTS = 8;
+/** Options shown per Section: her template offers up to three, as for table arrangements. */
+export const CANVA_OPTION_SLOTS = 3;
 export const CANVA_FEE_SLOTS = 4;
 
 export interface CanvaCopyInput {
@@ -39,13 +41,12 @@ export function canvaCopy(p: CanvaCopyInput): CanvaCopy {
   const fields: Record<string, string> = {
     name_1: name1,
     name_2: name2,
-    date: p.date ? dateWords(p.date) : "",
+    date: p.date ? dateWords(p.date, true) : "",
     venue: p.venue ?? "",
     palette: plainText(p.palette),
   };
 
-  p.sections.slice(0, CANVA_SECTION_SLOTS).forEach((s, i) => fillSection(fields, i + 1, s));
-  for (let n = p.sections.length + 1; n <= CANVA_SECTION_SLOTS; n++) fillSection(fields, n, null);
+  for (let n = 1; n <= CANVA_SECTION_SLOTS; n++) fillSection(fields, n, p.sections[n - 1] ?? null);
 
   for (let n = 1; n <= CANVA_FEE_SLOTS; n++) {
     const fee = p.fees[n - 1];
@@ -53,34 +54,33 @@ export function canvaCopy(p: CanvaCopyInput): CanvaCopy {
     fields[`fee_${n}_price`] = fee ? pounds(fee.pricePence) : "";
   }
 
-  // A Section still waiting for a choice leaves the sums open, as her summary page shows "TBC".
+  // Her summary adds up the Sections already settled and notes those still open
+  // ("*excluding any table arrangements"); the total waits until every choice is made.
   const open = totals.undecided.length > 0;
-  fields.arrangements = open ? "TBC" : pounds(totals.sectionsPence);
+  fields.arrangements = pounds(totals.sectionsPence);
+  fields.arrangements_note = open ? `*excluding ${totals.undecided.join(", ")}` : "";
   fields.total = open ? "TBC" : pounds(totals.totalPence);
-  fields.deposit = open ? "TBC" : pounds(totals.depositPence);
+  fields.deposit_percent = `${p.depositPercent}%`;
   fields.balance_due = p.date ? dateWords(addMonths(p.date, -1)) : "";
 
   return { fields, leftOut: p.sections.slice(CANVA_SECTION_SLOTS).map((s) => s.title) };
 }
 
+/**
+ * A Section's title and description, then each Option as its own description and price, as her
+ * pages set them (the price is bold, so it needs its own text box). Once the couple has chosen,
+ * only the chosen Option is shown.
+ */
 function fillSection(fields: Record<string, string>, n: number, s: ProposalSection | null) {
   fields[`section_${n}_title`] = s?.title ?? "";
   fields[`section_${n}_description`] = s ? plainText(s.description) : "";
-  fields[`section_${n}_price`] = s ? priceLines(s) : "";
+  const options = !s ? [] : s.options.length > 1 && s.chosen != null && s.options[s.chosen] ? [s.options[s.chosen]!] : s.options;
+  for (let m = 1; m <= CANVA_OPTION_SLOTS; m++) {
+    const o = options[m - 1];
+    fields[`section_${n}_option_${m}_description`] = o ? plainText(o.description) : "";
+    fields[`section_${n}_option_${m}_price`] = o ? pounds(o.pricePence) : "";
+  }
 }
-
-/** One price, or one line per Option ("£150, large") when the couple has a choice. */
-function priceLines(s: ProposalSection): string {
-  if (s.options.length === 0) return "";
-  if (s.options.length === 1) return withWords(s.options[0]!.pricePence, s.options[0]!.description);
-  if (sectionPrice(s) != null && s.chosen != null) return withWords(s.options[s.chosen]!.pricePence, s.options[s.chosen]!.description);
-  return s.options.map((o) => withWords(o.pricePence, o.description)).join("\n");
-}
-
-const withWords = (pence: number, words: string) => {
-  const w = plainText(words);
-  return w ? `${pounds(pence)}, ${w}` : pounds(pence);
-};
 
 /** "Janine & Alex" to its two names for the cover; one name stays one. */
 function splitNames(names: string): string[] {
@@ -97,11 +97,11 @@ export function pounds(pence: number): string {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: whole ? 0 : 2 }).format(pence / 100);
 }
 
-/** "7th November 2027". */
-export function dateWords(d: IsoDate): string {
+/** "7th November 2027", or "7th November, 2027" as her cover writes it. */
+export function dateWords(d: IsoDate, comma = false): string {
   const [y, m, day] = d.split("-").map(Number) as [number, number, number];
   const month = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
-  return `${day}${ordinal(day)} ${month} ${y}`;
+  return `${day}${ordinal(day)} ${month}${comma ? "," : ""} ${y}`;
 }
 
 const ordinal = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
