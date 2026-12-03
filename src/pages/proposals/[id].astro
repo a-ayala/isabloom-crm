@@ -6,38 +6,36 @@ import StatusBadge from "@/components/app/StatusBadge.astro";
 import { Button } from "@/components/ui/button";
 import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
 import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro";
-import { DEFAULT_DEPOSIT_PERCENT, proposalTotals, readSections, sectionPrice, type ProposalSection } from "@/core";
+import { PROPOSAL_STATUSES, proposalTotals, readDepositPercent, readSections, sectionPrice, type ProposalSection } from "@/core";
 import { loadAll, updateProposal } from "@/lib/data";
-import { longDate, money, today } from "@/lib/format";
+import { longDate, money, PROPOSAL_STATUS_LABEL, sectionPriceLabel, today } from "@/lib/format";
 import { isoDate, oneOf, optional, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
+import { fail, handlePost, messageFor } from "@/lib/page";
 import { readProposalForm } from "@/lib/proposal-form";
-
-const STATUSES = ["draft", "generated", "sent", "accepted", "declined"] as const;
 
 const id = Astro.params.id!;
 /** Saves the editor's fields. The business logic checks them and works out every figure. */
 async function save(f: FormData) {
-  const status = oneOf(f, "status", STATUSES) ?? "draft";
+  const status = oneOf(f, "status", PROPOSAL_STATUSES) ?? "draft";
   const canva = str(f, "canvaUrl");
   if (canva && !/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(canva)) fail("The design link should be a canva.com link.");
-  const deposit = Number(str(f, "depositPercent") || DEFAULT_DEPOSIT_PERCENT);
-  if (!Number.isInteger(deposit) || deposit < 0 || deposit > 100) fail("The deposit should be a whole percentage from 0 to 100.");
-  const { sections, fees } = readProposalForm(f);
-  const book = await loadAll();
-  const existing = book.proposals.find((p) => p.id === id);
-  await updateProposal(id, {
-    status,
-    canvaUrl: canva || null,
-    sentOn: status === "sent" && !existing?.sentOn ? today() : existing?.sentOn ?? null,
-    names: optional(f, "names"),
-    date: isoDate(f, "date"),
-    venue: optional(f, "venue"),
-    depositPercent: deposit,
-    sections,
-    fees,
-  });
-  return { accepted: status === "accepted" && existing?.status !== "accepted", sections, fees, deposit };
+  const deposit = readDepositPercent(str(f, "depositPercent"));
+  const { sections, fees, postedAt } = readProposalForm(f);
+  const saved = await updateProposal(
+    id,
+    {
+      status,
+      canvaUrl: canva || null,
+      names: optional(f, "names"),
+      date: isoDate(f, "date"),
+      venue: optional(f, "venue"),
+      depositPercent: deposit,
+      sections,
+      fees,
+    },
+    today(),
+  );
+  return { accepted: saved.accepted, valueSet: saved.valuePence != null, sections, fees, deposit, postedAt };
 }
 
 // Autosave: the page posts the form as you type and shows the figures the server sends back.
@@ -51,17 +49,18 @@ if (Astro.request.method === "POST" && Astro.request.headers.get("x-autosave") =
       totals: { sections: money(t.sectionsPence), fees: money(t.feesPence), total: money(t.totalPence), deposit: money(t.depositPence) },
       depositLabel: `Deposit (${r.deposit}%)`,
       undecided: t.undecided.length ? `Not in the total until an option is chosen: ${t.undecided.join(", ")}.` : "",
-      sectionPrices: r.sections.map((s) => { const p = sectionPrice(s); return p == null ? "Choose an option" : p ? money(p) : "No price"; }),
-      accepted: r.accepted,
+      // Keyed by the posted section number, which is the editor's data-section.
+      sectionPrices: Object.fromEntries(r.sections.map((s, k) => [r.postedAt[k], sectionPriceLabel(sectionPrice(s))])),
+      saved: r.valueSet ? "Saved. Accepted: the job's value is now this total." : r.accepted ? "Saved. Accepted." : "All changes saved.",
     });
   } catch (e) {
-    return json({ ok: false, error: e instanceof Error ? e.message : "Not saved." });
+    return json({ ok: false, error: messageFor(e) });
   }
 }
 
 const res = await handlePost(Astro, async (f) => {
   const r = await save(f);
-  return { notice: r.accepted ? "Proposal accepted. The job's value is now its total." : "Proposal saved." };
+  return { notice: r.valueSet ? "Proposal accepted. The job's value is now its total." : r.accepted ? "Proposal accepted." : "Proposal saved." };
 });
 if (res) return res;
 
@@ -123,7 +122,7 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
       </Panel>
       <Panel title="Status and design">
         <div class="space-y-4">
-          <div><label class="label" for="status">Status</label><select class="field" id="status" name="status">{STATUSES.map((s) => <option value={s} selected={s === proposal.status}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}</select></div>
+          <div><label class="label" for="status">Status</label><select class="field" id="status" name="status">{PROPOSAL_STATUSES.map((s) => <option value={s} selected={s === proposal.status}>{PROPOSAL_STATUS_LABEL[s]}</option>)}</select></div>
           <div>
             <label class="label" for="canvaUrl">Canva design link</label>
             <input class="field" id="canvaUrl" name="canvaUrl" type="url" value={proposal.canvaUrl ?? ""} placeholder="https://www.canva.com/design/…" />
@@ -163,30 +162,46 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
       });
 
       // Autosave: post the form a moment after typing stops, then show the server's figures.
+      // `edits` counts changes; `saved` is the count the last good save covered, so "saved"
+      // is only shown when nothing was typed while that save was on its way.
       const form = document.getElementById("proposal-form");
       const state = document.getElementById("save-state");
-      let timer, pending = Promise.resolve();
+      let timer, pending = Promise.resolve(), edits = 0, saved = 0;
       const autosave = () => {
         pending = pending.then(async () => {
+          const at = edits;
+          if (at === saved) return;
           state.textContent = "Saving…";
           try {
             const res = await fetch(location.pathname, { method: "POST", body: new FormData(form), headers: { "x-autosave": "1" } });
             const r = await res.json();
             if (!r.ok) { state.textContent = `Not saved yet: ${r.error}`; return; }
+            saved = at;
             for (const [k, v] of Object.entries(r.totals)) document.querySelector(`[data-total="${k}"]`).textContent = v;
             document.querySelector("[data-deposit-label]").textContent = r.depositLabel;
             document.querySelector("[data-undecided]").textContent = r.undecided;
-            const live = [...list.querySelectorAll("[data-section]")].filter((el) => !el.querySelector('input[name$="_remove"]:checked') && (el.querySelector('input[name$="_title"]').value.trim() || el.querySelector('textarea[name$="_desc"]').value.trim()));
-            live.forEach((el, i) => { const p = el.closest("section")?.querySelector("[data-price]"); if (p && r.sectionPrices[i]) p.textContent = r.sectionPrices[i]; });
-            state.textContent = r.accepted ? "Saved. Accepted: the job's value is now this total." : "All changes saved.";
+            for (const [i, text] of Object.entries(r.sectionPrices)) {
+              const p = list.querySelector(`[data-section="${i}"]`)?.closest("section")?.querySelector("[data-price]");
+              if (p) p.textContent = text;
+            }
+            if (edits !== at) state.textContent = "Unsaved changes…";
+            else state.textContent = r.saved;
           } catch {
             state.textContent = "Couldn't save. Check your connection; your changes are still on the page.";
           }
         });
       };
-      const schedule = () => { clearTimeout(timer); state.textContent = "Unsaved changes…"; timer = setTimeout(autosave, 800); };
+      const schedule = () => { edits++; clearTimeout(timer); state.textContent = "Unsaved changes…"; timer = setTimeout(autosave, 800); };
       form.addEventListener("input", schedule);
       form.addEventListener("change", schedule);
+      // A normal save posts the whole form, so nothing is lost by leaving through it.
+      let submitting = false;
+      form.addEventListener("submit", () => { submitting = true; });
+      window.addEventListener("beforeunload", (e) => {
+        if (submitting || edits === saved) return;
+        e.preventDefault();
+        e.returnValue = "";
+      });
     })();
   </script>
 </AppLayout>

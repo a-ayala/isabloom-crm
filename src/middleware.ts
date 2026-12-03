@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { defineMiddleware } from "astro:middleware";
-import { createAccessVerifier } from "@/lib/access";
+import { createAccessVerifier, isOpenMode } from "@/lib/access";
 
 const vars = env as unknown as Record<string, string | undefined>;
 
@@ -21,8 +21,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Local development only: `import.meta.env.DEV` is false in every production build.
   const devEmail = import.meta.env.DEV ? vars["ACCESS_DEV_BYPASS_EMAIL"] : undefined;
   // AUTH_MODE=open turns sign-in off entirely, for early testing with sample data only.
-  // Anything else (including unset) keeps the Access check on.
-  const open = vars["AUTH_MODE"] === "open";
+  // It is honoured only on staging (ENVIRONMENT, from wrangler.jsonc) and in local development;
+  // on live, or with anything else (including unset), the Access check stays on.
+  const open = isOpenMode({ authMode: vars["AUTH_MODE"], environment: vars["ENVIRONMENT"], dev: import.meta.env.DEV });
   const identity = devEmail
     ? { email: devEmail }
     : open

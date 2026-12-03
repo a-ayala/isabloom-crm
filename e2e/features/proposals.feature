@@ -55,6 +55,43 @@ Feature: Proposals are built from priced sections and save as you type
     And I open the job
     Then the job's "Job value" is "£600.00"
 
+  Scenario: A free option can still be saved after a reload
+    When I add a section "Buttonholes" with options:
+      | option   | price |
+      | Included | 0     |
+    Then the proposal total is "£0.00"
+    When I reload the page
+    And I add a fee "Travel" of "45"
+    Then the proposal total is "£45.00"
+    And the proposal is saved
+
+  Scenario: A removed section leaves the total
+    When I add a section "Bridal bouquet" with options:
+      | option | price |
+      | Large  | 150   |
+    And I add a section "Ceremony arch" with options:
+      | option | price |
+      | Arch   | 600   |
+    Then the proposal total is "£750.00"
+    When I reload the page
+    And I remove the section "Bridal bouquet"
+    Then the proposal total is "£600.00"
+    When I reload the page
+    Then the proposal total is "£600.00"
+
+  Scenario: Editing an accepted proposal keeps a job value set by hand afterwards
+    When I add a section "Ceremony arch" with options:
+      | option | price |
+      | Arch   | 600   |
+    And I set the proposal status to "Accepted"
+    And I save the job details with:
+      | field     | value |
+      | Value (£) | 750   |
+    And I open the proposal
+    And I add a fee "Travel" of "45"
+    Then the proposal total is "£645.00"
+    And the job's "Job value" is "£750.00"
+
   Scenario: A wedding has only one proposal
     When I open the job
     Then the job offers to open its proposal, not start another

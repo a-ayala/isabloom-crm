@@ -7,7 +7,8 @@ import { getSettings, saveSettings } from "@/lib/data";
 import { clearAll, loadSampleData } from "@/lib/seed";
 import { str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
-import { today } from "@/lib/format";
+import { longDate, today } from "@/lib/format";
+import { gatherInsights, insightsSummary } from "@/insights/gather";
 
 const res = await handlePost(Astro, async (f) => {
   const intent = str(f, "intent");
@@ -19,6 +20,10 @@ const res = await handlePost(Astro, async (f) => {
       deposit_note: str(f, "deposit_note"),
     });
     return { notice: "Settings saved." };
+  }
+  if (intent === "insights") {
+    const { snapshots } = await gatherInsights(today());
+    return { notice: `Insights gathered for ${snapshots} booked wedding${snapshots === 1 ? "" : "s"}.` };
   }
   if (str(f, "confirm") !== "yes") fail("Tick the box to confirm. This replaces every record.");
   if (intent === "sample") {
@@ -34,6 +39,7 @@ const res = await handlePost(Astro, async (f) => {
 if (res) return res;
 
 const s = await getSettings();
+const insights = await insightsSummary();
 ---
 <AppLayout title="Settings">
   <PageHeader title="Settings" subtitle="Business details, connections and sample data." />
@@ -59,6 +65,12 @@ const s = await getSettings();
           <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Stripe</span><br /><span class="text-muted-foreground">Invoices and card payments</span></span><span class="text-muted-foreground">Not connected yet</span></li>
           <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Canva</span><br /><span class="text-muted-foreground">Proposal designs and gallery</span></span><span class="text-muted-foreground">Links only for now</span></li>
         </ul>
+      </Panel>
+
+      <Panel title="Insights">
+        <p class="text-sm text-muted-foreground mb-3">Every Monday morning the app records facts about each booked wedding, such as the budget against what was proposed. They'll be turned into insights later.</p>
+        <p class="text-sm mb-4" data-insights>{insights.snapshots === 0 ? "Nothing gathered yet." : `${insights.snapshots} snapshot${insights.snapshots === 1 ? "" : "s"} of ${insights.weddings} wedding${insights.weddings === 1 ? "" : "s"}, last on ${longDate(insights.lastTakenOn)}.`}</p>
+        <form method="post"><input type="hidden" name="intent" value="insights" /><Button type="submit" variant="outline">Gather now</Button></form>
       </Panel>
 
       <Panel title="Sample data">

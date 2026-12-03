@@ -1,4 +1,12 @@
-import { expect, expectNoError, openJob, Then, When } from "./fixtures";
+import type { Locator, Page } from "@playwright/test";
+import { expect, openJob, submit, Then, When } from "./fixtures";
+
+/** The state badge on an invoice row (Draft, Unpaid, Overdue, Paid or Void), not its buttons. */
+const badge = (row: Locator) => row.locator("span.rounded-full");
+
+/** The job page's row for the invoice of this amount. */
+const jobInvoice = (page: Page, amount: string) =>
+  page.locator("li").filter({ hasText: amount }).filter({ hasText: /INV-/ });
 
 When(
   "I create a draft {string} invoice for {string} due {string}",
@@ -7,22 +15,27 @@ When(
     await page.locator("#kind").selectOption({ label: kind });
     await page.locator("#amount").fill(amount);
     await page.locator("#dueOn").fill(due);
-    await page.getByRole("button", { name: "Create draft invoice" }).click();
-    await expectNoError(page);
+    await submit(page, page.getByRole("button", { name: "Create draft invoice" }));
   },
 );
 
 const ACTION = { sent: "Mark sent", paid: "Mark paid", void: "Void" } as const;
+const actionButton = (scope: Locator | Page, to: string) =>
+  scope.getByRole("button", { name: ACTION[to as keyof typeof ACTION], exact: true });
+
 When("I mark the invoice {string}", async ({ page, world }, to: string) => {
   await openJob(page, world);
-  await page.getByRole("button", { name: ACTION[to as keyof typeof ACTION], exact: true }).click();
-  await expectNoError(page);
+  await submit(page, actionButton(page, to));
+});
+
+When("I mark the invoice for {string} {string}", async ({ page, world }, amount: string, to: string) => {
+  await openJob(page, world);
+  await submit(page, actionButton(jobInvoice(page, amount), to));
 });
 
 Then("the job's invoice for {string} is {string}", async ({ page, world }, amount: string, state: string) => {
   await openJob(page, world);
-  const row = page.locator("li").filter({ hasText: amount }).filter({ hasText: /INV-/ });
-  await expect(row).toContainText(state);
+  await expect(badge(jobInvoice(page, amount))).toHaveText(state);
 });
 
 Then("the suggested invoice is a {string} with no amount filled in", async ({ page, world }, kind: string) => {
@@ -39,11 +52,13 @@ Then("the suggested invoice is a {string} for {string}", async ({ page, world },
 
 When("I open the {string} invoices", async ({ page }, view: string) => {
   await page.goto("/invoices");
-  await page.getByRole("navigation", { name: "Invoice status" }).getByRole("link", { name: view, exact: true }).click();
+  const link = page.getByRole("navigation", { name: "Invoice status" }).getByRole("link", { name: view, exact: true });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "page");
 });
 
 Then("the list shows an invoice for {string} marked {string}", async ({ page }, amount: string, state: string) => {
-  await expect(page.locator("main li").filter({ hasText: amount })).toContainText(state);
+  await expect(badge(page.locator("main li").filter({ hasText: amount }))).toHaveText(state);
 });
 
 Then("the list is empty", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialStage, inJobFilter, isBooked, jobFilters, markLost, moveStage, pipelineFor, reopen } from "./index";
+import { initialStage, inJobFilter, isBooked, jobFilters, markLost, moveStage, pipelineFor, readyToInvoice, reopen } from "./index";
 
 describe("pipelines", () => {
   it("takes a wedding from enquiry through consultation, proposal and final details to done", () => {
@@ -17,12 +17,12 @@ describe("pipelines", () => {
   });
 
   it("moves a job to any stage in its own pipeline, including back to consultation to refine a proposal", () => {
-    expect(moveStage({ type: "wedding", stage: "Proposal" }, "Consultation")).toEqual({ type: "wedding", stage: "Consultation" });
+    expect(moveStage({ type: "wedding", stage: "Proposal" }, "Consultation", "2026-12-02")).toEqual({ type: "wedding", stage: "Consultation" });
   });
 
   it("refuses a stage from another pipeline, or any stage for a job type without one", () => {
-    expect(() => moveStage({ type: "wedding", stage: "Enquiry" }, "Active")).toThrow(/not a wedding stage/);
-    expect(() => moveStage({ type: "order", stage: null }, "Done")).toThrow(/no pipeline/);
+    expect(() => moveStage({ type: "wedding", stage: "Enquiry" }, "Active", "2026-12-02")).toThrow(/not a wedding stage/);
+    expect(() => moveStage({ type: "order", stage: null }, "Done", "2026-12-02")).toThrow(/no pipeline/);
   });
 });
 
@@ -35,8 +35,8 @@ describe("lost jobs", () => {
   it("can't lose a finished job or move a lost one until it is reopened", () => {
     expect(() => markLost({ type: "wedding", stage: "Done" }, "other", "2026-12-02")).toThrow(/finished/);
     const lost = markLost({ type: "event" as const, stage: "Quoted" }, "no_reply", "2026-12-02");
-    expect(() => moveStage(lost, "Booked")).toThrow(/Reopen/);
-    expect(moveStage(reopen(lost), "Booked").stage).toBe("Booked");
+    expect(() => moveStage(lost, "Booked", "2026-12-02")).toThrow(/Reopen/);
+    expect(moveStage(reopen(lost), "Booked", "2026-12-02").stage).toBe("Booked");
   });
 });
 
@@ -72,5 +72,29 @@ describe("jobs list filters", () => {
     expect(inJobFilter({ type: "wedding", stage: "Proposal", lostReason: "budget" }, "lost", t)).toBe(true);
     expect(inJobFilter({ type: "order", stage: null, date: "2026-12-05" }, "open", t)).toBe(true);
     expect(inJobFilter({ type: "order", stage: null, date: "2026-12-01" }, "done", t)).toBe(true);
+  });
+});
+
+describe("ending a contract", () => {
+  const contract = { type: "contract" as const, stage: "Active", endDate: null };
+  const terms = (endDate: string | null) => ({
+    schedule: { startDate: "2026-09-03", everyDays: 14, endDate },
+    skipped: [],
+    perVisitPence: 9500,
+    billing: "per_visit" as const,
+  });
+
+  it("stops offering visits once a contract has ended", () => {
+    const ended = moveStage(contract, "Ended", "2026-10-02");
+    expect(ended.endDate).toBe("2026-10-02");
+    expect(readyToInvoice(terms(ended.endDate), [], "2026-12-02").map((r) => r.kind === "visit" && r.visitDate)).toEqual([
+      "2026-09-03",
+      "2026-09-17",
+      "2026-10-01",
+    ]);
+  });
+
+  it("keeps an end date the Florist already set", () => {
+    expect(moveStage({ ...contract, endDate: "2026-11-26" }, "Ended", "2026-10-02").endDate).toBe("2026-11-26");
   });
 });
