@@ -61,9 +61,18 @@ Feature: Weddings move through their pipeline
     When I save the day plan with:
       | field                   | value                          |
       | Delivery                | 08:00                          |
-      | Set-up                  | 08:30 to 11:30                 |
+      | Set-up from             | 08:30                          |
+      | Set-up until            | 11:30                          |
       | Freelancers             | Jo helping with set-up, 8 to 12 |
       | Hire items out          | Arch frame, 6 bud vases        |
     And I reload the page
-    Then the day plan shows "Jo helping with set-up, 8 to 12" for "Freelancers"
+    Then the day plan shows "11:30" for "Set-up until"
+    And the day plan shows "Jo helping with set-up, 8 to 12" for "Freelancers"
     And the day plan shows "Arch frame, 6 bud vases" for "Hire items out"
+
+  Scenario: A set-up can't finish before it starts
+    When I try to save the day plan with:
+      | field        | value |
+      | Set-up from  | 11:00 |
+      | Set-up until | 09:00 |
+    Then I'm told "Set-up must finish after it starts."

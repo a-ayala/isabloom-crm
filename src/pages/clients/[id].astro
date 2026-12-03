@@ -6,7 +6,7 @@ import TypeChip from "@/components/app/TypeChip.astro";
 import Empty from "@/components/app/Empty.astro";
 import ClientFields from "@/components/app/ClientFields.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { createConsultation, deleteConsultation, loadAll, revenueOf, updateClient } from "@/lib/data";
+import { archiveClient, createConsultation, deleteConsultation, loadAll, revenueOf, updateClient } from "@/lib/data";
 import { CONSULTATION_MODES } from "@/core";
 import { CLIENT_KIND_LABEL, CONSULTATION_MODE_LABEL, longDate, money, today, jobStatus } from "@/lib/format";
 import { isoDate, oneOf, optional, str } from "@/lib/forms";
@@ -38,6 +38,10 @@ const res = await handlePost(Astro, async (f) => {
     });
     return { notice: mode === "email" ? "Consultation added." : "Consultation added to the calendar." };
   }
+  if (intent === "archive") {
+    await archiveClient(id, today());
+    return { to: "/clients", notice: "Client archived, with their jobs. You can restore them from Settings." };
+  }
   if (intent === "delete-consultation") {
     await deleteConsultation(id, str(f, "consultationId"));
     return { notice: "Consultation removed." };
@@ -48,7 +52,7 @@ if (res) return res;
 
 const book = await loadAll();
 const client = book.clients.find((c) => c.id === id);
-if (!client) return Astro.redirect("/clients?error=That+client+no+longer+exists.", 303);
+if (!client) return Astro.redirect("/clients?error=That+client+is+archived+or+no+longer+exists.", 303);
 const jobs = book.jobs.filter((j) => j.clientId === id);
 const consultations = book.consultations.filter((c) => c.clientId === id);
 const paid = jobs.reduce((s, j) => s + revenueOf(book, j.id).paidPence, 0);
@@ -101,12 +105,21 @@ const t = today();
         </form>
       </Panel>
     </div>
-    <Panel title="Details">
-      <form method="post" class="space-y-4">
-        <input type="hidden" name="intent" value="edit" />
-        <ClientFields client={client} />
-        <Button type="submit">Save</Button>
-      </form>
-    </Panel>
+    <div class="space-y-4">
+      <Panel title="Details">
+        <form method="post" class="space-y-4">
+          <input type="hidden" name="intent" value="edit" />
+          <ClientFields client={client} />
+          <Button type="submit">Save</Button>
+        </form>
+      </Panel>
+      <Panel title="Archive">
+        <form method="post" class="space-y-3">
+          <input type="hidden" name="intent" value="archive" />
+          <p class="text-sm text-muted-foreground">Archiving takes this client and all their jobs out of every list and total. You can restore them from Settings.</p>
+          <Button type="submit" variant="ghost">Archive client</Button>
+        </form>
+      </Panel>
+    </div>
   </div>
 </AppLayout>

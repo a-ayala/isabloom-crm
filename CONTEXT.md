@@ -68,6 +68,10 @@ _Avoid_: Status (for Jobs)
 The outcome of a Job that will not go ahead, reachable from any Stage before the last. A Lost Job keeps the Stage it was lost at and a Lost reason, and can be reopened. Lost is not a Stage.
 _Avoid_: Cancelled, dead, closed
 
+**Archived**:
+A Client or Job put away for good, such as a duplicate, a test or a mistake. It and everything that belongs to it (Proposal, Invoices, Day plan, Consultations) are left out of every list, total and the calendar; an archived Client takes all their Jobs with them. Only allowed while none of its Invoices still counts, so totals stay true. Restored from Settings. Unlike Lost, it says nothing about the work.
+_Avoid_: Deleted, hidden
+
 **Booked**:
 A Job whose date is committed: a Wedding from Deposit taken & booked on, an Event from Booked on, an Active Contract, and every One-off order. A Wedding or Event that is not yet Booked still shows in the calendar, marked as not booked.
 _Avoid_: Confirmed, secured
@@ -76,7 +80,7 @@ _Avoid_: Confirmed, secured
 The Wedding Stage in the weeks before the day when final numbers are agreed and the Final balance is invoiced. It starts with the Pre-wedding check-in.
 
 **Day plan**:
-The practical plan for a Wedding or Event day: delivery, set-up and breakdown times, the on-site contact, access, hire items going out, and any freelancers helping.
+The practical plan for a Wedding or Event day: delivery, set-up (from and until) and breakdown times of day, the on-site contact, access, hire items going out, and any freelancers helping.
 _Avoid_: Run sheet, schedule (which belongs to Contracts)
 
 **Pre-wedding check-in**:

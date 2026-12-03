@@ -9,9 +9,11 @@ import VenueField from "@/components/app/VenueField.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { billsVisits, byInvoiceNumber, contractVisits, jobActions, LOST_REASONS, readyToInvoice, suggestInvoice, type LostReason } from "@/core";
+import { addDays, billsVisits, byInvoiceNumber, CONSULTATION_MODES, contractVisits, dayPlanTimes, jobActions, LOST_REASONS, readyToInvoice, suggestInvoice, type LostReason } from "@/core";
 import {
+  addJobConsultation,
   addPause,
+  archiveJob,
   createInvoice,
   createProposal,
   deletePause,
@@ -25,7 +27,7 @@ import {
   toggleSkippedVisit,
   updateJob,
 } from "@/lib/data";
-import { CONSULTATION_MODE_LABEL, INVOICE_KIND_LABEL, jobStatus, longDate, money, shortDate, today, weekday } from "@/lib/format";
+import { CONSULTATION_MODE_LABEL, INVOICE_KIND_LABEL, jobStatus, longDate, money, shortDate, today, TYPE_LABEL, weekday } from "@/lib/format";
 import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
 import { defaultDue, invoiceStatusAction } from "@/lib/invoice-actions";
 import { fail, handlePost } from "@/lib/page";
@@ -62,9 +64,7 @@ const res = await handlePost(Astro, async (f) => {
   }
   if (intent === "dayplan") {
     await saveDayPlan(id, {
-      deliveryTime: optional(f, "deliveryTime"),
-      setupTime: optional(f, "setupTime"),
-      breakdownTime: optional(f, "breakdownTime"),
+      ...dayPlanTimes({ delivery: str(f, "deliveryTime"), setupFrom: str(f, "setupTime"), setupUntil: str(f, "setupUntil"), breakdown: str(f, "breakdownTime") }),
       onSiteContact: optional(f, "onSiteContact"),
       access: optional(f, "access"),
       hireItems: optional(f, "hireItems"),
@@ -72,6 +72,20 @@ const res = await handlePost(Astro, async (f) => {
       notes: optional(f, "notes"),
     });
     return { notice: "Day plan saved." };
+  }
+  if (intent === "consultation") {
+    await addJobConsultation(id, {
+      mode: oneOf(f, "mode", CONSULTATION_MODES) ?? "video",
+      date: isoDate(f, "date"),
+      time: str(f, "time"),
+      title: str(f, "title"),
+      notes: optional(f, "notes"),
+    });
+    return { notice: "Consultation added." };
+  }
+  if (intent === "archive") {
+    await archiveJob(id, t);
+    return { to: "/jobs", notice: "Job archived. You can restore it from Settings." };
   }
   if (intent === "unpause") {
     await deletePause(id, str(f, "pauseId"));
@@ -128,7 +142,7 @@ if (res) return res;
 
 const book = await loadAll();
 const job = book.jobs.find((j) => j.id === id);
-if (!job) return Astro.redirect("/jobs?error=That+job+no+longer+exists.", 303);
+if (!job) return Astro.redirect("/jobs?error=That+job+is+archived+or+no+longer+exists.", 303);
 const client = book.clients.find((c) => c.id === job.clientId);
 const invoices = byInvoiceNumber(book.invoices.filter((i) => i.jobId === id), "oldest first");
 const revenue = revenueOf(book, id);
@@ -155,10 +169,13 @@ const defaultAmount = suggestion.amountPence != null ? (suggestion.amountPence /
 const statusText = jobStatus(job, t);
 const consultations = book.consultations.filter((c) => c.jobId === id);
 const plan = book.dayPlans.find((p) => p.jobId === id);
+const PLAN_TIMES = [
+  ["deliveryTime", "Delivery"],
+  ["setupTime", "Set-up from"],
+  ["setupUntil", "Set-up until"],
+  ["breakdownTime", "Breakdown or collection"],
+] as const;
 const PLAN_FIELDS = [
-  ["deliveryTime", "Delivery", "e.g. 08:00", false],
-  ["setupTime", "Set-up", "e.g. 08:30 to 11:30", false],
-  ["breakdownTime", "Breakdown or collection", "e.g. 23:30", false],
   ["onSiteContact", "On-site contact", "Name and phone", false],
   ["access", "Access and parking", "", true],
   ["hireItems", "Hire items out", "Arches, vases, candlesticks…", true],
@@ -290,10 +307,56 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
         </Panel>
       )}
 
+      {actions.takesConsultations && (
+        <Panel title="Consultations">
+          {consultations.length === 0 ? <p class="text-sm text-muted-foreground">None yet. Add the first below, including one held over email.</p> : (
+            <ul class="divide-y divide-border">
+              {consultations.map((c) => (
+                <li class="py-2 text-sm">
+                  <span class="font-medium">{c.title}</span>
+                  <span class="block text-muted-foreground">{CONSULTATION_MODE_LABEL[c.mode]}{c.date && ` · ${longDate(c.date)}`}{c.time && ` · ${c.time}`}</span>
+                  {c.notes && <span class="block whitespace-pre-line">{c.notes}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <details class="mt-4 rounded-lg bg-muted/60 p-3" open={consultations.length === 0}>
+            <summary class="cursor-pointer text-sm font-medium">Add a consultation</summary>
+            <form method="post" class="mt-3 grid gap-3 sm:grid-cols-3">
+              <input type="hidden" name="intent" value="consultation" />
+              <div><label class="label" for="c-mode">How</label><select class="field" id="c-mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
+              <div><label class="label" for="c-date">Date (blank for email)</label><input class="field" id="c-date" name="date" type="date" value={addDays(t, 7)} /></div>
+              <div><label class="label" for="c-time">Time</label><input class="field" id="c-time" name="time" type="time" value="10:00" /></div>
+              <div class="sm:col-span-3"><label class="label" for="c-title">What</label><input class="field" id="c-title" name="title" value={`${TYPE_LABEL[job.type]} consultation`} /></div>
+              <div class="sm:col-span-3"><label class="label" for="c-notes">Notes</label><textarea class="field" id="c-notes" name="notes" rows="3" placeholder="Palette, flowers they love or dislike, must-haves, venue rules"></textarea></div>
+              <div class="sm:col-span-3"><Button type="submit" variant="outline">Add consultation</Button></div>
+            </form>
+          </details>
+        </Panel>
+      )}
+
+      {actions.takesProposal && (
+        <Panel title="Proposal">
+          {proposal ? (
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span class="flex items-center gap-2 text-sm"><StatusBadge status={proposal.status} />{proposal.sentOn && <span class="text-muted-foreground">Sent {longDate(proposal.sentOn)}</span>}</span>
+              <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/proposals/${proposal.id}`}>Open</a>
+            </div>
+          ) : (
+            <form method="post"><input type="hidden" name="intent" value="proposal" /><p class="mb-3 text-sm text-muted-foreground">No proposal yet. Start one after the consultation.</p><Button type="submit" variant="outline">Start proposal</Button></form>
+          )}
+        </Panel>
+      )}
+
       {actions.takesDayPlan && (
         <Panel title="Day plan">
           <form method="post" class="grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="intent" value="dayplan" />
+            <div class="grid grid-cols-2 gap-3 sm:col-span-2 md:grid-cols-4">
+              {PLAN_TIMES.map(([key, label]) => (
+                <div><label class="label" for={`dp-${key}`}>{label}</label><input class="field" id={`dp-${key}`} name={key} type="time" value={plan?.[key] ?? ""} /></div>
+              ))}
+            </div>
             {PLAN_FIELDS.map(([key, label, hint, long]) => (
               <div class:list={[long && "sm:col-span-2"]}>
                 <label class="label" for={`dp-${key}`}>{label}</label>
@@ -326,35 +389,6 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
     </div>
 
     <div class="space-y-4">
-      {actions.takesConsultations && (
-        <Panel title="Consultations">
-          {consultations.length === 0 ? <p class="text-sm text-muted-foreground">None yet. Add one from the calendar, including ones held over email.</p> : (
-            <ul class="divide-y divide-border">
-              {consultations.map((c) => (
-                <li class="py-2 text-sm">
-                  <span class="font-medium">{c.title}</span>
-                  <span class="block text-muted-foreground">{CONSULTATION_MODE_LABEL[c.mode]}{c.date && ` · ${longDate(c.date)}`}{c.time && ` · ${c.time}`}</span>
-                  {c.notes && <span class="block whitespace-pre-line">{c.notes}</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-      )}
-
-      {actions.takesProposal && (
-        <Panel title="Proposal">
-          {proposal ? (
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <span class="flex items-center gap-2 text-sm"><StatusBadge status={proposal.status} />{proposal.sentOn && <span class="text-muted-foreground">Sent {longDate(proposal.sentOn)}</span>}</span>
-              <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/proposals/${proposal.id}`}>Open</a>
-            </div>
-          ) : (
-            <form method="post"><input type="hidden" name="intent" value="proposal" /><p class="mb-3 text-sm text-muted-foreground">No proposal yet. Start one after the consultation.</p><Button type="submit" variant="outline">Start proposal</Button></form>
-          )}
-        </Panel>
-      )}
-
       <Panel title="Details">
         <form method="post" class="space-y-3">
           <input type="hidden" name="intent" value="edit" />
@@ -382,6 +416,14 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
           <div><label class="label" for="e-budget">Client's budget (£)</label><input class="field" id="e-budget" name="budget" inputmode="decimal" value={job.budgetPence != null ? (job.budgetPence / 100).toFixed(2) : ""} /></div>
           <div><label class="label" for="e-notes">Notes</label><textarea class="field" id="e-notes" name="notes" rows="4" placeholder="e.g. arrive 08:00, side gate">{job.notes ?? ""}</textarea></div>
           <Button type="submit" variant="outline">Save details</Button>
+        </form>
+      </Panel>
+
+      <Panel title="Archive">
+        <form method="post" class="space-y-3">
+          <input type="hidden" name="intent" value="archive" />
+          <p class="text-sm text-muted-foreground">Archiving takes this job, its proposal and its plans out of every list and total. You can restore it from Settings.</p>
+          <Button type="submit" variant="ghost">Archive job</Button>
         </form>
       </Panel>
     </div>

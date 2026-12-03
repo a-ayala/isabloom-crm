@@ -1,7 +1,8 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   billsVisits,
   changeInvoiceStatus,
+  checkArchive,
   checkNewInvoice,
   checkSchedule,
   checkTakesProposal,
@@ -20,6 +21,7 @@ import {
   valueOnSave,
   venueKey,
   venueName,
+  withoutArchived,
   type ConsultationMode,
   DEFAULT_DEPOSIT_PERCENT,
   type InvoiceStatusTarget,
@@ -49,7 +51,11 @@ export type Consultation = typeof t.consultations.$inferSelect;
 export type InvoiceKind = Invoice["kind"];
 export type InvoiceStatus = Invoice["status"];
 
-/** The whole book. The business is small, so pages load it in one go and compute from it. */
+/**
+ * The whole book. The business is small, so pages load it in one go and compute from it.
+ * Archived Clients and Jobs, and everything that belongs to them, are left out (see
+ * `withoutArchived`); `archived` lists them for Settings to restore.
+ */
 export async function loadAll() {
   const d = db();
   const [clients, jobs, skipped, pauses, moves, dayPlans, invoices, proposals, consultations, venues] = await d.batch([
@@ -72,7 +78,7 @@ export async function loadAll() {
     pauses: pauses.filter((p) => p.jobId === j.id).map((p) => ({ id: p.id, from: p.from, to: p.to })),
     moves: moves.filter((m) => m.jobId === j.id).map((m) => ({ from: m.from, to: m.to })),
   }));
-  return { clients, jobs: withSkipped, dayPlans, invoices, proposals, consultations, venues };
+  return { ...withoutArchived({ clients, jobs: withSkipped, dayPlans, invoices, proposals, consultations }), venues };
 }
 export type Book = Awaited<ReturnType<typeof loadAll>>;
 
@@ -88,6 +94,19 @@ export async function createClient(values: typeof t.clients.$inferInsert) {
 
 export async function updateClient(id: string, values: Partial<typeof t.clients.$inferInsert>) {
   await db().update(t.clients).set(values).where(eq(t.clients.id, id));
+}
+
+/** Archives a Client, and with them all their Jobs. Refused while any of their Invoices counts. */
+export async function archiveClient(id: string, on: IsoDate) {
+  const d = db();
+  const jobIds = (await d.select({ id: t.jobs.id }).from(t.jobs).where(eq(t.jobs.clientId, id))).map((j) => j.id);
+  const invoices = jobIds.length ? await d.select({ status: t.invoices.status }).from(t.invoices).where(inArray(t.invoices.jobId, jobIds)) : [];
+  checkArchive("client", invoices);
+  await d.update(t.clients).set({ archivedOn: on }).where(eq(t.clients.id, id));
+}
+
+export async function restoreClient(id: string) {
+  await db().update(t.clients).set({ archivedOn: null }).where(eq(t.clients.id, id));
 }
 
 // Venues
@@ -161,6 +180,17 @@ export async function setStage(id: string, stage: string, today: IsoDate) {
 export async function loseJob(id: string, reason: LostReason, on: string) {
   const lost = markLost(await findJob(id), reason, on);
   await db().update(t.jobs).set({ lostReason: lost.lostReason, lostOn: lost.lostOn }).where(eq(t.jobs.id, id));
+}
+
+/** Archives a Job, with its Proposal, Invoices and plans. Refused while any of its Invoices counts. */
+export async function archiveJob(id: string, on: IsoDate) {
+  const d = db();
+  checkArchive("job", await d.select({ status: t.invoices.status }).from(t.invoices).where(eq(t.invoices.jobId, id)));
+  await d.update(t.jobs).set({ archivedOn: on }).where(eq(t.jobs.id, id));
+}
+
+export async function restoreJob(id: string) {
+  await db().update(t.jobs).set({ archivedOn: null }).where(eq(t.jobs.id, id));
 }
 
 export async function reopenJob(id: string) {
@@ -317,6 +347,12 @@ export async function createConsultation(input: {
   const { jobId, ...rest } = input;
   const job = jobId ? await findJob(jobId) : null;
   await db().insert(t.consultations).values(newConsultation({ ...rest, job }));
+}
+
+/** Adds a Consultation to a Job, for the Job's own Client. */
+export async function addJobConsultation(jobId: string, input: Omit<Parameters<typeof createConsultation>[0], "clientId" | "jobId">) {
+  const job = await findJob(jobId);
+  await db().insert(t.consultations).values(newConsultation({ ...input, clientId: job.clientId, job }));
 }
 
 /** Remove one of a Client's Consultations. */

@@ -11,6 +11,12 @@ Feature: Consultations and events
     Then the calendar shows "First chat, Ada Lovelace" on "2030-02-01"
     And the job lists the consultation "First chat" held by "Video call"
 
+  Scenario: A consultation can be added from the job itself
+    Given a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens" worth "4,000"
+    When I add a "Video call" consultation "First chat" on the job page on "2030-02-01" at "10:00"
+    Then the calendar shows "First chat, Ada Lovelace" on "2030-02-01"
+    And the job lists the consultation "First chat" held by "Video call"
+
   Scenario: A consultation over email is on the job but not in the calendar
     Given a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens" worth "4,000"
     When I add an "Over email" consultation "Ideas by email" for the job with notes "Loves peonies, no lilies"

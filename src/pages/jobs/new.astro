@@ -61,7 +61,7 @@ const preClient = Astro.url.searchParams.get("client") ?? "";
           {book.clients.map((c) => <option value={c.id} selected={c.id === preClient}>{c.name}</option>)}
         </select>
       </div>
-      <div><label class="label" for="newClient">New client's name</label><input class="field" id="newClient" name="newClient" placeholder="Only if new" /></div>
+      <div data-new-client><label class="label" for="newClient">New client's name</label><input class="field" id="newClient" name="newClient" placeholder="e.g. Harriet Hart" /></div>
       <div class="sm:col-span-2"><label class="label" for="title">Job title</label><input class="field" id="title" name="title" required placeholder="e.g. Hart wedding" /></div>
       <div><label class="label" for="date">Date <span class="font-normal text-muted-foreground">(first visit for contracts)</span></label><input class="field" id="date" name="date" type="date" required value={addDays(today(), 30)} /></div>
       <VenueField id="venue" venues={book.venues} />
@@ -86,5 +86,18 @@ const preClient = Astro.url.searchParams.get("client") ?? "";
     };
     document.querySelectorAll("[data-type-radio]").forEach((r) => r.addEventListener("change", sync));
     sync();
+
+    // The new client's name is only asked for when "New client…" is chosen.
+    const client = document.querySelector<HTMLElement & { value: string }>("#clientId")!;
+    const newClient = document.querySelector<HTMLElement>("[data-new-client]")!;
+    const newClientName = newClient.querySelector("input")!;
+    const syncClient = () => {
+      const isNew = client.value === "";
+      newClient.hidden = !isNew;
+      newClientName.required = isNew;
+      newClientName.disabled = !isNew;
+    };
+    client.addEventListener("change", syncClient);
+    syncClient();
   </script>
 </AppLayout>
