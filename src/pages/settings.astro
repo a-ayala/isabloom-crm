@@ -10,7 +10,7 @@ import { longDate } from "@/lib/format";
 import { insightsSummary } from "@/insights/gather";
 import { sampleDataHere } from "@/lib/environment";
 import { canvaConfig } from "@/lib/canva";
-import { canvaSignIn } from "@/app";
+import { canvaConnected as hasCanvaSignIn } from "@/app";
 
 // Live never offers sample data or "Delete everything"; staging and local development do.
 const sampleData = sampleDataHere();
@@ -18,7 +18,7 @@ const sampleData = sampleDataHere();
 const s = await getSettings(store());
 const canvaSetUp = !!canvaConfig();
 const canvaTemplate = !!canvaConfig()?.brandTemplateId;
-const canvaConnected = canvaSetUp && !!(await canvaSignIn(store()));
+const canvaConnected = canvaSetUp && (await hasCanvaSignIn(store()));
 const insights = await insightsSummary();
 ---
 <AppLayout title="Settings">
@@ -42,7 +42,7 @@ const insights = await insightsSummary();
       <Panel title="Connections" mobileClosed>
         <ul class="divide-y divide-border text-sm">
           <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Stripe</span><br /><span class="text-muted-foreground">Invoices and card payments</span></span><span class="text-muted-foreground">Not connected yet</span></li>
-          <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Canva</span><br /><span class="text-muted-foreground">Fills your proposal template</span></span>{canvaConnected ? <span class="text-right"><span class="text-muted-foreground">{canvaTemplate ? "Connected" : "Connected, waiting on the template"}</span><br /><a href="/canva/connect" class="text-xs underline">Connect again</a></span> : canvaSetUp ? <a href="/canva/connect" class="font-medium text-accent-foreground hover:underline">Connect Canva</a> : <span class="text-muted-foreground">Not set up on this site</span>}</li>
+          <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Canva</span><br /><span class="text-muted-foreground">Fills your proposal template</span></span>{canvaConnected ? <span class="text-right"><span class="text-muted-foreground">{canvaTemplate ? "Connected" : "Connected, waiting on the template"}</span><br /><a href="/canva/connect" class="text-xs underline">Connect again</a> · <form method="post" action={actions.settings.disconnectCanva} class="inline"><button type="submit" class="text-xs underline">Disconnect</button></form></span> : canvaSetUp ? <a href="/canva/connect" class="font-medium text-accent-foreground hover:underline">Connect Canva</a> : <span class="text-muted-foreground">Not set up on this site</span>}</li>
         </ul>
       </Panel>
 

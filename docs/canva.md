@@ -28,7 +28,18 @@ The CRM signs in to Canva as Aidan, and the template and the filled designs live
    - Scopes: `brandtemplate:meta:read`, `brandtemplate:content:read`, `design:meta:read`, `design:content:write`.
 3. **The base design (`DAHctOvWzTA`) published as a Brand template**, with its text boxes connected to the fields below (Canva editor → Apps → Bulk create / Data autofill). Fields the template lacks are left out; the template needs at least one.
 4. **Three secrets on each Worker** (`isabloom-crm-staging` and `isabloom-crm`), and in `.dev.vars` locally: `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET` and `CANVA_BRAND_TEMPLATE_ID` (the Brand template's ID, not the design's).
-5. **Connect Canva** once in the CRM's Settings. The sign-in is kept in the `settings` table (`canva_access_token`, `canva_refresh_token`, `canva_expires_at`) and renewed when it has under five minutes left. Canva's refresh tokens work once, so each renewal is saved before it is used. If a renewal is refused, Settings asks to connect again.
+5. **Connect Canva** once in the CRM's Settings. Connecting needs only the client ID and secret; the Canva copy also needs the template ID.
+
+## Security
+
+- **Who can connect:** every Canva route sits behind Cloudflare Access like the rest of the CRM. With sign-in off (staging's open mode) Connect Canva is refused, so nobody with the link can swap in their own account.
+- **OAuth:** code flow with PKCE (S256, a 64-byte random verifier) and a 32-byte random state. Both are kept in HttpOnly, SameSite=Lax cookies on `/canva` for ten minutes and deleted on the way back. A callback whose state doesn't match is refused. Canva's error text is never shown or logged.
+- **Tokens at rest:** stored in the `settings` table (`canva_access_token`, `canva_refresh_token`, `canva_expires_at`), encrypted with AES-GCM under a key derived (HKDF) from `CANVA_CLIENT_SECRET`, so a database export holds nothing usable on its own. Rotating the client secret makes them unreadable, and Canva is connected again. They are never put on a page or logged.
+- **Renewal:** when under five minutes are left. Refresh tokens work once, so the new sign-in is saved before it is used. If two requests renew at once, the loser uses the winner's sign-in. A refused renewal asks to connect again.
+- **Disconnect:** Settings → Disconnect revokes the refresh token at Canva, which revokes every token made from it and the consent, then forgets the sign-in.
+- **Scopes:** only `brandtemplate:meta:read`, `brandtemplate:content:read`, `design:meta:read` and `design:content:write`. There's no asset, folder or user scope.
+- **Forms:** Astro's origin check refuses cross-site form posts, and the Access cookie isn't sent on them anyway.
+- **What Canva receives:** the Proposal's text (names, date, venue, sections and prices), which is the point. Nothing else from the CRM.
 
 ## How it runs
 

@@ -46,6 +46,8 @@ export async function pkcePair(): Promise<{ verifier: string; challenge: string 
 
 export const randomState = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
+export { seal as sealCanvaToken, unseal as unsealCanvaToken };
+
 /** Swap the code Canva sent back for a sign-in. */
 export function exchangeCode(config: CanvaConfig, code: string, verifier: string, redirectUri: string): Promise<CanvaSignIn> {
   return token(config, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri });
@@ -72,8 +74,62 @@ export const canvaConnect = (config: CanvaConfig): Canva => {
     if (job.status !== "success" || !job.result?.design?.url) throw new Error(`Canva autofill failed: ${JSON.stringify(job.error ?? job.status)}`);
     return job.result.design.url;
   },
+
+  async revoke(refreshToken) {
+    const res = await fetch(`${API}/oauth/revoke`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", authorization: basicAuth(config) },
+      body: new URLSearchParams({ token: refreshToken }),
+    });
+    if (!res.ok) throw new Error(`Canva revoke failed: ${res.status}`);
+  },
+
+  seal: (token) => seal(config.clientSecret, token),
+  unseal: (sealed) => unseal(config.clientSecret, sealed),
   };
 };
+
+/**
+ * Tokens are stored encrypted (AES-GCM), with a key derived from the app's client secret, so a
+ * copy of the database (an export or a backup) holds nothing usable on its own. A new client
+ * secret makes the old tokens unreadable, and Canva is simply connected again.
+ */
+const SEALED = "v1.";
+
+async function sealKey(clientSecret: string): Promise<CryptoKey> {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clientSecret), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new TextEncoder().encode("isabloom-crm"), info: new TextEncoder().encode("canva-token") },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+async function seal(clientSecret: string, token: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await sealKey(clientSecret), new TextEncoder().encode(token)));
+  return `${SEALED}${base64url(iv)}.${base64url(data)}`;
+}
+
+async function unseal(clientSecret: string, sealed: string): Promise<string | null> {
+  const [iv, data] = sealed.startsWith(SEALED) ? sealed.slice(SEALED.length).split(".") : [];
+  if (!iv || !data) return null;
+  try {
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromBase64url(iv) }, await sealKey(clientSecret), fromBase64url(data));
+    return new TextDecoder().decode(plain);
+  } catch {
+    return null;
+  }
+}
+
+function fromBase64url(s: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+const basicAuth = (config: CanvaConfig) => `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}`;
 
 interface AutofillJob {
   id: string;
@@ -85,7 +141,7 @@ interface AutofillJob {
 async function token(config: CanvaConfig, form: Record<string, string>): Promise<CanvaSignIn> {
   const res = await fetch(`${API}/oauth/token`, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}` },
+    headers: { "content-type": "application/x-www-form-urlencoded", authorization: basicAuth(config) },
     body: new URLSearchParams(form),
   });
   // A sign-in Canva no longer accepts (revoked, or a refresh token used twice) needs connecting again.
