@@ -14,6 +14,8 @@ import { PALETTE_MAX_COLOURS, proposalTotals, sectionPrice, type ProposalSection
 import { binderCrumbs } from "@/lib/crumbs";
 import { longDate, money } from "@/lib/format";
 import { store } from "@/lib/store";
+import { canvaConfig } from "@/lib/canva";
+import { canvaSignIn } from "@/app";
 
 const id = Astro.params.id!;
 const book = await loadBook(store());
@@ -27,6 +29,7 @@ const sections: ProposalSection[] = saved.length ? saved : [{ title: "", descrip
 // Saved fees, and one blank row to add another; "+ Add a fee" adds more.
 const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
+const canvaReady = !!canvaConfig() && !!(await canvaSignIn(store()));
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
 <AppLayout title={`Proposal: ${couple.names}`} crumbs={binderCrumbs(couple, { href: `/proposals/${id}`, label: "Proposal" })}>
@@ -88,6 +91,9 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
             <input class="field" id="canvaUrl" name="canvaUrl" type="url" value={proposal.canvaUrl ?? ""} placeholder="https://www.canva.com/design/…" />
             {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm text-accent-foreground hover:underline">Open in Canva ↗</a>}
           </div>
+          {!proposal.canvaUrl && (canvaReady
+            ? <div><button type="submit" formaction={actions.proposals.makeCanvaCopy} class="h-10 w-full rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">Make the Canva copy</button><p class="mt-1 text-xs text-muted-foreground">Makes a new design from your template, filled in from this proposal. Photos and swatches are added in Canva.</p></div>
+            : <p class="text-xs text-muted-foreground">Connect Canva in <a href="/settings" class="underline">Settings</a> to make the Canva copy from here.</p>)}
           <p class="text-xs text-muted-foreground">There is one proposal per couple, and it can change right up to the final balance. Its total is always the couple's value.</p>
           <Button type="submit" className="w-full">Save proposal</Button>
         </div>

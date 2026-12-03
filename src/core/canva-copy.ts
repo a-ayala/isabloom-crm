@@ -1,4 +1,5 @@
 import { addMonths, type IsoDate } from "./dates";
+import { refuse } from "./refusal";
 import { proposalTotals, type ProposalFee, type ProposalSection } from "./proposal";
 
 /**
@@ -122,4 +123,22 @@ export function plainText(value: string | null | undefined): string {
     .replace(/&amp;/g, "&")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** The new design's name in her Canva, as she names them: "Janine 7th November 2027". */
+export function canvaDesignTitle(names: string | null, date: IsoDate | null): string {
+  return [names?.trim() || "Proposal", date ? dateWords(date) : ""].filter(Boolean).join(" ").slice(0, 255);
+}
+
+/** A Proposal keeps one Canva design: a new copy is only made once the old link is cleared. */
+export function checkCanvaCopy(canvaUrl: string | null): void {
+  if (canvaUrl) refuse("This proposal already has a Canva design. Clear its link first to make a new copy.");
+}
+
+/** Canva's sign-in lasts a few hours: renew it when it has less than five minutes left. */
+export const canvaSignInFresh = (expiresAt: number, now: number) => expiresAt - now > 5 * 60 * 1000;
+
+/** Only the fields her template has: Canva skips others, but sending them hides a misnamed field. */
+export function templateFieldsOnly(fields: Record<string, string>, known: readonly string[]): Record<string, string> {
+  return Object.fromEntries(Object.entries(fields).filter(([k]) => known.includes(k)));
 }

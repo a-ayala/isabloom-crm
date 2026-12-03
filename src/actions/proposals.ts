@@ -1,7 +1,8 @@
 import { z } from "astro/zod";
-import { updateProposal } from "@/app";
+import { makeCanvaCopy, updateProposal } from "@/app";
 import { proposalTotals, readDepositPercent, readPaletteColours, refuse, sectionPrice } from "@/core";
 import { money, sectionPriceLabel } from "@/lib/format";
+import { canva, canvaConfig } from "@/lib/canva";
 import { store } from "@/lib/store";
 import { id, optional, optionalDate, richText, text } from "./fields";
 import { readProposalForm } from "./proposal-form";
@@ -29,6 +30,18 @@ async function save(f: FormData) {
 }
 
 export const proposals = {
+  /** Make the Canva copy: saves the editor first, then fills a new design from her Brand template and keeps its link. */
+  makeCanvaCopy: rawFormAction(async (f) => {
+    await save(f);
+    const { proposalId } = readFields(z.object({ proposalId: id() }), f);
+    const config = canvaConfig() ?? refuse("Canva isn't set up on this site yet.");
+    const { leftOut } = await makeCanvaCopy(store(), canva(config), proposalId);
+    const notice = leftOut.length
+      ? `Canva copy made. Add these by hand, as the template has no room: ${leftOut.join(", ")}.`
+      : "Canva copy made. Add the photos and swatches in Canva.";
+    return { to: `/proposals/${proposalId}`, notice };
+  }),
+
   save: rawFormAction(async (f) => {
     await save(f);
     return { notice: "Proposal saved. The couple's value is its total." };
