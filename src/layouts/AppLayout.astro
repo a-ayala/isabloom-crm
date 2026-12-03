@@ -100,5 +100,19 @@ const error = Astro.url.searchParams.get("error");
         </div>
       </main>
     </div>
+    <script>
+      // Text areas grow with their content. Browsers with CSS field-sizing do this already.
+      if (!CSS.supports("field-sizing", "content")) {
+        const fit = (el: HTMLElement) => {
+          el.style.height = "auto";
+          el.style.height = `${el.scrollHeight + 2}px`;
+        };
+        document.querySelectorAll<HTMLElement>("textarea.field").forEach(fit);
+        document.addEventListener("input", (e) => {
+          const el = e.target as HTMLElement;
+          if (el.tagName === "TEXTAREA" && el.classList.contains("field")) fit(el);
+        });
+      }
+    </script>
   </body>
 </html>
