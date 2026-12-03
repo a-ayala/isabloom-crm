@@ -5,20 +5,24 @@ import {
   addMeeting,
   answerPrompt,
   archiveClient,
+  addNote,
   archiveWedding,
-  closeEnquiry,
-  convertEnquiry,
-  createEnquiry,
   createInvoice,
   createProposal,
   createWedding,
+  deleteNote,
   loadBook,
+  loadFolder,
+  loseWedding,
   markProposalSent,
   recordPayment,
   removeMeeting,
+  reopenWedding,
   restoreClient,
-  saveDayDetails,
+  saveDaySheet,
+  saveNote,
   sendInvoice,
+  setWeddingStage,
   updateProposal,
   voidInvoice,
 } from "./index";
@@ -29,42 +33,43 @@ beforeEach(() => {
   store = memoryStore();
 });
 
-const enquiry = (name = "Sophie & James Hart", venue: string | null = "The Grove Hotel") =>
-  createEnquiry(store, { name, email: "sophie@example.com", phone: null, date: "2030-06-15", roughDate: null, venue, source: "instagram", budgetPence: 350000, notes: "Loves sweet peas" });
+/** A new enquiry from the couple, filed in a Folder: Enquiries unless another is given. */
+const enquiry = (name = "Sophie & James Hart", venue: string | null = "The Grove Hotel", stage: "enquiry" | "consultation" | "done" = "enquiry") =>
+  createWedding(store, {
+    client: { name, email: "sophie@example.com", phone: null, payer: null, notes: null },
+    stage,
+    title: "",
+    date: "2030-06-15",
+    roughDate: null,
+    venue,
+    budgetPence: 350000,
+    source: "instagram",
+    message: "<p>Loves sweet peas</p>",
+  });
 
-const aWedding = async () => (await convertEnquiry(store, (await enquiry()).id)).weddingId;
+const aWedding = async () => (await enquiry("Sophie & James Hart", "The Grove Hotel", "consultation")).id;
 const section = (pounds: number) => ({ title: "Bridal bouquet", description: "", options: [{ label: "Large", description: "", pricePence: pounds * 100 }], chosen: null });
+const kinds = async (weddingId: string) => (await loadFolder(store, weddingId)).papers.map((p) => p.kind);
 
-describe("enquiries", () => {
-  it("convert into a client and a wedding at Consultation, carrying the details and staying linked", async () => {
+describe("a new enquiry", () => {
+  it("is a client and a wedding in Enquiries, titled with their names, with their message as the first note", async () => {
     const { id } = await enquiry();
-    const { weddingId } = await convertEnquiry(store, id);
     const book = await loadBook(store);
     expect(book.clients).toMatchObject([{ name: "Sophie & James Hart", email: "sophie@example.com" }]);
-    expect(book.weddings).toMatchObject([
-      { id: weddingId, title: "Sophie & James Hart wedding", stage: "consultation", date: "2030-06-15", venue: "The Grove Hotel", budgetPence: 350000, enquiryId: id },
-    ]);
-    expect(book.enquiries).toMatchObject([{ id, weddingId }]);
-    await expect(convertEnquiry(store, id)).rejects.toThrow("This enquiry is already a wedding.");
+    expect(book.weddings).toMatchObject([{ id, title: "Sophie & James Hart wedding", stage: "enquiry", date: "2030-06-15", venue: "The Grove Hotel", budgetPence: 350000, source: "instagram" }]);
+    expect((await loadFolder(store, id)).papers).toMatchObject([{ kind: "note", title: "Their enquiry", body: "<p>Loves sweet peas</p>" }]);
   });
 
-  it("close with an optional reason and make no client", async () => {
+  it("moves on to Consultations like any wedding, or is lost and reopened", async () => {
     const { id } = await enquiry();
-    await closeEnquiry(store, id, { reason: "no_reply", note: null }, today);
-    const book = await loadBook(store);
-    expect(book.enquiries).toMatchObject([{ closedOn: today, lostReason: "no_reply" }]);
-    expect(book.clients).toEqual([]);
+    await loseWedding(store, id, { reason: "no_reply", note: null }, today);
+    expect((await loadBook(store)).weddings).toMatchObject([{ stage: "enquiry", lostOn: today, lostReason: "no_reply" }]);
+    await reopenWedding(store, id);
+    await setWeddingStage(store, id, "consultation");
+    expect((await loadBook(store)).weddings).toMatchObject([{ stage: "consultation", lostOn: null }]);
   });
 
-  it("find a typed venue again whatever its case", async () => {
-    await enquiry("Ada", "Kew Gardens");
-    await enquiry("Bea", " kew gardens ");
-    expect((await loadBook(store)).venues.map((v) => v.name)).toEqual(["Kew Gardens"]);
-  });
-});
-
-describe("weddings added directly, for backfilling", () => {
-  it("start at the stage chosen, titled with the couple's names", async () => {
+  it("can be filed straight into a later folder, for a wedding she already has, with no message", async () => {
     await createWedding(store, {
       client: { name: "Lucy Ward", email: null, phone: null, payer: null, notes: null },
       stage: "done",
@@ -73,9 +78,56 @@ describe("weddings added directly, for backfilling", () => {
       roughDate: null,
       venue: null,
       budgetPence: null,
-      notes: null,
+      source: null,
+      message: null,
     });
-    expect((await loadBook(store)).weddings).toMatchObject([{ title: "Lucy Ward wedding", stage: "done" }]);
+    const [w] = (await loadBook(store)).weddings;
+    expect(w).toMatchObject({ title: "Lucy Ward wedding", stage: "done" });
+    expect(await kinds(w!.id)).toEqual([]);
+  });
+
+  it("finds a typed venue again whatever its case", async () => {
+    await enquiry("Ada", "Kew Gardens");
+    await enquiry("Bea", " kew gardens ");
+    expect((await loadBook(store)).venues.map((v) => v.name)).toEqual(["Kew Gardens"]);
+  });
+});
+
+describe("notes", () => {
+  it("are added, titled, written and deleted, as many as she likes", async () => {
+    const weddingId = await aWedding();
+    const { id } = await addNote(store, weddingId);
+    const blank = (await loadFolder(store, weddingId)).papers.find((p) => p.id === id)!;
+    expect(blank).toMatchObject({ kind: "note", title: "Untitled note", body: null });
+    await saveNote(store, id, { title: " Flowers they love ", body: "<p>Peonies</p>" });
+    const saved = (await loadFolder(store, weddingId)).papers.find((p) => p.id === id)!;
+    expect(saved).toMatchObject({ title: "Flowers they love", body: "<p>Peonies</p>" });
+    expect(saved.updatedAt > blank.updatedAt).toBe(true);
+    expect(await deleteNote(store, id)).toEqual({ weddingId });
+    expect(await kinds(weddingId)).toEqual(["note"]);
+    await expect(saveNote(store, id, { title: "", body: null })).rejects.toThrow("That note no longer exists.");
+  });
+});
+
+describe("papers", () => {
+  it("are made for each meeting, the proposal, each invoice and the day sheet, in the order they were made", async () => {
+    const weddingId = await aWedding();
+    await addMeeting(store, weddingId, { purpose: "initial_consultation", format: "call", date: "2030-01-20", time: "10:00", notes: null });
+    await createProposal(store, weddingId);
+    await createProposal(store, weddingId);
+    await createInvoice(store, weddingId, { kind: "deposit", description: "Deposit", amountPence: 40000, dueOn: null });
+    await saveDaySheet(store, weddingId, { ceremonyTime: "14:00", arrivalTime: "", takedown: null, venueContact: null, notes: null, customDetails: [] });
+    expect(await kinds(weddingId)).toEqual(["note", "meeting", "proposal", "invoice", "day"]);
+    expect(await store.find("papers", { weddingId })).toHaveLength(5);
+  });
+
+  it("go with their meeting when it is removed", async () => {
+    const weddingId = await aWedding();
+    await addMeeting(store, weddingId, { purpose: "initial_consultation", format: "call", date: "2030-01-20", time: "10:00", notes: null });
+    const [m] = (await loadBook(store)).meetings;
+    await removeMeeting(store, weddingId, m!.id);
+    expect(await kinds(weddingId)).toEqual(["note"]);
+    expect(await store.find("papers", { id: m!.id })).toEqual([]);
   });
 });
 
@@ -154,17 +206,13 @@ describe("meetings and the day", () => {
     expect((await loadBook(store)).meetings).toHaveLength(0);
   });
 
-  it("keeps the day's times and custom details", async () => {
+  it("keeps the day's times and custom details on one day sheet", async () => {
     const weddingId = await aWedding();
-    await saveDayDetails(store, weddingId, {
-      ceremonyTime: "14:00",
-      arrivalTime: "9:30",
-      takedown: "Next morning, 10am",
-      venueContact: "Jo, 07700 900000",
-      dayNotes: null,
-      customDetails: [{ label: "Florist access", value: "Kitchen door" }, { label: "", value: "" }],
-    });
-    expect((await loadBook(store)).weddings[0]).toMatchObject({ ceremonyTime: "14:00", arrivalTime: "09:30", customDetails: [{ label: "Florist access", value: "Kitchen door" }] });
+    const day = { ceremonyTime: "14:00", arrivalTime: "9:30", takedown: "Next morning, 10am", venueContact: "Jo, 07700 900000", notes: null };
+    await saveDaySheet(store, weddingId, { ...day, customDetails: [{ label: "Florist access", value: "Kitchen door" }, { label: "", value: "" }] });
+    await saveDaySheet(store, weddingId, { ...day, customDetails: [{ label: "Florist access", value: "Side gate" }] });
+    expect((await loadFolder(store, weddingId)).daySheet).toMatchObject({ ceremonyTime: "14:00", arrivalTime: "09:30", customDetails: [{ label: "Florist access", value: "Side gate" }] });
+    expect(await store.find("daySheets", { weddingId })).toHaveLength(1);
   });
 });
 

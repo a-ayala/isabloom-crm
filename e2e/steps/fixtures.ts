@@ -1,25 +1,19 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createBdd, test as base } from "playwright-bdd";
 
-/** What a scenario remembers between steps: the Enquiry and Wedding it is working on, and the couple's name. */
-type World = { enquiryUrl: string | null; weddingUrl: string | null; clientName: string | null; title: string | null };
+/** What a scenario remembers between steps: the Wedding it is working on, and the couple's name. */
+type World = { weddingUrl: string | null; clientName: string | null; title: string | null };
 
 export const test = base.extend<{ world: World }>({
-  world: async ({}, use) => use({ enquiryUrl: null, weddingUrl: null, clientName: null, title: null }),
+  world: async ({}, use) => use({ weddingUrl: null, clientName: null, title: null }),
 });
 export const { Given, When, Then } = createBdd(test);
 export { expect };
 
 /** Opens the Wedding the scenario is working on. */
 export async function openWedding(page: Page, world: World) {
-  if (!world.weddingUrl) throw new Error("No wedding yet: add or convert one first.");
+  if (!world.weddingUrl) throw new Error("No wedding yet: add one first.");
   await page.goto(world.weddingUrl);
-}
-
-/** Opens the Enquiry the scenario is working on. */
-export async function openEnquiry(page: Page, world: World) {
-  if (!world.enquiryUrl) throw new Error("No enquiry yet: add one first.");
-  await page.goto(world.enquiryUrl);
 }
 
 /** The current page's path, to remember a record by. */

@@ -1,22 +1,22 @@
 import {
   checkArchive,
-  clockTime,
   defaultTitle,
+  ENQUIRY_NOTE_TITLE,
   markLost,
-  readCustomDetails,
   refuse,
   reopen,
   setStage,
   STAGES,
-  type CustomDetail,
   type IsoDate,
   type LostReason,
   type PromptAfter,
+  type Source,
   type Stage,
 } from "@/core";
-import { createClient, type ClientValues } from "./clients";
+import type { ClientValues } from "./clients";
 import { findClient, findWedding } from "./find";
-import { newId, type Store } from "./store";
+import { newPaper } from "./papers";
+import { newId, type Change, type Store } from "./store";
 import { venueFor } from "./venues";
 
 /** A Wedding's own details, as the Florist types them. */
@@ -26,22 +26,28 @@ export interface WeddingDetails {
   roughDate: string | null;
   venue: string | null;
   budgetPence: number | null;
-  notes: string | null;
+  source: Source | null;
 }
 
 /**
- * Add a Wedding straight away, without an Enquiry: how the Florist backfills weddings she
- * already has, at whatever Stage they have reached. Usually a Wedding comes from converting
- * an Enquiry instead. A blank title gets the couple's names.
+ * A new Client and Wedding, filed in a Folder: Enquiries when someone gets in touch, or a later
+ * one for a wedding she already has. Their message becomes the first Note, "Their enquiry". A
+ * blank title gets the couple's names.
  */
-export async function createWedding(store: Store, input: { client: { id: string } | ClientValues; stage: Stage } & Omit<WeddingDetails, "title"> & { title: string }) {
+export async function createWedding(store: Store, input: WeddingDetails & { client: { id: string } | ClientValues; stage: Stage; message: string | null }) {
   if (!STAGES.includes(input.stage)) refuse("That isn't a wedding stage.");
-  const clientId = "id" in input.client ? (await findClient(store, input.client.id)).id : (await createClient(store, input.client)).id;
-  const names = "id" in input.client ? (await findClient(store, clientId)).name : input.client.name;
+  const existing = "id" in input.client ? await findClient(store, input.client.id) : null;
+  const clientId = existing?.id ?? newId();
+  const names = existing?.name ?? (input.client as ClientValues).name;
   const { venueId, changes } = await venueFor(store, input.venue);
   const id = newId();
+  const noteId = newId();
+  const message: Change[] = input.message?.trim()
+    ? [newPaper(noteId, id, "note", ENQUIRY_NOTE_TITLE), { insert: "notes", row: { id: noteId, weddingId: id, body: input.message } }]
+    : [];
   await store.commit([
     ...changes,
+    ...(existing ? [] : [{ insert: "clients" as const, row: { ...(input.client as ClientValues), id: clientId } }]),
     {
       insert: "weddings",
       row: {
@@ -53,9 +59,10 @@ export async function createWedding(store: Store, input: { client: { id: string 
         roughDate: input.date ? null : input.roughDate,
         venueId: venueId ?? null,
         budgetPence: input.budgetPence,
-        notes: input.notes,
+        source: input.source,
       },
     },
+    ...message,
   ]);
   return { id };
 }
@@ -68,34 +75,6 @@ export async function saveWeddingDetails(store: Store, id: string, details: Wedd
   await store.commit([
     ...changes,
     { update: "weddings", where: { id }, set: { ...rest, roughDate: rest.date ? null : rest.roughDate, title: title.trim(), venueId: venueId ?? null } },
-  ]);
-}
-
-/** What the Florist types for the day. Times are as typed, like 14:30. */
-export interface DayDetails {
-  ceremonyTime: string;
-  arrivalTime: string;
-  takedown: string | null;
-  venueContact: string | null;
-  dayNotes: string | null;
-  customDetails: CustomDetail[];
-}
-
-export async function saveDayDetails(store: Store, id: string, day: DayDetails) {
-  await findWedding(store, id);
-  await store.commit([
-    {
-      update: "weddings",
-      where: { id },
-      set: {
-        ceremonyTime: clockTime(day.ceremonyTime),
-        arrivalTime: clockTime(day.arrivalTime),
-        takedown: day.takedown,
-        venueContact: day.venueContact,
-        dayNotes: day.dayNotes,
-        customDetails: readCustomDetails(day.customDetails),
-      },
-    },
   ]);
 }
 

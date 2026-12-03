@@ -1,11 +1,18 @@
 import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
 
-/** Where a Wedding is. Lost is an outcome kept beside the Stage, never a Stage. */
-export const STAGES = ["consultation", "proposal", "booked", "done"] as const;
+/**
+ * Where a Wedding is, and so the Folder it is filed in (ADR 0008). Every Wedding starts as an
+ * Enquiry. Lost is an outcome kept beside the Stage, never a Stage.
+ */
+export const STAGES = ["enquiry", "consultation", "proposal", "booked", "done"] as const;
 export type Stage = (typeof STAGES)[number];
 
-/** Why an Enquiry or Wedding did not go ahead. Always optional. */
+/** Where the couple first got in touch from. */
+export const SOURCES = ["website", "instagram", "email", "referral", "other"] as const;
+export type Source = (typeof SOURCES)[number];
+
+/** Why a Wedding did not go ahead, at whatever Stage. Always optional. */
 export const LOST_REASONS = ["another_florist", "over_budget", "no_reply", "date_not_available", "wedding_cancelled", "other"] as const;
 export type LostReason = (typeof LOST_REASONS)[number];
 

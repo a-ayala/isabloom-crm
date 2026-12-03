@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { DataTable } from "playwright-bdd";
-import { expect, Given, here, openEnquiry, openWedding, panel, submit, Then, trySubmit, When } from "./fixtures";
+import { expect, Given, here, openWedding, panel, submit, Then, trySubmit, When } from "./fixtures";
 
 Given("the studio book is empty", async ({ page }) => {
   await page.goto("/settings");
@@ -8,104 +8,51 @@ Given("the studio book is empty", async ({ page }) => {
   await submit(page, page.getByRole("button", { name: "Delete everything" }));
 });
 
-// Enquiries
+// New clients
 
-/** Fills the Enquiry form on the Enquiries page and adds it. */
-async function addEnquiry(page: Page, fields: Record<string, string>) {
-  await page.goto("/enquiries");
-  const form = panel(page, "Add an enquiry");
+/**
+ * Files a new Client's folder from the New client page: in Enquiries, or in the folder given
+ * under "File in". Fields are found by their labels; selects are picked by their option's text.
+ */
+async function addClient(page: Page, fields: Record<string, string>) {
+  await page.goto("/new");
+  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "File their folder" }) });
   for (const [label, value] of Object.entries(fields)) {
     const field = form.getByLabel(label, { exact: true });
-    if (label === "Came from") await field.selectOption({ label: value });
+    if (await field.evaluate((e) => e.tagName === "SELECT")) await field.selectOption({ label: value });
     else await field.fill(value);
   }
-  await submit(page, form.getByRole("button", { name: "Add enquiry" }));
+  await submit(page, form.getByRole("button", { name: "File their folder" }));
 }
 
+const remember = (page: Page, world: Record<string, unknown>, name: string | undefined) =>
+  Object.assign(world, { weddingUrl: here(page), clientName: name ?? null, title: name ? `${name} wedding` : null });
+
 Given("an enquiry from {string}", async ({ page, world }, name: string) => {
-  await addEnquiry(page, { Name: name });
-  Object.assign(world, { enquiryUrl: here(page), clientName: name });
+  await addClient(page, { "Their names": name });
+  remember(page, world, name);
 });
 
 Given("an enquiry from {string} for {string} at {string}", async ({ page, world }, name: string, date: string, venue: string) => {
-  await addEnquiry(page, { Name: name, "Wedding date": date, Venue: venue });
-  Object.assign(world, { enquiryUrl: here(page), clientName: name });
+  await addClient(page, { "Their names": name, "Wedding date": date, Venue: venue });
+  remember(page, world, name);
 });
 
 When("I add an enquiry with:", async ({ page, world }, table: DataTable) => {
   const fields = Object.fromEntries(table.hashes().map((r) => [r["field"]!, r["value"]!]));
-  await addEnquiry(page, fields);
-  Object.assign(world, { enquiryUrl: here(page), clientName: fields["Name"] ?? null });
+  await addClient(page, fields);
+  remember(page, world, fields["Their names"]);
 });
 
-When("I convert the enquiry to a wedding", async ({ page, world }) => {
-  await openEnquiry(page, world);
-  await submit(page, page.getByRole("button", { name: "Convert to wedding" }));
-  Object.assign(world, { weddingUrl: here(page) });
+Given("a wedding for {string} on {string} at {string}", async ({ page, world }, name: string, date: string, venue: string) => {
+  await addClient(page, { "Their names": name, "Wedding date": date, Venue: venue, "File in": "Consultations" });
+  remember(page, world, name);
 });
-
-When("I close the enquiry because {string}", async ({ page, world }, reason: string) => {
-  await openEnquiry(page, world);
-  await page.locator("#close-reason").selectOption({ label: reason });
-  await submit(page, page.getByRole("button", { name: "Close enquiry" }));
-});
-
-When("I reopen the enquiry", async ({ page, world }) => {
-  await openEnquiry(page, world);
-  await submit(page, page.getByRole("button", { name: "Reopen" }));
-});
-
-Then("the enquiry says {string}", async ({ page, world }, text: string) => {
-  await openEnquiry(page, world);
-  await expect(page.locator("[data-enquiry-state]")).toContainText(text);
-});
-
-Then("the enquiry can't be converted", async ({ page, world }) => {
-  await openEnquiry(page, world);
-  await expect(page.getByRole("button", { name: "Convert to wedding" })).toHaveCount(0);
-});
-
-/** Opens the Enquiries page on one view, waiting until the view is the one shown. */
-async function enquiryList(page: Page, view: string) {
-  await page.goto("/enquiries");
-  const link = page.getByRole("navigation", { name: "Enquiry views" }).getByRole("link", { name: new RegExp(`^${view}\\b`) });
-  await link.click();
-  await expect(link).toHaveAttribute("aria-current", "page");
-}
-
-Then("the {string} enquiries include {string}", async ({ page }, view: string, name: string) => {
-  await enquiryList(page, view);
-  await expect(page.locator("main ul")).toContainText(name);
-});
-
-Then("the {string} enquiries don't include {string}", async ({ page }, view: string, name: string) => {
-  await enquiryList(page, view);
-  await expect(page.locator("main")).not.toContainText(name);
-});
-
-// Weddings
-
-Given(
-  "a wedding for {string} on {string} at {string}",
-  async ({ page, world }, name: string, date: string, venue: string) => {
-    await addEnquiry(page, { Name: name, "Wedding date": date, Venue: venue });
-    Object.assign(world, { enquiryUrl: here(page), clientName: name, title: `${name} wedding` });
-    await submit(page, page.getByRole("button", { name: "Convert to wedding" }));
-    Object.assign(world, { weddingUrl: here(page) });
-  },
-);
 
 When("I add a wedding I already have:", async ({ page, world }, table: DataTable) => {
-  await page.goto("/weddings");
-  const form = panel(page, "Add a wedding");
   const fields = Object.fromEntries(table.hashes().map((r) => [r["field"]!, r["value"]!]));
-  for (const [label, value] of Object.entries(fields)) {
-    const field = form.getByLabel(label, { exact: true });
-    if (label === "Stage reached") await field.selectOption({ label: value });
-    else await field.fill(value);
-  }
-  await submit(page, form.getByRole("button", { name: "Add wedding" }));
-  Object.assign(world, { weddingUrl: here(page), clientName: fields["Couple"] ?? null });
+  await addClient(page, fields);
+  remember(page, world, fields["Their names"]);
 });
 
 When("I open the wedding", async ({ page, world }) => openWedding(page, world));
@@ -212,12 +159,12 @@ When("I save the wedding details with:", async ({ page, world }, table: DataTabl
 
 When("I save the day with:", async ({ page, world }, table: DataTable) => {
   await openWedding(page, world);
-  await submit(page, await savePanel(page, "The day", "Save the day", table));
+  await submit(page, await savePanel(page, "Day sheet", "Save the day", table));
 });
 
 When("I try to save the day with:", async ({ page, world }, table: DataTable) => {
   await openWedding(page, world);
-  await trySubmit(page, await savePanel(page, "The day", "Save the day", table));
+  await trySubmit(page, await savePanel(page, "Day sheet", "Save the day", table));
 });
 
 Then("the wedding's {string} field says {string}", async ({ page, world }, field: string, value: string) => {
@@ -230,15 +177,15 @@ Then("the wedding's {string} field says {string}", async ({ page, world }, field
 
 Then("the wedding's day has {int} detail rows", async ({ page, world }, count: number) => {
   await openWedding(page, world);
-  await expect(panel(page, "The day").locator('input[name$="_label"]')).toHaveCount(count);
+  await expect(panel(page, "Day sheet").locator('input[name$="_label"]')).toHaveCount(count);
 });
 
 Then("a new enquiry offers {string} as a venue", async ({ page }, venue: string) => {
-  await page.goto("/enquiries");
-  await expect(page.locator(`#e-venue-venues option[value="${venue}"]`)).toHaveCount(1);
+  await page.goto("/new");
+  await expect(page.locator(`#n-venue-venues option[value="${venue}"]`)).toHaveCount(1);
 });
 
 Then("a new enquiry offers {int} venue(s)", async ({ page }, count: number) => {
-  await page.goto("/enquiries");
-  await expect(page.locator("#e-venue-venues option")).toHaveCount(count);
+  await page.goto("/new");
+  await expect(page.locator("#n-venue-venues option")).toHaveCount(count);
 });

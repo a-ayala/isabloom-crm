@@ -26,8 +26,10 @@ export class StoreClash extends Error {
 export const TABLES = [
   "clients",
   "venues",
-  "enquiries",
   "weddings",
+  "papers",
+  "notes",
+  "daySheets",
   "meetings",
   "proposals",
   "invoices",

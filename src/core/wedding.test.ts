@@ -4,17 +4,18 @@ import { inWeddingFilter, isBooked, markLost, reopen, setStage, STAGES, weddingS
 const at = (stage: Stage, lost = false) => ({ stage, lostReason: lost ? ("over_budget" as const) : null, lostOn: lost ? "2030-01-02" : null, lostNote: null });
 
 describe("wedding stages", () => {
-  it("run Consultation, Proposal, Booked, Done", () => {
-    expect(STAGES).toEqual(["consultation", "proposal", "booked", "done"]);
+  it("run Enquiry, Consultation, Proposal, Booked, Done", () => {
+    expect(STAGES).toEqual(["enquiry", "consultation", "proposal", "booked", "done"]);
   });
 
   it("can be set to any stage by the Florist, forwards or back", () => {
     expect(setStage(at("consultation"), "done").stage).toBe("done");
     expect(setStage(at("booked"), "proposal").stage).toBe("proposal");
+    expect(setStage(at("enquiry"), "consultation").stage).toBe("consultation");
   });
 
   it("refuses a stage that doesn't exist, and moving a lost wedding", () => {
-    expect(() => setStage(at("consultation"), "enquiry" as Stage)).toThrow("That isn't a wedding stage.");
+    expect(() => setStage(at("consultation"), "enquiries" as Stage)).toThrow("That isn't a wedding stage.");
     expect(() => setStage(at("proposal", true), "booked")).toThrow("This wedding was lost. Reopen it before moving it.");
   });
 });
@@ -28,6 +29,7 @@ describe("losing a wedding", () => {
       lostOn: "2030-01-02",
     });
     expect(markLost(at("consultation"), { reason: null, note: null }, "2030-01-02").lostOn).toBe("2030-01-02");
+    expect(markLost(at("enquiry"), { reason: "no_reply", note: null }, "2030-01-02")).toMatchObject({ stage: "enquiry", lostReason: "no_reply" });
   });
 
   it("can't lose a wedding twice, or once it's done", () => {

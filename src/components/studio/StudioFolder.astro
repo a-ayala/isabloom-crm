@@ -1,0 +1,26 @@
+---
+import type { FiledWedding, Folder } from "@/core";
+import { FOLDER_LABEL, money } from "@/lib/format";
+import { FOLDER_FACE, FOLDER_TAB } from "@/components/app/folder-tone";
+
+/** One Folder on the Studio, with the first few Clients' folders peeking out of the top. They can be dropped on it. */
+interface Props {
+  folder: Folder;
+  weddings: FiledWedding[];
+}
+const { folder, weddings: clients } = Astro.props;
+const value = clients.reduce((s, c) => s + (c.valuePence ?? 0), 0);
+const noun = folder === "enquiry" ? (clients.length === 1 ? "enquiry" : "enquiries") : clients.length === 1 ? "wedding" : "weddings";
+---
+<a href={`/folders/${folder}`} class="group flex flex-col focus-visible:outline-none" data-folder={folder} data-drop-folder={folder}>
+  <span aria-hidden="true" class:list={["h-4 w-[46%] rounded-t-[10px] transition-transform group-hover:-translate-y-0.5", FOLDER_TAB[folder]]}></span>
+  <span class:list={["relative block h-36 overflow-hidden rounded-[0_12px_12px_12px] shadow-[0_2px_0_rgba(33,36,29,0.06)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_14px_26px_rgba(33,36,29,0.14)] group-focus-visible:ring-[3px] group-focus-visible:ring-ring/40", FOLDER_TAB[folder]]}>
+    {clients.slice(0, 3).map((c, i) => (
+      <span aria-hidden="true" class:list={["absolute h-10 truncate rounded-[3px] border border-border bg-card px-2 py-1 text-[11px] leading-tight text-muted-foreground", ["left-3 right-4 top-2 -rotate-2", "left-5 right-3 top-4 rotate-1", "left-6 right-5 top-6 -rotate-1"][i]]}>{c.title}</span>
+    ))}
+    <span class:list={["absolute inset-x-0 bottom-0 flex h-[62%] flex-col justify-end rounded-[4px_12px_12px_12px] px-3.5 pb-3", FOLDER_FACE[folder]]}>
+      <span class="font-display text-xl font-semibold leading-tight md:text-2xl">{FOLDER_LABEL[folder]}</span>
+      <span class="text-xs text-accent-foreground"><span class="num" data-count>{clients.length}</span> {noun}{value > 0 && <span class="num"> · {money(value, true)}</span>}</span>
+    </span>
+  </span>
+</a>

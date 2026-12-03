@@ -9,11 +9,13 @@ import LostFields from "@/components/app/LostFields.astro";
 import Meetings from "@/components/wedding/Meetings.astro";
 import Invoices from "@/components/wedding/Invoices.astro";
 import ArchivePanel from "@/components/work/ArchivePanel.astro";
+import PaperTile from "@/components/studio/PaperTile.astro";
 import { actions } from "astro:actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { loadBook, revenueOf } from "@/app";
-import { byInvoiceNumber, isLost, PROMPT_AFTER, STAGES, suggestInvoice, unbilled, type PromptAfter, type Stage } from "@/core";
-import { longDate, money, STAGE_LABEL, stageText } from "@/lib/format";
+import { loadBook, loadFolder, revenueOf } from "@/app";
+import { byInvoiceNumber, invoiceState, isLost, PROMPT_AFTER, SOURCES, STAGES, suggestInvoice, unbilled, type FolderPaper, type PromptAfter, type Stage } from "@/core";
+import { FOLDER_LABEL, INVOICE_KIND_LABEL, INVOICE_STATE_LABEL, longDate, money, PURPOSE_LABEL, SOURCE_LABEL, STAGE_LABEL, stageText, today } from "@/lib/format";
+import { richTextExcerpt } from "@/lib/rich-text";
 import { payments } from "@/lib/payments";
 import { store } from "@/lib/store";
 
@@ -27,7 +29,7 @@ const money_ = revenueOf(book, id);
 const gap = unbilled(w.valuePence, invoices);
 const proposal = book.proposals.find((p) => p.weddingId === id);
 const meetings = book.meetings.filter((m) => m.weddingId === id);
-const enquiry = w.enquiryId ? book.enquiries.find((e) => e.id === w.enquiryId) : undefined;
+const { papers, daySheet } = await loadFolder(store(), id);
 const lost = isLost(w);
 const standIn = payments().standIn;
 
@@ -39,17 +41,28 @@ const PROMPT_BECAUSE: Record<PromptAfter, string> = { proposal_sent: "The propos
 
 const nextPurpose = meetings.some((m) => m.purpose === "initial_consultation") ? (w.stage === "booked" ? "check_in" : "follow_up") : "initial_consultation";
 const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
+// The Papers in this folder, as the business logic lists them (ADR 0008), each drawn as a sheet.
+const sheet = (p: FolderPaper) => {
+  switch (p.kind) {
+    case "note": return { href: `/notes/${p.id}`, kind: "Note", title: p.title, line: richTextExcerpt(p.body, 60) || "Nothing written yet", band: "bg-folder-enquiry" };
+    case "meeting": return { href: "#meetings", kind: "Meeting", title: PURPOSE_LABEL[p.purpose], line: longDate(p.date), band: "bg-folder-consultation" };
+    case "proposal": return { href: `/proposals/${p.id}`, kind: "Proposal", title: w.valuePence != null ? money(w.valuePence) : "Proposal", line: p.sentOn ? `Sent ${longDate(p.sentOn)}` : "Not sent yet", band: "bg-folder-proposal", lines: [55, 92, 92, 70] };
+    case "invoice": return { href: "#invoices", kind: "Invoice", title: `${INVOICE_KIND_LABEL[p.invoiceKind]} · ${money(p.amountPence)}`, line: `${p.number} · ${INVOICE_STATE_LABEL[invoiceState(p, today())]}`, band: "bg-folder-booked", lines: [40, 80, 30] };
+    case "day": return { href: "#the-day", kind: "Day sheet", title: "The day", line: p.ceremonyTime ? `Ceremony ${p.ceremonyTime}` : "Times and contacts", band: "bg-secondary" };
+  }
+};
+const folderCrumb = lost ? { href: "/weddings?filter=lost", label: "Lost" } : { href: `/folders/${w.stage}`, label: FOLDER_LABEL[w.stage] };
 // Custom details, with two blank rows to add more.
-const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", value: "" }];
+const customRows = [...(daySheet?.customDetails ?? []), { label: "", value: "" }, { label: "", value: "" }];
 ---
-<AppLayout title={w.title}>
-  <PageHeader title={w.title} back={{ href: "/weddings", label: "Weddings" }}>
+<AppLayout title={w.title} crumbs={[{ href: "/", label: "Studio" }, folderCrumb, { href: `/weddings/${id}`, label: w.title }]}>
+  <PageHeader title={w.title}>
     <div slot="meta" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
       <span class="rounded-full bg-muted px-3 py-1 text-foreground" data-stage-text>{stageText(w)}</span>
       {client && <a href={`/clients/${client.id}`} class="hover:text-foreground hover:underline">{client.name}</a>}
       {w.venue && <span>{w.venue}</span>}
       <span>{w.date ? longDate(w.date) : w.roughDate || "No date yet"}</span>
-      {enquiry && <a href={`/enquiries/${enquiry.id}`} class="hover:text-foreground hover:underline">From the enquiry</a>}
+      {w.source && <span>Came from {SOURCE_LABEL[w.source].toLowerCase()}</span>}
     </div>
   </PageHeader>
 
@@ -71,8 +84,31 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
     {gap ? <Stat label={gap > 0 ? "Unbilled" : "Over"} value={money(Math.abs(gap))} note={gap > 0 ? "The proposal grew after the final balance" : "The proposal shrank after the final balance"} /> : <Stat label="Outstanding" value={money(money_.outstandingPence)} />}
   </div>
 
+  <section aria-labelledby="in-folder" class="mb-8">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h2 id="in-folder" class="font-display text-2xl font-semibold">In this folder</h2>
+      <details class="relative" data-new-paper>
+        <summary class={`${buttonVariants()} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>+ New in this folder</summary>
+        <div class="absolute right-0 z-20 mt-2 w-72 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
+          <form method="post" action={actions.notes.add}><input type="hidden" name="weddingId" value={id} /><button type="submit" class="grid w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-secondary"><span class="size-3.5 rounded-[3px] bg-folder-enquiry"></span><span><b class="font-medium">Note</b> <span class="text-xs text-muted-foreground">a blank page to write on</span></span></button></form>
+          <a href="#add-meeting" class="grid grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="size-3.5 rounded-[3px] bg-folder-consultation"></span><span><b class="font-medium">Meeting</b> <span class="text-xs text-muted-foreground">call or venue visit</span></span></a>
+          {proposal
+            ? <a href={`/proposals/${proposal.id}`} class="grid grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="size-3.5 rounded-[3px] bg-folder-proposal"></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">open the one there is</span></span></a>
+            : <form method="post" action={actions.weddings.startProposal}><input type="hidden" name="weddingId" value={id} /><button type="submit" class="grid w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-secondary"><span class="size-3.5 rounded-[3px] bg-folder-proposal"></span><span><b class="font-medium">Proposal</b> <span class="text-xs text-muted-foreground">one per wedding</span></span></button></form>}
+          <a href="#invoices" class="grid grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="size-3.5 rounded-[3px] bg-folder-booked"></span><span><b class="font-medium">Invoice</b> <span class="text-xs text-muted-foreground">deposit, final or extra</span></span></a>
+          <a href="#the-day" class="grid grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="size-3.5 rounded-[3px] bg-secondary ring-1 ring-border"></span><span><b class="font-medium">Day sheet</b> <span class="text-xs text-muted-foreground">times and contacts</span></span></a>
+        </div>
+      </details>
+    </div>
+    {papers.length === 0 ? <p class="rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground">Nothing in this folder yet. Start with a note or a meeting.</p> : (
+      <ul class="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5" data-section="papers">
+        {papers.map((p) => <PaperTile {...sheet(p)} />)}
+      </ul>
+    )}
+  </section>
+
   <div class="space-y-4">
-    <Panel title="Details">
+    <Panel title="Details" id="details">
       <form method="post" action={actions.weddings.save} class="grid gap-3 @md:grid-cols-2" data-section="details">
         <input type="hidden" name="weddingId" value={id} />
         <div class="col-span-full"><label class="label" for="w-title">Title</label><input class="field" id="w-title" name="title" value={w.title} required /></div>
@@ -80,7 +116,13 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
         <div><label class="label" for="w-roughDate">Or roughly</label><input class="field" id="w-roughDate" name="roughDate" value={w.roughDate ?? ""} placeholder="e.g. summer 2028" /></div>
         <VenueField id="w-venue" venues={book.venues} value={w.venue} />
         <div><label class="label" for="w-budget">Their budget (£)</label><input class="field" id="w-budget" name="budget" inputmode="decimal" value={pounds(w.budgetPence)} /></div>
-        <div class="col-span-full"><label class="label" for="w-notes">Notes</label><textarea class="field" id="w-notes" name="notes" rows="3" data-rich>{w.notes ?? ""}</textarea></div>
+        <div>
+          <label class="label" for="w-source">Came from</label>
+          <select class="field" id="w-source" name="source">
+            <option value="">Not sure</option>
+            {SOURCES.map((s) => <option value={s} selected={w.source === s}>{SOURCE_LABEL[s]}</option>)}
+          </select>
+        </div>
         <div><Button type="submit" variant="outline">Save details</Button></div>
       </form>
     </Panel>
@@ -102,11 +144,11 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
       )}
     </Panel>
 
-    <Panel title="Meetings" note={meetings.length ? `${meetings.length}` : "None yet"}>
+    <Panel title="Meetings" id="meetings" note={meetings.length ? `${meetings.length}` : "None yet"}>
       <Meetings weddingId={id} meetings={meetings} next={nextPurpose} />
     </Panel>
 
-    <Panel title="Proposal">
+    <Panel title="Proposal" id="proposal">
       {proposal ? (
         <div class="flex flex-wrap items-center justify-between gap-3" data-section="proposal">
           <span class="text-sm">
@@ -124,13 +166,13 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
       )}
     </Panel>
 
-    <Panel title="The day">
+    <Panel title="Day sheet" id="the-day">
       <form method="post" action={actions.weddings.saveDay} class="grid gap-3 @md:grid-cols-2" data-section="day">
         <input type="hidden" name="weddingId" value={id} />
-        <div><label class="label" for="d-ceremonyTime">Ceremony</label><input class="field" id="d-ceremonyTime" name="ceremonyTime" type="time" value={w.ceremonyTime ?? ""} /></div>
-        <div><label class="label" for="d-arrivalTime">Arrive or deliver</label><input class="field" id="d-arrivalTime" name="arrivalTime" type="time" value={w.arrivalTime ?? ""} /></div>
-        <div><label class="label" for="d-takedown">Takedown or collection</label><input class="field" id="d-takedown" name="takedown" value={w.takedown ?? ""} placeholder="e.g. Next morning, 10am" /></div>
-        <div><label class="label" for="d-venueContact">Venue contact</label><input class="field" id="d-venueContact" name="venueContact" value={w.venueContact ?? ""} placeholder="Name and phone" /></div>
+        <div><label class="label" for="d-ceremonyTime">Ceremony</label><input class="field" id="d-ceremonyTime" name="ceremonyTime" type="time" value={daySheet?.ceremonyTime ?? ""} /></div>
+        <div><label class="label" for="d-arrivalTime">Arrive or deliver</label><input class="field" id="d-arrivalTime" name="arrivalTime" type="time" value={daySheet?.arrivalTime ?? ""} /></div>
+        <div><label class="label" for="d-takedown">Takedown or collection</label><input class="field" id="d-takedown" name="takedown" value={daySheet?.takedown ?? ""} placeholder="e.g. Next morning, 10am" /></div>
+        <div><label class="label" for="d-venueContact">Venue contact</label><input class="field" id="d-venueContact" name="venueContact" value={daySheet?.venueContact ?? ""} placeholder="Name and phone" /></div>
         <fieldset class="col-span-full">
           <legend class="label">Your own details</legend>
           <div class="grid gap-2">
@@ -143,7 +185,7 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
           </div>
           <p class="mt-1 text-xs text-muted-foreground">Add anything this day needs. Save to get more rows.</p>
         </fieldset>
-        <div class="col-span-full"><label class="label" for="d-dayNotes">Day notes</label><textarea class="field" id="d-dayNotes" name="dayNotes" rows="3" data-rich placeholder="Parking, access, the planner, anything else">{w.dayNotes ?? ""}</textarea></div>
+        <div class="col-span-full"><label class="label" for="d-notes">Day notes</label><textarea class="field" id="d-notes" name="notes" rows="3" data-rich placeholder="Parking, access, the planner, anything else">{daySheet?.notes ?? ""}</textarea></div>
         <div><Button type="submit" variant="outline">Save the day</Button></div>
       </form>
     </Panel>
@@ -160,6 +202,6 @@ const customRows = [...w.customDetails, { label: "", value: "" }, { label: "", v
       </Panel>
     )}
 
-    <ArchivePanel what="wedding" id={id} takes="its meetings and proposal" />
+    <ArchivePanel what="wedding" id={id} takes="its folder and everything in it" />
   </div>
 </AppLayout>

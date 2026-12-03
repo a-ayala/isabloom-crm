@@ -1,0 +1,57 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import VenueField from "@/components/app/VenueField.astro";
+import { FOLDER_FACE, FOLDER_TAB } from "@/components/app/folder-tone";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { loadBook } from "@/app";
+import { FOLDERS, isFolder, SOURCES, type Folder } from "@/core";
+import { FOLDER_LABEL, SOURCE_LABEL } from "@/lib/format";
+import { store } from "@/lib/store";
+
+// A new Client's folder: who they are, the wedding they asked about, and their message, which
+// becomes the first Note. It is filed in Enquiries unless she picks a later Folder.
+const book = await loadBook(store());
+const asked = Astro.url.searchParams.get("folder") ?? "";
+const folder: Folder = isFolder(asked) ? asked : "enquiry";
+const backfilling = folder !== "enquiry";
+---
+<AppLayout title="New client" crumbs={[{ href: "/", label: "Studio" }, { href: "/new", label: "New client" }]}>
+  <div class="mx-auto max-w-3xl">
+    <span aria-hidden="true" class:list={["block h-5 w-[38%] rounded-t-[12px]", FOLDER_TAB[folder]]}></span>
+    <section aria-labelledby="new-heading" class:list={["rounded-[0_16px_16px_16px] p-5 shadow-[0_2px_0_rgba(33,36,29,0.06)] md:p-8", FOLDER_FACE[folder]]}>
+      <h1 id="new-heading" class="font-display text-3xl font-medium md:text-4xl">{backfilling ? "A wedding you already have" : "Someone got in touch"}</h1>
+      <p class="mt-1 text-accent-foreground">{backfilling ? "Label a folder for them and file it where it has got to." : "Label a folder for them. Their message goes inside as the first note."}</p>
+      <form method="post" action={actions.weddings.add} class="@container mt-6">
+        <div class="grid gap-3 @md:grid-cols-2">
+          <div class="col-span-full"><label class="label" for="n-name">Their names</label><input class="field bg-card font-display text-xl" id="n-name" name="name" required placeholder="e.g. Sophie & James Hart" autofocus /></div>
+          <div><label class="label" for="n-email">Email</label><input class="field bg-card" id="n-email" name="email" type="email" /></div>
+          <div><label class="label" for="n-phone">Phone</label><input class="field bg-card" id="n-phone" name="phone" type="tel" /></div>
+          <div><label class="label" for="n-date">Wedding date</label><input class="field bg-card" id="n-date" name="date" type="date" /></div>
+          <div><label class="label" for="n-roughDate">Or roughly</label><input class="field bg-card" id="n-roughDate" name="roughDate" placeholder="e.g. summer 2028" /></div>
+          <VenueField id="n-venue" venues={book.venues} />
+          <div>
+            <label class="label" for="n-source">Came from</label>
+            <select class="field bg-card" id="n-source" name="source">
+              <option value="">Not sure</option>
+              {SOURCES.map((s) => <option value={s}>{SOURCE_LABEL[s]}</option>)}
+            </select>
+          </div>
+          <div><label class="label" for="n-budget">Budget (£)</label><input class="field bg-card" id="n-budget" name="budget" inputmode="decimal" placeholder="If they mentioned one" /></div>
+          <div>
+            <label class="label" for="n-stage">File in</label>
+            <select class="field bg-card" id="n-stage" name="stage">{FOLDERS.map((f) => <option value={f} selected={f === folder}>{FOLDER_LABEL[f]}</option>)}</select>
+          </div>
+          <div class="col-span-full">
+            <label class="label" for="n-message">Their message</label>
+            <textarea class="field bg-card" id="n-message" name="message" rows="5" data-rich placeholder="Paste what they sent, or what they asked for"></textarea>
+          </div>
+        </div>
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <Button type="submit">File their folder</Button>
+          <a href={backfilling ? `/folders/${folder}` : "/folders/enquiry"} class="text-sm text-accent-foreground hover:underline">Cancel</a>
+        </div>
+      </form>
+    </section>
+  </div>
+</AppLayout>

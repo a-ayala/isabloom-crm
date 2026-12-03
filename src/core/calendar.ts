@@ -66,7 +66,8 @@ export interface CalendarInput {
  * Everything on the Florist's calendar in a range: wedding days (pencilled in until booked),
  * Meetings, and Time off. A booked Wedding still to come also shows, a month before the day,
  * that its Pre-wedding check-in is due (until one is booked) and that its Final balance is due
- * (until one is invoiced). Lost Weddings are left out.
+ * (until one is invoiced). Lost Weddings are left out, and so are Enquiries' days: asking about
+ * a date doesn't pencil it in.
  */
 export function calendarEntries(input: CalendarInput, range: DateRange): CalendarEntry[] {
   const out: CalendarEntry[] = [];
@@ -80,7 +81,7 @@ export function calendarEntries(input: CalendarInput, range: DateRange): Calenda
   }
 
   for (const w of input.weddings) {
-    if (isLost(w) || !w.date) continue;
+    if (isLost(w) || !w.date || w.stage === "enquiry") continue;
     const booked = isBooked(w);
     if (booked && w.stage !== "done") {
       const before = addMonths(w.date, -MONTHS_BEFORE);

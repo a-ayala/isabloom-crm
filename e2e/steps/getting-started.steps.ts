@@ -28,11 +28,12 @@ Then("the dashboard's {string} is {string}", async ({ page }, label: string, val
   await expect(page.locator(`[data-stat="${label}"]`)).toContainText(value);
 });
 
-Then("the dashboard's pipeline has {int} wedding(s) at {string}", async ({ page }, count: number, stage: string) => {
-  const box = page.locator("[data-section=pipeline] a").filter({ hasText: stage });
-  await expect(box.locator(".num").first()).toHaveText(String(count));
+Then("the {string} folder on the Studio holds {int}", async ({ page }, folder: string, count: number) => {
+  await page.goto("/");
+  const box = page.locator("[data-section=folders] [data-folder]").filter({ hasText: folder });
+  await expect(box.locator("[data-count]")).toHaveText(String(count));
 });
 
-Then("the dashboard needs attention for {string}", async ({ page }, name: string) => {
+Then("the desk shows {string}", async ({ page }, name: string) => {
   await expect(page.locator("[data-section=attention]")).toContainText(name);
 });

@@ -1,14 +1,8 @@
 import { checkArchive, type IsoDate } from "@/core";
 import { findClient } from "./find";
-import { newId, type NewRow, type Store } from "./store";
+import type { NewRow, Store } from "./store";
 
 export type ClientValues = Omit<NewRow<"clients">, "id" | "archivedOn" | "createdAt">;
-
-export async function createClient(store: Store, values: ClientValues) {
-  const id = newId();
-  await store.commit([{ insert: "clients", row: { ...values, id } }]);
-  return { id };
-}
 
 export async function updateClient(store: Store, id: string, values: Partial<ClientValues>) {
   await findClient(store, id);

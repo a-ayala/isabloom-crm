@@ -1,6 +1,6 @@
 # Isabloom CRM
 
-The back office for Isabloom, a one-person floristry business. For now it covers weddings only: an enquiry comes in, becomes a Wedding, is priced in a Proposal, invoiced as a Deposit and a Final balance, and done. Contracts, Events and One-off orders will come back later as their own contexts (ADR 0007).
+The back office for Isabloom, a one-person floristry business. For now it covers weddings only: an enquiry comes in as a Wedding in Enquiries, is priced in a Proposal, invoiced as a Deposit and a Final balance, and done. Contracts, Events and One-off orders will come back later as their own contexts (ADR 0007).
 
 The CRM records first and automates later. It shows the Florist the facts and the gaps, and suggests the next step after a key action, but nothing moves on its own until real use shows a pattern worth a rule.
 
@@ -11,58 +11,66 @@ The owner of Isabloom and the only user of the CRM.
 _Avoid_: Admin, staff, user
 
 **Client**:
-The couple a Wedding is for, held as one record: both names, one main email and phone, and an optional note on who is paying, such as a parent.
+The couple a Wedding is for, held as one record: both names, one main email and phone, and an optional note on who is paying, such as a parent. Work hangs off the Client: for now only Weddings, later Contracts, Events and One-off orders too.
 _Avoid_: Customer, account, contact, lead
 
-## Enquiries
+## The Studio
 
-**Enquiry**:
-A loose note that someone asked about a wedding, made before there is a Client. Only a name is needed; it can also hold a way to contact them, a date (exact or rough, such as "summer 2028"), a Venue, a Source, a Budget and notes, such as the pasted message. Many enquiries stay in the Florist's inbox and never become one.
-_Avoid_: Lead, prospect, Enquiry (as a Stage)
+**Studio**:
+The CRM's home: the Folders of each line of work, what needs the Florist today, and the money.
+_Avoid_: Dashboard, home screen
 
-**Source**:
-Where an Enquiry came from: the website form, Instagram, email, a referral or other.
-_Avoid_: Channel, origin
+**Folder**:
+Where a Client's folder is filed, named for how far the work has got. Weddings has five, one for each Stage: Enquiries, Consultations, Proposals, Booked and Done. Moving a Client to another Folder sets the Stage. Lost Weddings leave the Folders. The Folders are fixed in the app, and each line of work will have its own (ADR 0008).
+_Avoid_: Column, lane, status
 
-**Convert**:
-What the Florist does when an Enquiry is worth pursuing, whenever she chooses: it becomes a Client and a Wedding, carrying its details across, and stays linked to the Wedding it became. Nothing converts on its own.
-_Avoid_: Promote, accept, qualify
+**Paper**:
+Something in a Client's folder for their Wedding that the CRM makes and keeps itself: a Note, a Meeting, the Proposal, an Invoice or the Day sheet. Every Paper has the same envelope (whose folder, its kind, when it was made and last changed); each kind keeps its own facts and rules. A Paper is never an uploaded file.
+_Avoid_: Document, file, attachment, item
 
-**Closed**:
-An Enquiry that will not become a Wedding, with an optional Lost reason.
-_Avoid_: Rejected, deleted
+**Note**:
+A Paper the Florist writes on: a title and rich text, as many as she likes. A new enquiry's message becomes the first, "Their enquiry".
+_Avoid_: Comment, memo, notes (as a field)
 
 ## Weddings
 
+**Enquiry**:
+A Wedding at its first Stage: someone has asked, and the Florist hasn't pursued it yet. Only the couple's names are needed; it can also hold a way to contact them, a date (exact or rough, such as "summer 2028"), a Venue, a Source and a Budget, with their message as a Note. Pursuing it is moving it to Consultations; one she won't pursue is Lost. An Enquiry's date isn't pencilled into the calendar.
+_Avoid_: Lead, prospect
+
+**Source**:
+Where the couple first got in touch from: the website form, Instagram, email, a referral or other.
+_Avoid_: Channel, origin
+
 **Wedding**:
-A couple's wedding day that Isabloom is doing, or might do, the flowers for. It is made only by converting an Enquiry and holds its Stage, its Day details, its Meetings, its Proposal and its Invoices.
+A couple's wedding day that Isabloom is doing, or might do, the flowers for, from their first enquiry to done. It holds its Stage and its folder of Papers: Notes, Meetings, its Proposal, its Invoices and its Day sheet.
 _Avoid_: Job, booking, event, project
 
 **Stage**:
-Where a Wedding is: Consultation, Proposal, Booked or Done. The Florist sets it with one click. After a key action, such as a Deposit marked paid, the CRM asks whether to move it on ("Move to Booked?") and changes nothing unless she says yes; each answer is kept, so prompts she always accepts can later become rules.
+Where a Wedding is, and so its Folder: Enquiry, Consultation, Proposal, Booked or Done. The Florist sets it with one click. After a key action, such as a Deposit marked paid, the CRM asks whether to move it on ("Move to Booked?") and changes nothing unless she says yes; each answer is kept, so prompts she always accepts can later become rules.
 _Avoid_: Status, pipeline step
 
 **Lost**:
 The outcome of a Wedding that will not go ahead, with an optional Lost reason and note. A Lost Wedding keeps the Stage it was lost at and can be reopened. Lost is not a Stage.
-_Avoid_: Cancelled, dead, closed (which is for Enquiries)
+_Avoid_: Cancelled, dead, closed
 
 **Lost reason**:
-Why an Enquiry or Wedding did not go ahead: another florist, over budget, no reply, date not available, wedding cancelled, or other. Always optional.
+Why a Wedding did not go ahead, at whatever Stage: another florist, over budget, no reply, date not available, wedding cancelled, or other. Always optional.
 
 **Venue**:
 The place a Wedding is held. Each Venue is typed once and then offered as the Florist types it again; "The Grove Hotel" and "grove hotel" are the same Venue.
 _Avoid_: Location, address, site
 
 **Budget**:
-What the couple said they want to spend, noted at the Enquiry. It is not the Wedding's Value.
+What the couple said they want to spend, usually noted when they enquire. It is not the Wedding's Value.
 _Avoid_: Price, quote
 
-**Day details**:
-What the Florist needs for the day itself: the ceremony time, when she arrives or delivers, any takedown or collection and when, and a venue contact. Anything else goes in Custom details or the day notes.
-_Avoid_: Day plan, run sheet
+**Day sheet**:
+The Paper with what the Florist needs for the day itself: the ceremony time, when she arrives or delivers, any takedown or collection and when, and a venue contact. Anything else goes in Custom details or the day notes. A Wedding has one, made the first time she saves it.
+_Avoid_: Day details, day plan, run sheet
 
 **Custom detail**:
-A label and value the Florist adds to a Wedding's Day details herself, such as "Florist access: kitchen door, 7am". Labels that keep coming up across Weddings are the candidates to become standard Day details.
+A label and value the Florist adds to a Wedding's Day sheet herself, such as "Florist access: kitchen door, 7am". Labels that keep coming up across Weddings are the candidates to become standard on the Day sheet.
 _Avoid_: Extra field, tag
 
 **Meeting**:

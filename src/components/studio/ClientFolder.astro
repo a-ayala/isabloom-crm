@@ -1,0 +1,57 @@
+---
+import type { FiledWedding, Folder } from "@/core";
+import { FOLDERS } from "@/core";
+import { FOLDER_LABEL, longDate, money } from "@/lib/format";
+import { FOLDER_FACE, FOLDER_TAB } from "@/components/app/folder-tone";
+
+/**
+ * A Client's folder for their Wedding, filed in a Folder: the title, the venue and date, and the
+ * money. It can be dragged to any other Folder, or moved with its Move menu (keyboard and touch).
+ * `compact` is the card used in the Trays view.
+ */
+interface Props {
+  wedding: FiledWedding;
+  folder: Folder;
+  compact?: boolean;
+}
+const { wedding: c, folder, compact = false } = Astro.props;
+const href = `/weddings/${c.id}`;
+const moves = FOLDERS.filter((f) => f !== folder);
+const when = c.date ? longDate(c.date) : (c.roughDate ?? "No date yet");
+const paid = c.valuePence ? `${money(c.valuePence, true)}${c.paidPence ? ` · ${money(c.paidPence, true)} paid` : ""}` : "";
+---
+<li class="group/client relative list-none" data-client={c.title} data-client-id={c.id} data-from={folder} data-moves={moves.join(" ")} draggable="true">
+  {compact ? (
+    <a href={href} class="block rounded-lg bg-card px-3.5 py-3 pr-10 shadow-[0_1px_0_rgba(33,36,29,0.06)] hover:shadow-md">
+      <span class="block font-medium leading-snug">{c.title}</span>
+      <span class="block text-xs text-muted-foreground">{when}{c.venue && ` · ${c.venue}`}</span>
+      {paid && <span class="mt-1 block text-xs text-accent-foreground num">{paid}</span>}
+    </a>
+  ) : (
+    <a href={href} class="flex flex-col">
+      <span aria-hidden="true" class:list={["h-4 w-[40%] rounded-t-[9px]", FOLDER_TAB[folder]]}></span>
+      <span class:list={["flex min-h-36 flex-col justify-between gap-3 rounded-[0_12px_12px_12px] p-4 pr-12 shadow-[0_2px_0_rgba(33,36,29,0.06)] transition group-hover/client:-translate-y-0.5 group-hover/client:shadow-[0_14px_26px_rgba(33,36,29,0.14)]", FOLDER_FACE[folder]]}>
+        <span>
+          <span class="block font-display text-2xl font-semibold leading-tight">{c.title}</span>
+          {c.venue && <span class="block text-sm text-accent-foreground">{c.venue}</span>}
+        </span>
+        <span class="flex flex-wrap justify-between gap-x-3 text-sm"><span>{when}</span>{paid && <span class="num">{paid}</span>}</span>
+      </span>
+    </a>
+  )}
+  {(
+    <details class:list={["absolute right-1.5", compact ? "top-1.5" : "top-5"]} data-move-menu>
+      <summary class="flex size-9 cursor-pointer list-none items-center justify-center rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground pointer-coarse:size-11 [&::-webkit-details-marker]:hidden" aria-label={`Move ${c.title}`} title="Move to another folder">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      </summary>
+      <div class="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
+        <p class="px-3 pb-1 pt-1.5 text-xs text-muted-foreground">Move to</p>
+        {moves.map((to) => (
+          <button type="button" class="flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm hover:bg-secondary" data-move-to={to}>
+            {FOLDER_LABEL[to]}
+          </button>
+        ))}
+      </div>
+    </details>
+  )}
+</li>

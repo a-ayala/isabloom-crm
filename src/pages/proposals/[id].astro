@@ -8,8 +8,8 @@ import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
 import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro";
 import ProposalFeeRow from "@/components/app/ProposalFeeRow.astro";
 import { loadBook } from "@/app";
-import { proposalTotals, sectionPrice, type ProposalSection } from "@/core";
-import { longDate, money } from "@/lib/format";
+import { isLost, proposalTotals, sectionPrice, type ProposalSection } from "@/core";
+import { FOLDER_LABEL, longDate, money } from "@/lib/format";
 import { store } from "@/lib/store";
 
 const id = Astro.params.id!;
@@ -26,8 +26,8 @@ const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
-<AppLayout title={`Proposal: ${client?.name ?? ""}`}>
-  <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${wedding.title}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} back={{ href: `/weddings/${wedding.id}`, label: wedding.title }}>
+<AppLayout title={`Proposal: ${client?.name ?? ""}`} crumbs={[{ href: "/", label: "Studio" }, isLost(wedding) ? { href: "/weddings?filter=lost", label: "Lost" } : { href: `/folders/${wedding.stage}`, label: FOLDER_LABEL[wedding.stage] }, { href: `/weddings/${wedding.id}`, label: wedding.title }, { href: `/proposals/${id}`, label: "Proposal" }]}>
+  <PageHeader title={proposal.names || client?.name || "Proposal"} subtitle={`${wedding.title}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`}>
     <span slot="meta" class="mt-2 block text-sm text-muted-foreground">{proposal.sentOn ? `Sent ${longDate(proposal.sentOn)}` : "Not sent yet"}</span>
   </PageHeader>
   <form method="post" action={actions.proposals.save} id="proposal-form" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">

@@ -25,7 +25,6 @@ export interface DashboardInvoice extends MoneyInvoice {
 }
 
 export interface DashboardBook {
-  enquiries: readonly { id: string; name: string; weddingId: string | null; closedOn: IsoDate | null }[];
   weddings: readonly DashboardWedding[];
   invoices: readonly DashboardInvoice[];
   meetings: readonly { weddingId: string; purpose: MeetingPurpose }[];
@@ -45,7 +44,7 @@ export type Attention =
   | { kind: "check_in"; weddingId: string; label: string; date: IsoDate }
   | { kind: "final_due"; weddingId: string; label: string; pence: number | null; date: IsoDate }
   | { kind: "unbilled"; weddingId: string; label: string; pence: number }
-  | { kind: "enquiry"; enquiryId: string; label: string };
+  | { kind: "enquiry"; weddingId: string; label: string };
 
 const ORDER: Attention["kind"][] = ["overdue", "check_in", "final_due", "unbilled", "enquiry"];
 
@@ -66,9 +65,7 @@ export function dashboard(book: DashboardBook, today: IsoDate) {
     if (finalDue(w, mine, today)) attention.push({ kind: "final_due", weddingId: w.id, label: w.title, pence: w.valuePence == null ? null : finalBalancePence(w.valuePence, mine), date: w.date! });
     const gap = isLost(w) ? null : unbilled(w.valuePence, mine);
     if (gap) attention.push({ kind: "unbilled", weddingId: w.id, label: w.title, pence: gap });
-  }
-  for (const e of book.enquiries) {
-    if (!e.weddingId && !e.closedOn) attention.push({ kind: "enquiry", enquiryId: e.id, label: e.name });
+    if (w.stage === "enquiry" && !isLost(w)) attention.push({ kind: "enquiry", weddingId: w.id, label: w.title });
   }
   attention.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 

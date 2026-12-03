@@ -6,38 +6,36 @@
 import { z } from "astro/zod";
 import {
   addMeeting,
+  addNote,
   addTimeOff,
   answerPrompt,
   archiveClient,
   archiveWedding,
-  closeEnquiry,
-  convertEnquiry,
-  createEnquiry,
   createInvoice,
   createProposal,
   createWedding,
+  deleteNote,
   deleteTimeOff,
   loseWedding,
   recordPayment,
   removeMeeting,
-  reopenEnquiry,
   reopenWedding,
   restoreClient,
   restoreWedding,
-  saveDayDetails,
+  saveDaySheet,
+  saveNote,
   saveSettings,
   saveWeddingDetails,
   sendInvoice,
   setWeddingStage,
   updateClient,
-  updateEnquiry,
   updateMeeting,
   voidInvoice,
 } from "@/app";
 import { addDays, INVOICE_KINDS, LOST_REASONS, MEETING_FORMATS, MEETING_PURPOSES, PROMPT_AFTER, refuse, SOURCES, STAGES, type StagePrompt } from "@/core";
 import { gatherInsights } from "@/insights/gather";
 import { sampleDataHere } from "@/lib/environment";
-import { INVOICE_KIND_LABEL, STAGE_LABEL, today } from "@/lib/format";
+import { FOLDER_LABEL, INVOICE_KIND_LABEL, STAGE_LABEL, today } from "@/lib/format";
 import { payments } from "@/lib/payments";
 import { clearAll, loadSampleData } from "@/lib/seed";
 import { store } from "@/lib/store";
@@ -56,19 +54,6 @@ const optionalChoice = <const T extends string>(options: readonly T[], message: 
 
 const lostFields = { reason: optionalChoice(LOST_REASONS, "Choose a reason, or leave it blank."), note: optional() };
 
-const enquiryFields = {
-  name: required("Give the enquiry a name."),
-  email: optional(),
-  phone: optional(),
-  date: optionalDate(),
-  roughDate: optional(),
-  venue: optional(),
-  source: optionalChoice(SOURCES, "Choose where it came from."),
-  budget: pounds(),
-  notes: richText(),
-};
-const enquiryValues = ({ budget, ...v }: z.output<z.ZodObject<typeof enquiryFields>>) => ({ ...v, budgetPence: budget });
-
 const meetingFields = {
   purpose: choice(MEETING_PURPOSES, "Choose what the meeting is for."),
   format: choice(MEETING_FORMATS, "Choose how the meeting is held."),
@@ -84,60 +69,55 @@ const weddingPage = (weddingId: string, prompt: StagePrompt | null) =>
   `/weddings/${weddingId}${prompt ? `?prompt=${prompt.to}&after=${prompt.after}` : ""}`;
 
 export const server = {
-  enquiries: {
-    add: formAction(z.object(enquiryFields), async (v) => {
-      const e = await createEnquiry(store(), enquiryValues(v));
-      return { to: `/enquiries/${e.id}`, notice: "Enquiry added." };
-    }),
-    save: formAction(z.object({ enquiryId: id(), ...enquiryFields }), async ({ enquiryId, ...v }) => {
-      await updateEnquiry(store(), enquiryId, enquiryValues(v));
-      return { notice: "Enquiry saved." };
-    }),
-    convert: formAction(z.object({ enquiryId: id() }), async ({ enquiryId }) => {
-      const { weddingId } = await convertEnquiry(store(), enquiryId);
-      return { to: `/weddings/${weddingId}`, notice: "Converted to a wedding." };
-    }),
-    close: formAction(z.object({ enquiryId: id(), ...lostFields }), async (v) => {
-      await closeEnquiry(store(), v.enquiryId, { reason: v.reason, note: v.note }, today());
-      return { notice: "Enquiry closed." };
-    }),
-    reopen: formAction(z.object({ enquiryId: id() }), async (v) => {
-      await reopenEnquiry(store(), v.enquiryId);
-      return { notice: "Enquiry reopened." };
+  folders: {
+    /** A Wedding moved to another Folder (ADR 0008): its Stage changes, and the Florist stays where she was. */
+    move: formAction(z.object({ weddingId: id(), stage: choice(STAGES, "Choose a folder.") }), async (v) => {
+      await setWeddingStage(store(), v.weddingId, v.stage);
+      return { notice: `Moved to ${FOLDER_LABEL[v.stage]}.` };
     }),
   },
 
   weddings: {
-    /** Add a Wedding without an Enquiry, at any Stage: for weddings she already has. */
+    /** A new Client's folder, filed in Enquiries or, for a wedding she already has, a later Folder. */
     add: formAction(
       z.object({
         name: required("Give the couple's names."),
         email: optional(),
         phone: optional(),
-        stage: choice(STAGES, "Choose the stage it has reached."),
-        title: text(),
+        stage: choice(STAGES, "Choose a folder to file it in."),
         date: optionalDate(),
         roughDate: optional(),
         venue: optional(),
+        source: optionalChoice(SOURCES, "Choose where they came from."),
+        budget: pounds(),
+        message: richText(),
       }),
-      async ({ name, email, phone, ...v }) => {
-        const w = await createWedding(store(), { ...v, client: { name, email, phone, payer: null, notes: null }, budgetPence: null, notes: null });
-        return { to: `/weddings/${w.id}`, notice: "Wedding added." };
+      async ({ name, email, phone, budget, ...v }) => {
+        const w = await createWedding(store(), { ...v, title: "", budgetPence: budget, client: { name, email, phone, payer: null, notes: null } });
+        return { to: `/weddings/${w.id}`, notice: `Filed in ${FOLDER_LABEL[v.stage]}.` };
       },
     ),
     save: formAction(
-      z.object({ weddingId: id(), title: required("Give the wedding a title."), date: optionalDate(), roughDate: optional(), venue: optional(), budget: pounds(), notes: richText() }),
+      z.object({
+        weddingId: id(),
+        title: required("Give the wedding a title."),
+        date: optionalDate(),
+        roughDate: optional(),
+        venue: optional(),
+        budget: pounds(),
+        source: optionalChoice(SOURCES, "Choose where they came from."),
+      }),
       async ({ weddingId, budget, ...v }) => {
         await saveWeddingDetails(store(), weddingId, { ...v, budgetPence: budget });
         return { notice: "Details saved." };
       },
     ),
     saveDay: rawFormAction(async (f) => {
-      const v = readFields(z.object({ weddingId: id(), ceremonyTime: text(), arrivalTime: text(), takedown: optional(), venueContact: optional(), dayNotes: richText() }), f);
+      const v = readFields(z.object({ weddingId: id(), ceremonyTime: text(), arrivalTime: text(), takedown: optional(), venueContact: optional(), notes: richText() }), f);
       const customDetails = [];
       for (let i = 0; f.has(`cd${i}_label`); i++) customDetails.push({ label: posted(f, `cd${i}_label`), value: posted(f, `cd${i}_value`) });
-      await saveDayDetails(store(), v.weddingId, { ...v, customDetails });
-      return { notice: "Day details saved." };
+      await saveDaySheet(store(), v.weddingId, { ...v, customDetails });
+      return { notice: "Day sheet saved." };
     }),
     stage: formAction(z.object({ weddingId: id(), stage: choice(STAGES, "Choose a stage.") }), async (v) => {
       await setWeddingStage(store(), v.weddingId, v.stage);
@@ -165,6 +145,22 @@ export const server = {
     archive: formAction(z.object({ weddingId: id() }), async ({ weddingId }) => {
       await archiveWedding(store(), weddingId, today());
       return { to: "/weddings", notice: "Wedding archived. You can restore it from Archive." };
+    }),
+  },
+
+  notes: {
+    /** A blank Note in the Wedding's folder, opened straight away to write in. */
+    add: formAction(z.object({ weddingId: id() }), async ({ weddingId }) => {
+      const n = await addNote(store(), weddingId);
+      return { to: `/notes/${n.id}` };
+    }),
+    save: formAction(z.object({ noteId: id(), title: text(), body: richText() }), async ({ noteId, ...v }) => {
+      await saveNote(store(), noteId, v);
+      return { notice: "Note saved." };
+    }),
+    delete: formAction(z.object({ noteId: id() }), async ({ noteId }) => {
+      const { weddingId } = await deleteNote(store(), noteId);
+      return { to: `/weddings/${weddingId}`, notice: "Note deleted." };
     }),
   },
 

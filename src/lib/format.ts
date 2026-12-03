@@ -1,4 +1,4 @@
-import { weddingState, type EntryKind, type InvoiceKind, type InvoiceState, type IsoDate, type LostReason, type MeetingFormat, type MeetingPurpose, type Source, type Stage } from "@/core";
+import { weddingState, type EntryKind, type Folder, type InvoiceKind, type InvoiceState, type IsoDate, type LostReason, type MeetingFormat, type MeetingPurpose, type Source, type Stage } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -21,6 +21,7 @@ export const monthLabel = (ym: string) =>
 export const weekday = (d: IsoDate) => asDate(d).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
 
 export const STAGE_LABEL: Record<Stage, string> = {
+  enquiry: "Enquiry",
   consultation: "Consultation",
   proposal: "Proposal",
   booked: "Booked",
@@ -92,4 +93,22 @@ export const INVOICE_KIND_LABEL: Record<InvoiceKind, string> = {
   deposit: "Deposit",
   final: "Final balance",
   extra: "Extra",
+};
+
+/** The Folders' names on the Studio: Verity's own words for where the work is (ADR 0008). */
+export const FOLDER_LABEL: Record<Folder, string> = {
+  enquiry: "Enquiries",
+  consultation: "Consultations",
+  proposal: "Proposals",
+  booked: "Booked",
+  done: "Done",
+};
+
+/** One line under a Folder's name when it is open. */
+export const FOLDER_BLURB: Record<Folder, string> = {
+  enquiry: "People who have asked about a wedding, newest first. Move one to Consultations when it's worth pursuing.",
+  consultation: "Weddings you're talking through, before a proposal goes out.",
+  proposal: "Weddings with a proposal out, waiting on a yes.",
+  booked: "Weddings with the date booked, soonest first.",
+  done: "Weddings that have happened, most recent first.",
 };

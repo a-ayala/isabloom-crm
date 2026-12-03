@@ -1,5 +1,5 @@
 Feature: I move each wedding through its stages myself
-  A wedding goes from consultation to proposal to booked to done. I set the
+  A wedding goes from enquiry to consultation to proposal to booked to done. I set the
   stage myself, in either direction. After a key action the app asks whether
   to move the wedding on, and I can say not now. Lost is an outcome, not a
   stage: a lost wedding keeps the stage it reached and can be reopened.
@@ -8,7 +8,7 @@ Feature: I move each wedding through its stages myself
     Given the studio book is empty
     And a wedding for "Ada & Ben" on "2030-06-15" at "Kew Gardens"
 
-  Scenario: A converted wedding starts at Consultation and is open
+  Scenario: A wedding filed in Consultations is at Consultation and open
     Then the wedding is at the "Consultation" stage
     And the weddings filtered by "Consultation" include "Ada & Ben"
     And the weddings filtered by "Open" include "Ada & Ben"
@@ -22,9 +22,9 @@ Feature: I move each wedding through its stages myself
   Scenario: A wedding I already have can be added at the stage it has reached
     When I add a wedding I already have:
       | field         | value      |
-      | Couple        | Cy & Di    |
-      | Date          | 2030-07-20 |
-      | Stage reached | Booked     |
+      | Their names   | Cy & Di    |
+      | Wedding date  | 2030-07-20 |
+      | File in       | Booked     |
     Then the wedding is at the "Booked" stage
     And the wedding shows "Cy & Di wedding"
     And the weddings filtered by "Booked" include "Cy & Di"
@@ -65,13 +65,11 @@ Feature: I move each wedding through its stages myself
     And the weddings filtered by "Done" include "Ada & Ben"
     And the weddings filtered by "Open" don't include "Ada & Ben"
 
-  Scenario: The couple's budget and notes are kept on the wedding
+  Scenario: The couple's budget is kept on the wedding
     When I save the wedding details with:
-      | field            | value                    |
-      | Their budget (£) | 3,500                    |
-      | Notes            | Loves peonies, no lilies |
+      | field            | value |
+      | Their budget (£) | 3,500 |
     Then the wedding's "Value" is "Budget £3,500.00"
-    And the wedding's "Notes" field says "Loves peonies, no lilies"
 
   Scenario: A wedding's value comes from its proposal, not typed in
     Then the wedding's "Value" is "Set by the proposal"

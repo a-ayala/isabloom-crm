@@ -40,3 +40,18 @@ export function richTextHtml(value: string | null | undefined): string {
     .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
     .join("");
 }
+
+/** The start of stored rich text as plain words, cut to a length with an ellipsis. */
+export function richTextExcerpt(value: string | null | undefined, length: number): string {
+  const words = (value ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+  return words.length > length ? `${words.slice(0, length - 1).trimEnd()}…` : words;
+}
