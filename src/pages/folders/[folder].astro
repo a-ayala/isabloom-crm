@@ -37,7 +37,6 @@ const counts = Object.fromEntries(FOLDERS.map((f) => [f, folders.find((x) => x.f
       <ul class="grid gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" data-section="folder">
         {couples.map((c) => <Binder couple={c} folder={folder} />)}
       </ul>
-      <p class="mt-6 text-sm text-muted-foreground">Drag a couple onto a tab above to move them, or use their arrow. Nothing moves by itself.</p>
     </section>
   )}
   <MoveForms />
