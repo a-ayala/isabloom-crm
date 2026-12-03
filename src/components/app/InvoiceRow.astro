@@ -1,7 +1,9 @@
 ---
 import StatusBadge from "@/components/app/StatusBadge.astro";
+import { actions as post } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import type { Invoice } from "@/lib/data";
+import OwnerFields from "@/components/work/OwnerFields.astro";
+import type { Invoice, Owner } from "@/app";
 import { invoiceActions, invoiceState } from "@/core";
 import { INVOICE_KIND_LABEL, longDate, money } from "@/lib/format";
 interface Props {
@@ -9,8 +11,10 @@ interface Props {
   today: string;
   context?: string | undefined;
   contextHref?: string | undefined;
+  /** On a Job's or Contract's page, only its own Invoices can change. */
+  owner?: Owner | undefined;
 }
-const { invoice: i, today, context, contextHref } = Astro.props;
+const { invoice: i, today, context, contextHref, owner } = Astro.props;
 const state = invoiceState(i, today);
 const actions = invoiceActions(i.status);
 const ACTION_LABEL = { sent: "Mark sent", paid: "Mark paid", void: "Void" } as const;
@@ -28,9 +32,10 @@ const ACTION_LABEL = { sent: "Mark sent", paid: "Mark paid", void: "Void" } as c
     </div>
     <StatusBadge status={state} />
     {actions.length > 0 && (
-      <form method="post" class="flex gap-1">
+      <form method="post" action={post.invoices.setStatus} class="flex gap-1">
         <input type="hidden" name="invoiceId" value={i.id} />
-        {actions.map((to) => <Button type="submit" name="intent" value={`invoice-${to}`} size="sm" variant={to === "void" ? "ghost" : "outline"}>{ACTION_LABEL[to]}</Button>)}
+        {owner && <OwnerFields owner={owner} />}
+        {actions.map((to) => <Button type="submit" name="to" value={to} size="sm" variant={to === "void" ? "ghost" : "outline"}>{ACTION_LABEL[to]}</Button>)}
       </form>
     )}
   </div>

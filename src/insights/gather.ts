@@ -7,12 +7,13 @@ import { sql } from "drizzle-orm";
 import type { IsoDate } from "../core";
 import * as t from "../db/schema";
 import { db } from "../lib/db";
-import { loadAll } from "../lib/data";
+import { loadBook } from "../app";
+import { store } from "../lib/store";
 import { bookedWeddingFacts, takesSnapshot } from "./facts";
 
 export async function gatherInsights(today: IsoDate): Promise<{ snapshots: number }> {
   const d = db();
-  const book = await loadAll();
+  const book = await loadBook(store());
   const seen = new Set(
     (await d.selectDistinct({ jobId: t.insightSnapshots.jobId }).from(t.insightSnapshots)).map((r) => r.jobId),
   );

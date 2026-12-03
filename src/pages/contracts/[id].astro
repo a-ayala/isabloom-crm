@@ -11,67 +11,24 @@ import Consultations from "@/components/work/Consultations.astro";
 import QuotesPanel from "@/components/work/QuotesPanel.astro";
 import InvoicesPanel from "@/components/work/InvoicesPanel.astro";
 import ArchivePanel from "@/components/work/ArchivePanel.astro";
+import { actions } from "astro:actions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { loadBook, revenueOf } from "@/app";
 import { billsVisits, byInvoiceNumber, contractVisits, jobActions, readyToInvoice, suggestInvoice } from "@/core";
-import { addPause, archiveContract, deletePause, loadAll, moveVisit, revenueOf, toggleSkippedVisit, updateContract } from "@/lib/data";
 import { jobStatus, longDate, money, shortDate, today, weekday } from "@/lib/format";
-import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
-import { workAction } from "@/lib/work-actions";
+import { store } from "@/lib/store";
 
 const id = Astro.params.id!;
 const t = today();
 
-const res = await handlePost(Astro, async (f) => {
-  const shared = await workAction(f, { contractId: id }, t);
-  if (shared) return shared;
-  const intent = str(f, "intent");
-  if (intent === "terms") {
-    await updateContract(id, {
-      title: str(f, "title") || fail("Give the contract a title."),
-      venue: optional(f, "venue"),
-      startDate: isoDate(f, "startDate") ?? fail("Pick the first visit."),
-      endDate: isoDate(f, "endDate"),
-      everyDays: Number(oneOf(f, "everyWeeks", ["1", "2", "4"] as const) ?? fail("Choose how often the contract visits.")) * 7,
-      perVisitPence: pence(f, "perVisit"),
-      billing: oneOf(f, "billing", ["monthly", "per_visit"] as const) ?? "monthly",
-      notes: optional(f, "notes"),
-    });
-    return { notice: "Terms saved." };
-  }
-  if (intent === "pause") {
-    await addPause(id, isoDate(f, "from") ?? fail("Pick the first day of the pause."), isoDate(f, "to"));
-    return { notice: "Pause added. Visits in it are left off the calendar and invoices." };
-  }
-  if (intent === "unpause") {
-    await deletePause(id, str(f, "pauseId"));
-    return { notice: "Pause removed." };
-  }
-  if (intent === "move") {
-    const from = isoDate(f, "from") ?? fail("Choose the visit to move.");
-    const to = isoDate(f, "to");
-    await moveVisit(id, from, to);
-    return { notice: to ? `Visit moved to ${to}.` : "Visit back on its usual date." };
-  }
-  if (intent === "skip") {
-    await toggleSkippedVisit(id, isoDate(f, "date") ?? fail("Unknown visit."));
-    return {};
-  }
-  if (intent === "archive") {
-    await archiveContract(id, t);
-    return { to: "/contracts", notice: "Contract archived, with its jobs. You can restore it from Archive." };
-  }
-  return;
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const contract = book.contracts.find((k) => k.id === id);
 if (!contract) return Astro.redirect("/contracts?error=That+contract+is+archived+or+no+longer+exists.", 303);
 const client = book.clients.find((c) => c.id === contract.clientId);
 const invoices = byInvoiceNumber(book.invoices.filter((i) => i.contractId === id), "oldest first");
 const revenue = revenueOf(book, { contractId: id });
-const actions = jobActions(contract);
+const can = jobActions(contract);
+const owner = { contractId: id };
 const quotes = book.quotes.filter((q) => q.contractId === id);
 const consultations = book.consultations.filter((c) => c.contractId === id);
 const jobs = book.jobs.filter((j) => j.contractId === id).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
@@ -95,7 +52,7 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
       {client && <a href={`/clients/${client.id}`} class="hover:text-foreground hover:underline">{client.name}</a>}
       {contract.venue && <span>{contract.venue}</span>}
     </div>
-    <StageControls actions={actions} stage={contract.stage} statusText={statusText} />
+    <StageControls owner={owner} can={can} stage={contract.stage} statusText={statusText} />
   </PageHeader>
 
   <div class="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:gap-3 lg:grid-cols-4">
@@ -111,8 +68,8 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
       <div class="flex flex-wrap gap-2">
         {visits.map((v) => {
           if (v.movedFrom) return (
-            <form method="post">
-              <input type="hidden" name="intent" value="move" /><input type="hidden" name="from" value={v.movedFrom} />
+            <form method="post" action={actions.contracts.moveVisit}>
+              <input type="hidden" name="contractId" value={id} /><input type="hidden" name="from" value={v.movedFrom} />
               <button type="submit" title={`Moved from ${shortDate(v.movedFrom)}. Tap to put it back.`} class="min-h-10 rounded-full border border-kind-contract px-3 text-sm italic text-kind-contract bg-card">{shortDate(v.date)} (moved){v.state === "done" && " ✓"}</button>
             </form>
           );
@@ -120,8 +77,8 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
             <span title="In a pause" class="inline-flex min-h-10 items-center rounded-full border border-dashed px-3 text-sm text-muted-foreground line-through">{shortDate(v.date)}</span>
           );
           return (
-            <form method="post">
-              <input type="hidden" name="intent" value="skip" /><input type="hidden" name="date" value={v.date} />
+            <form method="post" action={actions.contracts.skipVisit} data-form="skip">
+              <input type="hidden" name="contractId" value={id} /><input type="hidden" name="date" value={v.date} />
               <button
                 type="submit"
                 title={v.state === "skipped" ? "Restore this visit" : "Skip this visit"}
@@ -135,8 +92,8 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
         })}
       </div>
       <p class="mt-2 text-xs text-muted-foreground">Tap a visit to skip it or bring it back. Ticked visits have happened. Visits in a pause are struck through.</p>
-      <form method="post" class="mt-4 grid grid-cols-2 items-end gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <input type="hidden" name="intent" value="move" />
+      <form method="post" action={actions.contracts.moveVisit} class="mt-4 grid grid-cols-2 items-end gap-2 border-t border-border pt-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <input type="hidden" name="contractId" value={id} />
         <div><label class="label" for="m-from">Move the visit on</label><select class="field" id="m-from" name="from">{movable.map((v) => <option value={v.date}>{shortDate(v.date)}</option>)}</select></div>
         <div><label class="label" for="m-to">To</label><input class="field" id="m-to" name="to" type="date" required /></div>
         <Button type="submit" variant="outline" className="col-span-2 sm:col-span-1">Move</Button>
@@ -149,13 +106,13 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
             {contract.pauses.map((p) => (
               <li class="flex items-center justify-between gap-2 text-sm">
                 <span>{longDate(p.from)} to {p.to ? longDate(p.to) : "further notice"}</span>
-                <form method="post"><input type="hidden" name="intent" value="unpause" /><input type="hidden" name="pauseId" value={p.id} /><Button type="submit" size="sm" variant="ghost">Remove</Button></form>
+                <form method="post" action={actions.contracts.unpause} data-form="unpause"><input type="hidden" name="contractId" value={id} /><input type="hidden" name="pauseId" value={p.id} /><Button type="submit" size="sm" variant="ghost">Remove</Button></form>
               </li>
             ))}
           </ul>
         )}
-        <form method="post" class="grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <input type="hidden" name="intent" value="pause" />
+        <form method="post" action={actions.contracts.pause} class="grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <input type="hidden" name="contractId" value={id} />
           <div><label class="label" for="p-from">Pause from</label><input class="field" id="p-from" name="from" type="date" required value={t} /></div>
           <div><label class="label" for="p-to">Until (optional)</label><input class="field" id="p-to" name="to" type="date" /></div>
           <Button type="submit" variant="outline" className="col-span-2 sm:col-span-1">Pause</Button>
@@ -168,8 +125,8 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
             {ready.map((r) => (
               <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>{r.kind === "monthly" ? `Visits in ${r.period} (${r.visits.length})` : `Visit on ${longDate(r.visitDate)}`}</span>
-                <form method="post" class="flex items-center gap-2">
-                  <input type="hidden" name="intent" value="invoice" />
+                <form method="post" action={actions.work.invoice} class="flex items-center gap-2">
+                  <input type="hidden" name="contractId" value={id} />
                   <input type="hidden" name="kind" value={r.kind} />
                   <input type="hidden" name="amount" value={(r.amountPence / 100).toFixed(2)} />
                   <input type="hidden" name="description" value={r.kind === "monthly" ? `Visits in ${r.period} (${r.visits.length})` : `Visit on ${r.visitDate}`} />
@@ -201,8 +158,8 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
     </Panel>
 
     <Panel title="Terms" mobileClosed note={`Every ${everyWeeks === 1 ? "week" : `${everyWeeks} weeks`} · ${contract.perVisitPence == null ? "not priced" : `${money(contract.perVisitPence)} a visit`}`}>
-      <form method="post" class="grid gap-3 sm:grid-cols-2">
-        <input type="hidden" name="intent" value="terms" />
+      <form method="post" action={actions.contracts.saveTerms} class="grid gap-3 sm:grid-cols-2" data-form="terms">
+        <input type="hidden" name="contractId" value={id} />
         <div class="sm:col-span-2"><label class="label" for="k-title">Title</label><input class="field" id="k-title" name="title" value={contract.title} required /></div>
         <VenueField id="k-venue" venues={book.venues} value={contract.venue} />
         <div><label class="label" for="k-every">Every</label><select class="field" id="k-every" name="everyWeeks">{[1, 2, 4].map((w) => <option value={w} selected={w === everyWeeks}>{w === 1 ? "week" : `${w} weeks`}</option>)}</select></div>
@@ -216,13 +173,13 @@ const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
     </Panel>
 
     <Panel title="Consultations" mobileClosed note={consultations.length ? `${consultations.length}` : "None yet"}>
-      <Consultations consultations={consultations} title="Contract consultation" heading={false} />
+      <Consultations owner={owner} consultations={consultations} title="Contract consultation" heading={false} />
     </Panel>
 
-    <QuotesPanel quotes={quotes} sets="the price per visit" />
+    <QuotesPanel owner={owner} quotes={quotes} sets="the price per visit" />
 
-    <InvoicesPanel invoices={invoices} suggestion={suggestInvoice(contract, invoices)} description={contract.title} />
+    <InvoicesPanel owner={owner} invoices={invoices} suggestion={suggestInvoice(contract, invoices)} description={contract.title} />
 
-    <ArchivePanel what="contract" takes="its jobs and quotes" />
+    <ArchivePanel what="contract" id={id} takes="its jobs and quotes" />
   </div>
 </AppLayout>

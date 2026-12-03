@@ -12,7 +12,7 @@ ADR 0003: `src/core` **computes** every status, amount, filter and suggestion th
 - Plain TypeScript. Imports come only from other core files: no `astro`, `react`, `drizzle-orm` or `cloudflare:*`.
 - No clock. A function that depends on the date takes `today: IsoDate`, and the page passes `today()` from `src/lib/format.ts` (Europe/London).
 - Money is whole pence in `...Pence` names. Dates are `IsoDate` strings (`YYYY-MM-DD`), compared as strings, and moved with `addDays` / `addMonths` from `core/dates.ts`.
-- Refusals are thrown as one sentence the Florist can read ("A paid invoice can't be marked void."). `handlePost` shows the message as the page's error banner.
+- Refusals are thrown as one sentence the Florist can read ("A paid invoice can't be marked void."). The action runner (`src/actions/run.ts`) carries the message back, and the page shows it as its error banner.
 - `src/core/index.ts` is the interface. Export what callers need from it, import it as `@/core`, and have tests import from `./index`.
 - Keep functions **deep**: one call answers the page's whole question (`invoiceActions(status)`, `suggestInvoice(...)`, `inJobFilter(...)`). Avoid handing the page helpers to stitch together.
 
@@ -25,10 +25,11 @@ ADR 0003: `src/core` **computes** every status, amount, filter and suggestion th
 | `src/app/<area>.ts` | The use cases (ADR 0006). Each reads through the `Store` port, asks core (`setStage` → `moveStage`), then commits all its changes at once, so no route can skip the rule. `loadBook()` loads the whole book and pages compute from it |
 | `src/app/use-cases.test.ts` | Use cases tested on `memoryStore()` from `src/adapters/memory.ts` |
 | `src/adapters/d1.ts` | The `Store` on D1 through Drizzle. A new table needs adding to `TABLES` in `src/app/store.ts`, and no adapter code |
-| `src/lib/forms.ts` | Turns posted fields into values (`str`, `optional`, `pence`, `isoDate`, `oneOf`). Returns `null` when a field can't be read. Tested in `forms.test.ts` |
-| `src/lib/page.ts` | `handlePost` (post, then redirect, then get; a thrown error becomes `?error=`) and `fail("...")` |
+| `src/actions/index.ts` | Astro Actions, one per form (ADR 0006): a schema for the fields, then one use case. Returns `{ to?, notice? }` |
+| `src/actions/fields.ts` | Schema fields that read posted values (`text`, `optional`, `required`, `pounds`, `date`, `optionalDate`, `choice`, `id`), each refusing with a sentence for the Florist. Tested in `fields.test.ts` |
+| `src/middleware.ts` | Runs a posted form's action, then redirects (post, then redirect, then get) with `?notice=` or `?error=` |
 | `src/lib/format.ts` | Display only: `money(pence)`, dates, labels |
-| `src/pages/**` | Read the form, call data or core, render |
+| `src/pages/**` | Load the book with `loadBook(store())`, call core, render. Forms post to an action: `<form method="post" action={actions.area.name}>` |
 | `src/insights/` | Insights, a separate context (ADR 0004): it reads the book through core, and nothing outside it reads its Snapshots. Its own rules and tests live here, not in `src/core` |
 
 ## Test-first in core
@@ -43,14 +44,15 @@ Expected values are literals from a worked example (`toBe(120050)`, `"2030-05-15
 
 ## Forms and autosave
 
-A form posts to its own page. In the frontmatter:
+A form posts to an Astro Action. Add it to `src/actions/index.ts` with `formAction(schema, run)`: the schema reads the fields with `src/actions/fields.ts`, and `run` calls one use case with `store()` and returns where to go and what to say. On the page:
 
-```ts
-const res = await handlePost(Astro, async (f) => { /* parse with forms.ts, call data.ts */ return { notice: "Saved." }; });
-if (res) return res;
+```astro
+<form method="post" action={actions.jobs.archive}><input type="hidden" name="jobId" value={id} />…</form>
 ```
 
-For autosave, follow the proposal editor (`src/pages/proposals/[id].astro`). The browser waits about 800 ms after typing stops, then posts the whole form with the header `x-autosave: 1`. The page checks that header before `handlePost`, runs the same `save()` that the normal post uses, and returns JSON. On success that is `{ ok: true, ...figures }`, with the figures computed by core and already formatted on the server. On failure it is `{ ok: false, error }`. The script only copies that text into the page. A new live editor reuses this pattern with a single `save()`.
+Hidden fields name the record (`jobId`, `contractId`, `clientId`…); shared components on Job and Contract pages take an `owner` and render `OwnerFields`. A second button in the same form uses `formAction={actions.x.y.toString()}`. Editors with numbered rows (the quote and proposal editors) use `rawFormAction` and read the raw `FormData` with a tested reader (`quote-form.ts`, `proposal-form.ts`).
+
+For autosave, follow the proposal editor (`src/pages/proposals/[id].astro`). The browser waits about 800 ms after typing stops, then calls the `proposals.autosave` action with the whole form. It runs the same `save()` as the normal post and returns the figures, computed by core and already formatted on the server; a refusal comes back as `error.message`. The script only copies that text into the page.
 
 ## Adding a field end to end
 
@@ -67,7 +69,7 @@ For a worked example, run `git show --stat 6ef1e9f` ("Venues autofill as you typ
 
    **A migration that is already merged to `staging` is frozen.** Staging and live D1 record migrations by file name, so edits to such a file never run there. Fix it with a new migration. You may edit or regenerate a migration only while it is still unmerged on your own branch.
 4. **Core**: add a function and its test for every rule the field brings (parsing, labels, its effect on the calendar or billing).
-5. **Forms**: if `str` / `optional` aren't enough to read the field, add a reader to `src/lib/forms.ts` with a test case.
+5. **Action**: read the field in the action's schema. If the fields in `src/actions/fields.ts` aren't enough, add one there with a test case.
 6. **Use case**: `src/app` needs changes only when the write has a rule or touches another table. Test it on `memoryStore()`.
 7. **Page**: add the input and render the core result.
 8. **Seed**: add the field to the sample data in `src/lib/seed.ts` when staging should show it.

@@ -3,36 +3,14 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import VenueField from "@/components/app/VenueField.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { addDays, JOB_TYPES, KINDS, type JobType } from "@/core";
-import { createClient, createJob, loadAll } from "@/lib/data";
+import { loadBook } from "@/app";
 import { TYPE_LABEL, today } from "@/lib/format";
-import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
+import { store } from "@/lib/store";
 
-const res = await handlePost(Astro, async (f) => {
-  const type = oneOf(f, "type", JOB_TYPES) ?? fail("Choose a job type.");
-  let clientId = str(f, "clientId");
-  if (!clientId) {
-    const name = str(f, "newClient") || fail("Choose a client or type a new client's name.");
-    clientId = (await createClient({ name, kind: type === "wedding" ? "couple" : type === "order" ? "individual" : "business" })).id;
-  }
-  const job = await createJob({
-    clientId,
-    contractId: optional(f, "contractId"),
-    type,
-    title: str(f, "title"),
-    date: isoDate(f, "date") ?? fail("Pick a date."),
-    venue: optional(f, "venue"),
-    budgetPence: pence(f, "budget"),
-    notes: optional(f, "notes"),
-    ...(KINDS[type].priceTyped ? { valuePence: pence(f, "value") } : {}),
-  });
-  return { to: `/jobs/${job.id}`, notice: `${TYPE_LABEL[type]} created.` };
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const contract = book.contracts.find((k) => k.id === Astro.url.searchParams.get("contract"));
 // A Contract's own Jobs are its extras: Events or One-off orders for the same Client.
 const types = contract ? JOB_TYPES.filter((t) => t !== "wedding") : JOB_TYPES;
@@ -48,7 +26,7 @@ const clients = contract ? book.clients.filter((c) => c.id === contract.clientId
     back={contract ? { href: `/contracts/${contract.id}`, label: contract.title } : { href: "/jobs", label: "Jobs" }}
   />
   <Panel class="max-w-2xl">
-    <form method="post" class="grid gap-4 sm:grid-cols-2" data-new-job>
+    <form method="post" action={actions.jobs.create} class="grid gap-4 sm:grid-cols-2" data-new-job>
       {contract && <input type="hidden" name="contractId" value={contract.id} />}
       <fieldset class="sm:col-span-2">
         <legend class="label">Type</legend>

@@ -2,56 +2,25 @@
 import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { getSettings, saveSettings } from "@/lib/data";
-import { clearAll, loadSampleData } from "@/lib/seed";
-import { str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
-import { longDate, today } from "@/lib/format";
-import { gatherInsights, insightsSummary } from "@/insights/gather";
+import { getSettings } from "@/app";
+import { store } from "@/lib/store";
+import { longDate } from "@/lib/format";
+import { insightsSummary } from "@/insights/gather";
 import { sampleDataHere } from "@/lib/environment";
 
 // Live never offers sample data or "Delete everything"; staging and local development do.
 const sampleData = sampleDataHere();
 
-const res = await handlePost(Astro, async (f) => {
-  const intent = str(f, "intent");
-  if (intent === "settings") {
-    await saveSettings({
-      business_name: str(f, "business_name"),
-      invoice_email: str(f, "invoice_email"),
-      vat_number: str(f, "vat_number"),
-      deposit_note: str(f, "deposit_note"),
-    });
-    return { notice: "Settings saved." };
-  }
-  if (intent === "insights") {
-    const { snapshots } = await gatherInsights(today());
-    return { notice: `Insights gathered for ${snapshots} booked wedding${snapshots === 1 ? "" : "s"}.` };
-  }
-  if (!sampleData) fail("Sample data can only be loaded or wiped on the preview site.");
-  if (str(f, "confirm") !== "yes") fail("Tick the box to confirm. This replaces every record.");
-  if (intent === "sample") {
-    await loadSampleData(today());
-    return { to: "/", notice: "Sample data loaded." };
-  }
-  if (intent === "clear") {
-    await clearAll();
-    return { to: "/", notice: "All records deleted." };
-  }
-  return;
-});
-if (res) return res;
-
-const s = await getSettings();
+const s = await getSettings(store());
 const insights = await insightsSummary();
 ---
 <AppLayout title="Settings">
   <PageHeader title="Settings" subtitle={sampleData ? "Business details, connections, insights and sample data." : "Business details, connections and insights."} />
   <div class="grid gap-4 lg:grid-cols-2">
     <Panel title="Business details">
-      <form method="post" class="space-y-4">
-        <input type="hidden" name="intent" value="settings" />
+      <form method="post" action={actions.settings.save} class="space-y-4">
         <div><label class="label" for="business_name">Business name</label><input class="field" id="business_name" name="business_name" value={s.business_name ?? "Isabloom"} /></div>
         <div><label class="label" for="invoice_email">Email on invoices</label><input class="field" id="invoice_email" name="invoice_email" type="email" value={s.invoice_email ?? ""} /></div>
         <div><label class="label" for="vat_number">VAT number</label><input class="field" id="vat_number" name="vat_number" value={s.vat_number ?? ""} placeholder="Leave blank if not VAT registered" /></div>
@@ -75,18 +44,18 @@ const insights = await insightsSummary();
       <Panel title="Insights" mobileClosed>
         <p class="text-sm text-muted-foreground mb-3">Every Monday morning the app records facts about each booked wedding, such as the budget against what was proposed. They'll be turned into insights later.</p>
         <p class="text-sm mb-4" data-insights>{insights.snapshots === 0 ? "Nothing gathered yet." : `${insights.snapshots} snapshot${insights.snapshots === 1 ? "" : "s"} of ${insights.weddings} wedding${insights.weddings === 1 ? "" : "s"}, last on ${longDate(insights.lastTakenOn)}.`}</p>
-        <form method="post"><input type="hidden" name="intent" value="insights" /><Button type="submit" variant="outline">Gather now</Button></form>
+        <form method="post" action={actions.settings.gatherInsights}><Button type="submit" variant="outline">Gather now</Button></form>
       </Panel>
 
       {sampleData && (
       <Panel title="Sample data" mobileClosed>
         <div id="sample-data"></div>
         <p class="text-sm text-muted-foreground mb-4">Fill the app with believable clients, jobs and invoices dated around today, or wipe everything. Both replace every record.</p>
-        <form method="post" class="space-y-3">
+        <form method="post" action={actions.settings.loadSample} class="space-y-3">
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" value="yes" class="mt-1 size-4" required /> I understand this replaces every record</label>
           <div class="flex flex-wrap gap-2">
-            <Button type="submit" name="intent" value="sample">Load sample data</Button>
-            <Button type="submit" name="intent" value="clear" variant="outline">Delete everything</Button>
+            <Button type="submit">Load sample data</Button>
+            <Button type="submit" formAction={actions.settings.clear.toString()} variant="outline">Delete everything</Button>
           </div>
         </form>
       </Panel>

@@ -3,36 +3,16 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
+import { loadBook } from "@/app";
 import { QUOTE_CHOICES, quoteTotal } from "@/core";
-import { deleteQuote, loadAll, updateQuote } from "@/lib/data";
-import { longDate, money, QUOTE_STATUS_LABEL, today } from "@/lib/format";
-import { oneOf, optional, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
-import { readQuoteLines } from "@/lib/quote-form";
+import { longDate, money, QUOTE_STATUS_LABEL } from "@/lib/format";
+import { store } from "@/lib/store";
 
 const id = Astro.params.id!;
-const ownerHref = (o: { jobId: string } | { contractId: string }) => ("jobId" in o ? `/jobs/${o.jobId}` : `/contracts/${o.contractId}`);
 
-const res = await handlePost(Astro, async (f) => {
-  if (str(f, "intent") === "delete") {
-    return { to: ownerHref(await deleteQuote(id)), notice: "Quote removed." };
-  }
-  const saved = await updateQuote(
-    id,
-    {
-      title: str(f, "title") || fail("Give the quote a title."),
-      lines: readQuoteLines(f),
-      notes: optional(f, "notes"),
-      status: oneOf(f, "status", QUOTE_CHOICES) ?? "draft",
-    },
-    today(),
-  );
-  return { notice: saved.pricePence != null ? `Quote accepted. The price is now ${money(saved.pricePence)}.` : "Quote saved." };
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const quote = book.quotes.find((q) => q.id === id);
 if (!quote) return Astro.redirect("/proposals?error=That+quote+is+archived+or+no+longer+exists.", 303);
 const job = quote.jobId ? book.jobs.find((j) => j.id === quote.jobId) : undefined;
@@ -48,7 +28,8 @@ const pounds = (p: number) => (p ? (p / 100).toFixed(2) : "");
   <PageHeader title={quote.title} subtitle={[client?.name, work?.title].filter(Boolean).join(" · ")} back={back}>
     <div slot="meta" class="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><StatusBadge status={quote.status} />{quote.sentOn && <span>Sent {longDate(quote.sentOn)}</span>}</div>
   </PageHeader>
-  <form method="post" class="mx-auto max-w-3xl space-y-4" data-quote>
+  <form method="post" action={actions.quotes.save} class="mx-auto max-w-3xl space-y-4" data-quote>
+    <input type="hidden" name="quoteId" value={id} />
     <Panel title="Lines">
       <div class="space-y-2" data-lines>
         {lines.map((l, i) => (
@@ -77,7 +58,7 @@ const pounds = (p: number) => (p ? (p / 100).toFixed(2) : "");
     </Panel>
     <div class="flex flex-wrap justify-between gap-2">
       <Button type="submit">Save quote</Button>
-      {quote.status !== "accepted" && <Button type="submit" name="intent" value="delete" variant="ghost" formNoValidate>Remove quote</Button>}
+      {quote.status !== "accepted" && <Button type="submit" formAction={actions.quotes.remove.toString()} variant="ghost" formNoValidate>Remove quote</Button>}
     </div>
   </form>
   <script>

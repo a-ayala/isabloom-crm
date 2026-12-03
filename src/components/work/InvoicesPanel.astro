@@ -2,33 +2,35 @@
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import type { InvoiceSuggestion } from "@/core";
-import type { Invoice } from "@/lib/data";
+import OwnerFields from "./OwnerFields.astro";
+import { addDays, type InvoiceSuggestion } from "@/core";
+import type { Invoice, Owner } from "@/app";
 import { INVOICE_KIND_LABEL, money, today } from "@/lib/format";
-import { defaultDue } from "@/lib/invoice-actions";
 
-/** A Job's or Contract's Invoices, and a form for the next one as the business logic suggests it. Posts invoice. */
+/** A Job's or Contract's Invoices, and a form for the next one as the business logic suggests it. */
 interface Props {
+  owner: Owner;
   invoices: Invoice[];
   suggestion: InvoiceSuggestion;
   /** The description to fill in for a One-off, Monthly or Visit invoice. */
   description: string;
 }
-const { invoices, suggestion, description } = Astro.props;
+const { owner, invoices, suggestion, description } = Astro.props;
 const kind = suggestion.kind;
 const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
 ---
 <Panel title="Invoices" note={invoices.length ? `${invoices.length} invoice${invoices.length === 1 ? "" : "s"}` : "None yet"}>
   {invoices.length === 0 ? <Empty message="No invoices yet." /> : (
-    <ul class="divide-y divide-border">{invoices.map((i) => <InvoiceRow invoice={i} today={today()} />)}</ul>
+    <ul class="divide-y divide-border">{invoices.map((i) => <InvoiceRow invoice={i} today={today()} owner={owner} />)}</ul>
   )}
-  <form method="post" class="mt-4 grid gap-3 rounded-lg bg-muted/60 p-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-    <input type="hidden" name="intent" value="invoice" />
+  <form method="post" action={actions.work.invoice} class="mt-4 grid gap-3 rounded-lg bg-muted/60 p-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+    <OwnerFields owner={owner} />
     <div><label class="label" for="kind">Type</label><select class="field" id="kind" name="kind">{suggestion.kinds.map((k) => <option value={k} selected={k === kind}>{INVOICE_KIND_LABEL[k]}</option>)}</select></div>
     <div><label class="label" for="description">Description</label><input class="field" id="description" name="description" value={kind === "deposit" ? "Wedding deposit" : kind === "final" ? "Final balance" : description} /></div>
     <div><label class="label" for="amount">Amount (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" required value={amount} /></div>
-    <div><label class="label" for="dueOn">Due</label><input class="field" id="dueOn" name="dueOn" type="date" value={defaultDue()} /></div>
+    <div><label class="label" for="dueOn">Due</label><input class="field" id="dueOn" name="dueOn" type="date" value={addDays(today(), 14)} /></div>
     {suggestion.finalBalancePence != null && (
       <p class="sm:col-span-2 text-xs text-muted-foreground">Type the deposit amount yourself. The final balance is the total less deposits: <span class="num font-medium text-foreground">{money(suggestion.finalBalancePence)}</span>{suggestion.hasFinal && " (a final invoice already exists)"}.</p>
     )}

@@ -4,24 +4,17 @@ import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
-import { loadAll } from "@/lib/data";
+import { loadBook } from "@/app";
 import { byInvoiceNumber, inInvoiceView, INVOICE_VIEWS, liveTotalPence, type InvoiceView } from "@/core";
 import { money, today, TYPE_LABEL } from "@/lib/format";
-import { invoiceStatusAction } from "@/lib/invoice-actions";
-import { handlePost } from "@/lib/page";
-
-const res = await handlePost(Astro, async (f) => {
-  const notice = await invoiceStatusAction(f);
-  return notice ? { notice } : {};
-});
-if (res) return res;
+import { store } from "@/lib/store";
 
 const t = today();
 const filters = INVOICE_VIEWS;
 type Filter = InvoiceView;
 const raw = Astro.url.searchParams.get("status") as Filter | null;
 const filter: Filter = raw && filters.includes(raw) ? raw : "all";
-const book = await loadAll();
+const book = await loadBook(store());
 const list = byInvoiceNumber(book.invoices.filter((i) => inInvoiceView(i, filter, t)), "newest first");
 const total = liveTotalPence(list);
 // Paid Invoices of archived work stay in the totals, so their work may not be in the book.

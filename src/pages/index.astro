@@ -7,13 +7,14 @@ import StatusBadge from "@/components/app/StatusBadge.astro";
 import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
 import { businessSummary, comingUp, invoiceState } from "@/core";
-import { loadAll } from "@/lib/data";
+import { loadBook } from "@/app";
+import { store } from "@/lib/store";
 import { KIND_DOT, money, shortDate } from "@/lib/format";
 import { today as getToday } from "@/lib/format";
 import { sampleDataHere } from "@/lib/environment";
 
 const today = getToday();
-const book = await loadAll();
+const book = await loadBook(store());
 // An Invoice is a Job's or a Contract's; this is the work it belongs to and where to find it.
 const workOf = (i: { jobId: string | null; contractId: string | null }) => {
   const work = i.jobId ? book.jobs.find((j) => j.id === i.jobId) : book.contracts.find((k) => k.id === i.contractId);

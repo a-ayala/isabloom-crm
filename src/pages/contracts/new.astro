@@ -3,40 +3,20 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import VenueField from "@/components/app/VenueField.astro";
+import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { addDays } from "@/core";
-import { createClient, createContract, loadAll } from "@/lib/data";
+import { loadBook } from "@/app";
 import { today } from "@/lib/format";
-import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
+import { store } from "@/lib/store";
 
-const res = await handlePost(Astro, async (f) => {
-  let clientId = str(f, "clientId");
-  if (!clientId) {
-    const name = str(f, "newClient") || fail("Choose a client or type a new client's name.");
-    clientId = (await createClient({ name, kind: "business" })).id;
-  }
-  const contract = await createContract({
-    clientId,
-    title: str(f, "title"),
-    venue: optional(f, "venue"),
-    startDate: isoDate(f, "startDate") ?? fail("Pick the first visit."),
-    everyDays: Number(oneOf(f, "everyWeeks", ["1", "2", "4"] as const) ?? fail("Choose how often the contract visits.")) * 7,
-    perVisitPence: pence(f, "perVisit"),
-    billing: oneOf(f, "billing", ["monthly", "per_visit"] as const) ?? "monthly",
-    notes: optional(f, "notes"),
-  });
-  return { to: `/contracts/${contract.id}`, notice: "Contract created." };
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const preClient = Astro.url.searchParams.get("client") ?? "";
 ---
 <AppLayout title="New contract">
   <PageHeader title="New contract" subtitle="Recurring visits for a client. It starts as an enquiry; price it by typing the price per visit or with a quote." back={{ href: "/contracts", label: "Contracts" }} />
   <Panel class="max-w-2xl">
-    <form method="post" class="grid gap-4 sm:grid-cols-2" data-new-contract>
+    <form method="post" action={actions.contracts.create} class="grid gap-4 sm:grid-cols-2" data-new-contract>
       <div>
         <label class="label" for="clientId">Client</label>
         <select class="field" id="clientId" name="clientId">

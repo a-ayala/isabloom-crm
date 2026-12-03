@@ -11,62 +11,25 @@ import Consultations from "@/components/work/Consultations.astro";
 import QuotesPanel from "@/components/work/QuotesPanel.astro";
 import InvoicesPanel from "@/components/work/InvoicesPanel.astro";
 import ArchivePanel from "@/components/work/ArchivePanel.astro";
+import { actions } from "astro:actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { byInvoiceNumber, deliveryTime, jobActions, KINDS, suggestInvoice } from "@/core";
-import { archiveJob, createProposal, loadAll, revenueOf, saveDayPlan, updateJob } from "@/lib/data";
+import { loadBook, revenueOf } from "@/app";
+import { byInvoiceNumber, jobActions, KINDS, suggestInvoice } from "@/core";
 import { jobStatus, longDate, money, today, TYPE_LABEL } from "@/lib/format";
-import { isoDate, optional, pence, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
-import { workAction } from "@/lib/work-actions";
+import { store } from "@/lib/store";
 
 const id = Astro.params.id!;
 const t = today();
 
-const res = await handlePost(Astro, async (f) => {
-  const shared = await workAction(f, { jobId: id }, t);
-  if (shared) return shared;
-  const intent = str(f, "intent");
-  if (intent === "details") {
-    await updateJob(id, {
-      title: str(f, "title") || fail("Give the job a title."),
-      date: isoDate(f, "date") ?? fail("Pick a date."),
-      venue: optional(f, "venue"),
-      budgetPence: pence(f, "budget"),
-      notes: optional(f, "notes"),
-      ...(f.has("value") ? { valuePence: pence(f, "value") } : {}),
-    });
-    if (f.has("deliveryTime")) {
-      await saveDayPlan(id, {
-        deliveryTime: deliveryTime(str(f, "deliveryTime")),
-        onSiteContact: optional(f, "onSiteContact"),
-        access: optional(f, "access"),
-        hireItems: optional(f, "hireItems"),
-        freelancers: optional(f, "freelancers"),
-        notes: optional(f, "dayNotes"),
-      });
-    }
-    return { notice: "Details saved." };
-  }
-  if (intent === "proposal") {
-    const p = await createProposal(id);
-    return { to: `/proposals/${p.id}`, notice: "Proposal started." };
-  }
-  if (intent === "archive") {
-    await archiveJob(id, t);
-    return { to: "/jobs", notice: "Job archived. You can restore it from Archive." };
-  }
-  return;
-});
-if (res) return res;
-
-const book = await loadAll();
+const book = await loadBook(store());
 const job = book.jobs.find((j) => j.id === id);
 if (!job) return Astro.redirect("/jobs?error=That+job+is+archived+or+no+longer+exists.", 303);
 const client = book.clients.find((c) => c.id === job.clientId);
 const contract = job.contractId ? book.contracts.find((k) => k.id === job.contractId) : undefined;
 const invoices = byInvoiceNumber(book.invoices.filter((i) => i.jobId === id), "oldest first");
 const revenue = revenueOf(book, { jobId: id });
-const actions = jobActions(job);
+const can = jobActions(job);
+const owner = { jobId: id };
 const offer = KINDS[job.type].offer;
 const proposal = book.proposals.find((p) => p.jobId === id);
 const quotes = book.quotes.filter((q) => q.jobId === id);
@@ -74,7 +37,7 @@ const consultations = book.consultations.filter((c) => c.jobId === id);
 const plan = book.dayPlans.find((p) => p.jobId === id);
 const statusText = jobStatus(job, t);
 const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
-const valueNote = actions.priceTyped ? undefined : job.valuePence == null ? `Set when the ${offer} is accepted` : `From the accepted ${offer}`;
+const valueNote = can.priceTyped ? undefined : job.valuePence == null ? `Set when the ${offer} is accepted` : `From the accepted ${offer}`;
 
 const PLAN_FIELDS = [
   ["onSiteContact", "On-site contact", "Name and phone", false],
@@ -94,7 +57,7 @@ const planValue = (key: (typeof PLAN_FIELDS)[number][0]) => (key === "dayNotes" 
       {job.venue && <span>{job.venue}</span>}
       {job.date && <span>{longDate(job.date)}</span>}
     </div>
-    <StageControls actions={actions} stage={job.stage} statusText={statusText} />
+    <StageControls owner={owner} can={can} stage={job.stage} statusText={statusText} />
   </PageHeader>
 
   <div class="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:gap-3 lg:grid-cols-4">
@@ -106,26 +69,26 @@ const planValue = (key: (typeof PLAN_FIELDS)[number][0]) => (key === "dayNotes" 
 
   <div class="mx-auto max-w-4xl space-y-4">
     <Panel title="Details">
-      <form id="details" method="post" class="grid gap-3 sm:grid-cols-2" data-section="enquiry">
-        <input type="hidden" name="intent" value="details" />
+      <form id="details" method="post" action={actions.jobs.saveDetails} class="grid gap-3 sm:grid-cols-2" data-section="enquiry">
+        <input type="hidden" name="jobId" value={id} />
         <h3 class="sm:col-span-2 font-sans text-sm font-semibold">Enquiry</h3>
         <div class="sm:col-span-2"><label class="label" for="e-title">Title</label><input class="field" id="e-title" name="title" value={job.title} required /></div>
         <div><label class="label" for="e-date">Date</label><input class="field" id="e-date" name="date" type="date" value={job.date ?? ""} required /></div>
         <VenueField id="e-venue" venues={book.venues} value={job.venue} />
         <div><label class="label" for="e-budget">Client's budget (£)</label><input class="field" id="e-budget" name="budget" inputmode="decimal" value={pounds(job.budgetPence)} placeholder="What they said they'd spend" /></div>
-        {actions.priceTyped && (
+        {can.priceTyped && (
           <div><label class="label" for="e-value">Value (£)</label><input class="field" id="e-value" name="value" inputmode="decimal" value={pounds(job.valuePence)} /></div>
         )}
         <div class="sm:col-span-2"><label class="label" for="e-notes">Enquiry notes</label><textarea class="field" id="e-notes" name="notes" rows="3" placeholder="What they asked for, how they found you">{job.notes ?? ""}</textarea></div>
       </form>
 
-      {actions.takesConsultations && (
+      {can.takesConsultations && (
         <div class="mt-5 border-t border-border pt-4">
-          <Consultations consultations={consultations} title={`${TYPE_LABEL[job.type]} consultation`} />
+          <Consultations owner={owner} consultations={consultations} title={`${TYPE_LABEL[job.type]} consultation`} />
         </div>
       )}
 
-      {actions.takesDay && (
+      {can.takesDay && (
         <div class="mt-5 grid gap-3 border-t border-border pt-4 sm:grid-cols-2" data-section="day">
           <h3 class="sm:col-span-2 font-sans text-sm font-semibold">The day</h3>
           <div>
@@ -146,7 +109,7 @@ const planValue = (key: (typeof PLAN_FIELDS)[number][0]) => (key === "dayNotes" 
       <div class="mt-4"><Button type="submit" form="details">Save details</Button></div>
     </Panel>
 
-    {actions.takesProposal && (
+    {can.takesProposal && (
       <Panel title="Proposal">
         {proposal ? (
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -154,15 +117,15 @@ const planValue = (key: (typeof PLAN_FIELDS)[number][0]) => (key === "dayNotes" 
             <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/proposals/${proposal.id}`}>Open</a>
           </div>
         ) : (
-          <form method="post"><input type="hidden" name="intent" value="proposal" /><p class="mb-3 text-sm text-muted-foreground">No proposal yet. Start one after the consultation. Accepting it sets the wedding's value.</p><Button type="submit" variant="outline">Start proposal</Button></form>
+          <form method="post" action={actions.jobs.startProposal}><input type="hidden" name="jobId" value={id} /><p class="mb-3 text-sm text-muted-foreground">No proposal yet. Start one after the consultation. Accepting it sets the wedding's value.</p><Button type="submit" variant="outline">Start proposal</Button></form>
         )}
       </Panel>
     )}
 
-    {actions.takesQuotes && <QuotesPanel quotes={quotes} sets="the job's value" />}
+    {can.takesQuotes && <QuotesPanel owner={owner} quotes={quotes} sets="the job's value" />}
 
-    <InvoicesPanel invoices={invoices} suggestion={suggestInvoice(job, invoices)} description={job.title} />
+    <InvoicesPanel owner={owner} invoices={invoices} suggestion={suggestInvoice(job, invoices)} description={job.title} />
 
-    <ArchivePanel what="job" takes={offer === "proposal" ? "its proposal and details" : "its quotes and details"} />
+    <ArchivePanel what="job" id={id} takes={offer === "proposal" ? "its proposal and details" : "its quotes and details"} />
   </div>
 </AppLayout>

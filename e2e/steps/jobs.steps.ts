@@ -107,7 +107,8 @@ Then("I can't mark the job lost", async ({ page, world }) => {
   await expect(page.getByRole("button", { name: "Mark lost" })).toHaveCount(0);
   // The page offers no button, and the app refuses the post as well.
   const origin = new URL(page.url()).origin;
-  const res = await page.request.post(world.jobUrl!, { form: { intent: "lost", reason: "budget" }, headers: { origin } });
+  const jobId = new URL(world.jobUrl!, origin).pathname.split("/").at(-1)!;
+  const res = await page.request.post(`${world.jobUrl!}?_action=work.lose`, { form: { jobId, reason: "budget" }, headers: { origin } });
   expect(new URL(res.url()).searchParams.get("error"), "the app should refuse to mark it lost").toBeTruthy();
 });
 
@@ -170,7 +171,7 @@ Then("the job's details don't ask for its value", async ({ page, world }) => {
 
 When("I save the contract terms with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
   await openJob(page, world);
-  const terms = page.locator("form").filter({ has: page.locator('input[name="intent"][value="terms"]') });
+  const terms = page.locator('form[data-form="terms"]');
   for (const row of table.hashes()) await terms.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
   await submit(page, terms.getByRole("button", { name: "Save terms" }));
 });

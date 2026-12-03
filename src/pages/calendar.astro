@@ -3,43 +3,16 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
+import { actions } from "astro:actions";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, calendarEntries, CONSULTATION_MODES, inJobFilter, monthGrid, type CalendarEntry, type EntryKind } from "@/core";
-import { addTimeOff, createConsultation, deleteTimeOff, loadAll } from "@/lib/data";
+import { loadBook } from "@/app";
+import { addDays, calendarEntries, inJobFilter, monthGrid, type CalendarEntry, type EntryKind } from "@/core";
 import { CONSULTATION_MODE_LABEL, KIND_DOT, KIND_LABEL, longDate, monthLabel, shortDate, today } from "@/lib/format";
-import { isoDate, oneOf, optional, str } from "@/lib/forms";
-import { fail, handlePost } from "@/lib/page";
-
-const res = await handlePost(Astro, async (f) => {
-  const intent = str(f, "intent");
-  if (intent === "time-off") {
-    const from = isoDate(f, "from") ?? fail("Pick the first day off.");
-    await addTimeOff({ from, to: isoDate(f, "to") ?? from, note: optional(f, "note") });
-    return { notice: "Time off added to the calendar." };
-  }
-  if (intent === "time-off-remove") {
-    await deleteTimeOff(str(f, "id"));
-    return { notice: "Time off removed." };
-  }
-  // "Work" is a Job or Contract, posted as job:ID or contract:ID.
-  const [kind, workId] = str(f, "work").split(":");
-  await createConsultation({
-    clientId: str(f, "clientId") || fail("Choose a client."),
-    jobId: kind === "job" ? workId : null,
-    contractId: kind === "contract" ? workId : null,
-    mode: oneOf(f, "mode", CONSULTATION_MODES) ?? "video",
-    date: isoDate(f, "date"),
-    time: str(f, "time"),
-    title: str(f, "title"),
-    notes: optional(f, "notes"),
-  });
-  return { notice: "Consultation added." };
-});
-if (res) return res;
+import { store } from "@/lib/store";
 
 const t = today();
 const { month: m, days, prev, next } = monthGrid(Astro.url.searchParams.get("m"), t);
-const book = await loadAll();
+const book = await loadBook(store());
 const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "";
 const entries = calendarEntries(
   {
@@ -115,13 +88,12 @@ const openWork = [
         {upcomingOff.map((o) => (
           <li class="flex items-center justify-between gap-3 py-2 text-sm">
             <span><span class="font-medium">{o.note || "Time off"}</span><span class="block text-muted-foreground">{o.from === o.to ? longDate(o.from) : `${longDate(o.from)} to ${longDate(o.to)}`}</span></span>
-            <form method="post"><input type="hidden" name="intent" value="time-off-remove" /><input type="hidden" name="id" value={o.id} /><Button type="submit" size="sm" variant="ghost">Remove</Button></form>
+            <form method="post" action={actions.timeOff.remove}><input type="hidden" name="timeOffId" value={o.id} /><Button type="submit" size="sm" variant="ghost">Remove</Button></form>
           </li>
         ))}
       </ul>
     )}
-    <form method="post" class="grid gap-3 sm:grid-cols-2">
-      <input type="hidden" name="intent" value="time-off" />
+    <form method="post" action={actions.timeOff.add} class="grid gap-3 sm:grid-cols-2">
       <div><label class="label" for="off-from">First day</label><input class="field" id="off-from" name="from" type="date" required /></div>
       <div><label class="label" for="off-to">Last day</label><input class="field" id="off-to" name="to" type="date" /></div>
       <div class="sm:col-span-2"><label class="label" for="off-note">Note</label><input class="field" id="off-note" name="note" placeholder="e.g. Holiday in Cornwall" /></div>
@@ -131,8 +103,7 @@ const openWork = [
 
   <Panel title="Add a consultation" mobileClosed>
     {book.clients.length === 0 ? <Empty message="Add a client first." /> : (
-      <form method="post" class="grid gap-3 sm:grid-cols-2">
-        <input type="hidden" name="intent" value="consultation" />
+      <form method="post" action={actions.consultations.add} class="grid gap-3 sm:grid-cols-2">
         <div><label class="label" for="clientId">Client</label><select class="field" id="clientId" name="clientId" required><option value="">Choose…</option>{book.clients.map((c) => <option value={c.id}>{c.name}</option>)}</select></div>
         <div><label class="label" for="work">Job or contract (optional)</label><select class="field" id="work" name="work"><option value="">None</option>{openWork.map((w) => <option value={w.value}>{w.label}</option>)}</select></div>
         <div><label class="label" for="mode">How</label><select class="field" id="mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
