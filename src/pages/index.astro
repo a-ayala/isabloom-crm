@@ -39,9 +39,10 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
 
   {book.clients.length === 0 ? (
     <Panel>
-      <Empty message={sampleDataHere() ? "Nothing here yet. Add your first client and job, or load sample data to try things out." : "Nothing here yet. Add your first client and job."} />
+      <Empty message={sampleDataHere() ? "Nothing here yet. Add your first job, and the client with it, or load sample data to try things out." : "Nothing here yet. Add your first job, and the client with it."} />
       <div class="mt-4 flex flex-wrap justify-center gap-2">
         <a class={buttonVariants()} href="/jobs/new">Add a job</a>
+        <a class={buttonVariants({ variant: "outline" })} href="/clients#add-client">Add a client</a>
         {sampleDataHere() && <a class={buttonVariants({ variant: "outline" })} href="/settings#sample-data">Load sample data</a>}
       </div>
     </Panel>
