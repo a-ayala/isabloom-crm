@@ -48,7 +48,7 @@ const bare = "field border-transparent bg-transparent shadow-none hover:border-b
         <div class="mt-1">
           {customRows.map((r, i) => (
             <div class={row}>
-              <input class={`${bare} font-medium`} name={`cd${i}_label`} value={r.label} placeholder="Label, e.g. Florist access" aria-label={`Detail ${i + 1} label`} />
+              <input class={`${bare} font-medium`} name={`cd${i}_label`} value={r.label} placeholder="e.g. Florist access" aria-label={`Detail ${i + 1} label`} />
               <input class={bare} name={`cd${i}_value`} value={r.value} aria-label={`Detail ${i + 1} value`} />
             </div>
           ))}

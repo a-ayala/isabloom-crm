@@ -11,7 +11,7 @@ interface Props {
 }
 const { kind, band, wide = false } = Astro.props;
 ---
-<article class:list={["mx-auto overflow-hidden rounded-md border border-border bg-card shadow-[0_2px_0_rgba(33,36,29,0.05),0_18px_40px_-24px_rgba(33,36,29,0.25)]", wide ? "max-w-4xl" : "max-w-3xl"]} data-entry-sheet={kind}>
+<article class:list={["mx-auto overflow-hidden rounded-md border border-border bg-card shadow-sheet", wide ? "max-w-4xl" : "max-w-3xl"]} data-entry-sheet={kind}>
   <span aria-hidden="true" class:list={["block h-2", band]}></span>
   <div class="@container p-5 md:px-12 md:py-10"><slot /></div>
 </article>

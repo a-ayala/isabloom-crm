@@ -14,5 +14,5 @@ const { s, o, description = "", price = "", chosen = false } = Astro.props;
 <ItemBox class="grid grid-cols-[2rem_7rem_minmax(0,1fr)] items-center gap-2" data-option>
   <label class="flex items-center justify-center" title="Chosen option"><input type="radio" name={`s${s}_chosen`} value={o} checked={chosen} aria-label="Chosen option" /></label>
   <div><label class="sr-only" for={`s${s}_o${o}_price`}>Price (£)</label><input class="field num" id={`s${s}_o${o}_price`} name={`s${s}_o${o}_price`} inputmode="decimal" value={price} placeholder="£" /></div>
-  <div><label class="sr-only" for={`s${s}_o${o}_desc`}>Description (optional)</label><input class="field" id={`s${s}_o${o}_desc`} name={`s${s}_o${o}_desc`} value={description} placeholder="Description (optional), e.g. a large bouquet" /></div>
+  <div><label class="sr-only" for={`s${s}_o${o}_desc`}>Description (optional)</label><input class="field" id={`s${s}_o${o}_desc`} name={`s${s}_o${o}_desc`} value={description} placeholder="Description (optional)" /></div>
 </ItemBox>

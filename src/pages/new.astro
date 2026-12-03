@@ -19,7 +19,7 @@ const backfilling = folder !== "enquiries";
 <AppLayout title="New couple" crumbs={[{ href: "/", label: "Studio" }, { href: "/new", label: "New couple" }]}>
   <div class="mx-auto max-w-3xl">
     <span aria-hidden="true" class:list={["block h-5 w-[38%] rounded-t-[12px]", FOLDER_TAB[folder]]}></span>
-    <section aria-labelledby="new-heading" class:list={["rounded-[0_16px_16px_16px] p-5 shadow-[0_2px_0_rgba(33,36,29,0.06)] md:p-8", FOLDER_FACE[folder]]}>
+    <section aria-labelledby="new-heading" class:list={["rounded-[0_16px_16px_16px] p-5 shadow-paper md:p-8", FOLDER_FACE[folder]]}>
       <h1 id="new-heading" class="font-display text-3xl font-medium md:text-4xl">{backfilling ? "A couple you already have" : "Someone got in touch"}</h1>
       <p class="mt-1 text-accent-foreground">{backfilling ? "Label a binder for them and file it where it belongs." : "Label a binder for them. Their message goes inside as their enquiry."}</p>
       <form method="post" action={actions.couples.add} class="@container mt-6">

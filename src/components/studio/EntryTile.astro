@@ -25,7 +25,7 @@ const state = p.kind === "invoice" ? invoiceState(p, today) : null;
 ---
 <li class="list-none" data-entry={ENTRY_LABEL[p.kind]}>
   <a href={look.href} class="group flex flex-col gap-2.5">
-    <span aria-hidden="true" class="relative block h-40 overflow-hidden rounded-md border border-border bg-card text-[11px] leading-snug shadow-[0_2px_0_rgba(33,36,29,0.05)] transition group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_22px_rgba(33,36,29,0.12)] motion-reduce:transition-none">
+    <span aria-hidden="true" class="relative block h-40 overflow-hidden rounded-md border border-border bg-card text-[11px] leading-snug shadow-paper transition group-hover:-translate-y-0.5 group-hover:shadow-lifted motion-reduce:transition-none">
       <span class:list={["block h-1.5", ENTRY_BAND[p.kind]]}></span>
       {p.kind === "note" && (
         <span class="block p-3 text-muted-foreground"><span class="mb-1 block font-display text-sm font-semibold text-foreground">{p.title}</span>{richTextExcerpt(p.body, 150) || "Nothing written yet"}</span>

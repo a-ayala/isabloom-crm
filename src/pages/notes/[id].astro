@@ -29,6 +29,7 @@ const title = noteTitle(note.title);
   <Sheet kind="Note" band={ENTRY_BAND.note}>
     <form method="post" action={actions.notes.save} data-note>
       <input type="hidden" name="noteId" value={id} />
+      <h1 class="sr-only">{title}</h1>
       <label class="sr-only" for="note-title">Title</label>
       <input id="note-title" name="title" value={note.title ?? ""} placeholder="Untitled note" class="w-full border-0 border-b border-transparent bg-transparent pb-1 font-display text-3xl font-medium outline-none placeholder:text-muted-foreground/70 focus:border-border md:text-4xl" />
       <p class="mt-1 text-sm text-muted-foreground">Started {longDate(note.createdAt.slice(0, 10))}{note.updatedAt.slice(0, 10) !== note.createdAt.slice(0, 10) && ` · changed ${longDate(note.updatedAt.slice(0, 10))}`}</p>

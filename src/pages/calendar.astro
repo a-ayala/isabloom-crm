@@ -48,8 +48,8 @@ const text = (e: CalendarItem) =>
           <div data-date={d} data-off={off ? "" : undefined} class:list={["min-h-28 border-border p-1.5", i % 7 !== 0 && "border-l", i >= 7 && "border-t", out && "bg-muted/40 text-muted-foreground", off && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-muted)_6px_8px)]"]}>
             <div class:list={["mb-1 text-xs", d === t && "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"]}>{Number(d.slice(8))}</div>
             {de.slice(0, 4).map((e) => (
-              <a href={calendarHref(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={text(e)}>
-                <span class:list={["size-1.5 shrink-0 rounded-full", e.tentative ? "border border-calendar-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["truncate", e.tentative && "italic text-muted-foreground"]}>{e.time && `${e.time} `}{text(e)}{e.tentative && " (not booked)"}</span>
+              <a href={calendarHref(e)} class="flex items-start gap-1 rounded px-0.5 text-xs leading-snug hover:bg-muted" title={text(e)}>
+                <span class:list={["mt-1.5 size-1.5 shrink-0 rounded-full", e.tentative ? "border border-calendar-wedding" : KIND_DOT[e.kind]]}></span><span class:list={["line-clamp-2", e.tentative && "italic text-muted-foreground"]}>{e.time && `${e.time} `}{text(e)}{e.tentative && " (not booked)"}</span>
               </a>
             ))}
             {de.length > 4 && <div class="px-0.5 text-xs text-muted-foreground">+{de.length - 4} more</div>}

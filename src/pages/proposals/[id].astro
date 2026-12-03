@@ -57,6 +57,7 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         <div class="mt-4"><label class="label" for="palette">In words</label><textarea class="field" id="palette" name="palette" rows="2" data-rich placeholder="e.g. Peach, cream and dusty sage">{proposal.palette ?? ""}</textarea></div>
       </Panel>
 
+      <p class="text-sm text-muted-foreground">Each section can have options: a price, and a description if it helps. Leave the price off a section that only describes. With several options, pick the one the couple chose.</p>
       <div class="space-y-4" id="sections">
         {sections.map((s, i) => <ProposalSectionFields s={i} section={s} price={sectionPrice(s)} />)}
       </div>
