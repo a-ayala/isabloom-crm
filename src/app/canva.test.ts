@@ -24,7 +24,7 @@ const canva: Canva = {
 };
 
 async function aProposal() {
-  const { coupleId } = await createCouple(store, {
+  const { id: coupleId } = await createCouple(store, {
     names: "Sophie & James",
     venue: null,
     folder: "prospect",
