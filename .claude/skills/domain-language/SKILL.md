@@ -1,0 +1,50 @@
+---
+name: domain-language
+description: Isabloom's glossary (CONTEXT.md) and decision records (docs/adr). Use when naming a concept in code, page copy or a spec, when a term is new or ambiguous, or when a choice may deserve an ADR.
+---
+
+# Domain language
+
+`CONTEXT.md` at the repo root is the only glossary. Isabloom is one bounded context by decision: one Florist, one app, one vocabulary. Keep every term in that one file, under its `People`, `Work` or `Money` heading; this repo has no `CONTEXT-MAP.md` and no per-folder glossaries.
+
+The glossary word is the word everywhere: TypeScript names in `src/core`, labels and messages on the pages, Gherkin in `e2e/features`, commit messages. Read an entry's `_Avoid_` line before you name anything. The pairs people slip on most:
+
+- Job, not booking or order. A Client, not a customer. The Florist, not the user or admin.
+- Visit (one dated occurrence of a Contract's Schedule), not delivery. Pause, not "Paused" as a Stage.
+- Stage for Jobs, never status. Lost is an outcome kept beside the Stage, never a Stage.
+- Proposal, not quote. Section, Option and Fee, not line item, variant or extra.
+- Unpaid and Overdue are worked out from a sent Invoice and its due date, never stored.
+
+Code spellings that stay as they are: the `JobType` `"order"` means a One-off order (the label comes from `TYPE_LABEL` in `src/lib/format.ts`), and an Invoice's stored `status` is `draft | sent | paid | void`, shown as Draft, Unpaid, Overdue, Paid or Void.
+
+## When a term comes up
+
+1. Look it up in `CONTEXT.md`. If the word in the request or code is listed under some entry's `_Avoid_`, switch to the canonical term and tell the human which word you used and why.
+2. If it is a new concept, or the request stretches an existing one, test it on a concrete Isabloom case before writing anything. For example: a Visit moved into a Pause, a Wedding lost after its Deposit was paid, a Proposal revised after it was accepted. Check the rule in `src/core` agrees; when it doesn't, show the human the contradiction and ask which is right.
+3. Write the entry as soon as the meaning settles, in the same change as the code that uses it (commit `ac28a66` added **Arrival time** next to its code). The entry is done when it has:
+
+   ```md
+   **Term**:
+   One or two sentences saying what it is, including any rule the Florist would state herself.
+   _Avoid_: the synonyms people will reach for
+   ```
+
+   A rule the Florist would say out loud belongs in the entry ("A moved Visit is still invoiced, in the month it moves to"). Tables, columns, function names and page layout belong in the code and stay out of the glossary. Leave out general programming words too; only Isabloom's own concepts get an entry.
+
+## ADRs
+
+ADRs live in `docs/adr/` as `NNNN-kebab-title.md`, numbered one past the highest file there. Read `0003-core-computes-pages-display.md` for the house shape:
+
+- The `#` title is the decision itself, as a sentence ("The core computes every status and amount; pages only display").
+- One paragraph says what was decided and why, naming the alternative that was turned down.
+- Add `## Consequences` only when the effects downstream are not obvious. Skip status frontmatter and template sections.
+
+Write an ADR only when all three hold:
+
+1. **Hard to reverse**: changing it later costs real work (a stack choice, the auth model, where rules live).
+2. **Surprising without context**: a future reader would want to "fix" it. Examples: Overdue is never stored; the browser holds no totals.
+3. **A real trade-off**: there was a genuine alternative.
+
+Likely candidates here: storing a state that is worked out today, splitting off a second bounded context, adding file storage (which reverses part of 0001), or letting a route skip the Access check (0002).
+
+Suggest the ADR to the human in a line or two and write it once they agree. To reverse a decision, write a new ADR that names the one it replaces, and add a line to the old one pointing at the new one.
