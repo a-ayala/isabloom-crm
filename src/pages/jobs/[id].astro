@@ -5,11 +5,11 @@ import Panel from "@/components/app/Panel.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import Stat from "@/components/app/Stat.astro";
-import ArrivalFields from "@/components/app/ArrivalFields.astro";
+import VenueField from "@/components/app/VenueField.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, arrivalLabel, billsVisits, isLost, suggestInvoice, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
+import { addDays, billsVisits, isLost, suggestInvoice, isPausedOn, LOST_REASONS, pipelineFor, readyToInvoice, visitDates, type LostReason } from "@/core";
 import {
   addPause,
   createInvoice,
@@ -26,7 +26,7 @@ import {
   updateJob,
 } from "@/lib/data";
 import { CONSULTATION_MODE_LABEL, INVOICE_KIND_LABEL, jobStatus, longDate, money, shortDate, today, weekday } from "@/lib/format";
-import { arrival, isoDate, oneOf, optional, pence, str } from "@/lib/forms";
+import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
 import { defaultDue, invoiceStatusAction } from "@/lib/invoice-actions";
 import { fail, handlePost } from "@/lib/page";
 
@@ -104,7 +104,8 @@ const res = await handlePost(Astro, async (f) => {
     const values: Parameters<typeof updateJob>[1] = {
       title: str(f, "title") || fail("Give the job a title."),
       venue: optional(f, "venue"),
-      ...(arrival(f) ?? fail("Enter the arrival time as HH:MM, or leave it blank.")),
+      budgetPence: pence(f, "budget"),
+      notes: optional(f, "notes"),
     };
     if (str(f, "isContract") === "1") {
       values.startDate = isoDate(f, "startDate") ?? fail("Pick a start date.");
@@ -179,7 +180,6 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
       {client && <a href={`/clients/${client.id}`} class="hover:text-foreground hover:underline">{client.name}</a>}
       {job.venue && <span>{job.venue}</span>}
       {job.date && <span>{longDate(job.date)}</span>}
-      {arrivalLabel(job) && <span data-arrival>{isContract ? "Visits at" : "Arrive"} {arrivalLabel(job)}</span>}
     </div>
     {pipeline && lost ? (
       <form method="post" class="flex items-center gap-3">
@@ -208,7 +208,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
   </PageHeader>
 
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-    <Stat label={isContract ? "Per visit" : "Job value"} value={money(isContract ? job.perVisitPence : job.valuePence)} />
+    <Stat label={isContract ? "Per visit" : "Job value"} value={money(isContract ? job.perVisitPence : job.valuePence)} note={job.budgetPence != null ? `Budget ${money(job.budgetPence)}` : undefined} />
     <Stat label="Invoiced" value={money(revenue.invoicedPence)} />
     <Stat label="Paid" value={money(revenue.paidPence)} />
     <Stat label="Outstanding" value={money(revenue.outstandingPence)} />
@@ -366,8 +366,7 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
           <input type="hidden" name="intent" value="edit" />
           <input type="hidden" name="isContract" value={isContract ? "1" : "0"} />
           <div><label class="label" for="e-title">Title</label><input class="field" id="e-title" name="title" value={job.title} required /></div>
-          <div><label class="label" for="e-venue">Venue or site</label><input class="field" id="e-venue" name="venue" value={job.venue ?? ""} /></div>
-          <ArrivalFields id="e-time" label={isContract ? "Visit time" : "Arrive at"} time={job.time} rough={job.timeRough} />
+          <VenueField id="e-venue" venues={book.venues} value={job.venue} />
           {isContract ? (
             <>
               <div class="grid grid-cols-2 gap-3">
@@ -386,6 +385,8 @@ const everyWeeks = (job.everyDays ?? 14) / 7;
               <div><label class="label" for="e-value">Value (£)</label><input class="field" id="e-value" name="value" inputmode="decimal" value={job.valuePence != null ? (job.valuePence / 100).toFixed(2) : ""} /></div>
             </div>
           )}
+          <div><label class="label" for="e-budget">Client's budget (£)</label><input class="field" id="e-budget" name="budget" inputmode="decimal" value={job.budgetPence != null ? (job.budgetPence / 100).toFixed(2) : ""} /></div>
+          <div><label class="label" for="e-notes">Notes</label><textarea class="field" id="e-notes" name="notes" rows="4" placeholder="e.g. arrive 08:00, side gate">{job.notes ?? ""}</textarea></div>
           <Button type="submit" variant="outline">Save details</Button>
         </form>
       </Panel>

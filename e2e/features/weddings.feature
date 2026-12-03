@@ -39,13 +39,19 @@ Feature: Weddings move through their pipeline
     When I reopen the job
     Then the job is at the "Proposal" stage
 
-  Scenario: A wedding has an arrival time, exact or rough
-    When I set the arrival time to "09:30"
-    Then the job shows "Arrive 09:30"
-    And the calendar for "2030-06" shows "09:30 Ada & Ben wedding" on "2030-06-15"
-    When I set a rough arrival time of "14:00"
-    Then the job shows "Arrive about 14:00"
-    And the calendar for "2030-06" shows "about 14:00 Ada & Ben wedding" on "2030-06-15"
+  Scenario: The client's budget and notes are kept on the job
+    When I save the job details with:
+      | field               | value                  |
+      | Client's budget (£) | 3,500                  |
+      | Notes               | Arrive 08:00, side gate |
+    Then the job's "Job value" is "Budget £3,500.00"
+    And the job's "Notes" field says "Arrive 08:00, side gate"
+
+  Scenario: A venue typed once is offered on the next job
+    Then a new job offers "Kew Gardens" as a venue
+    Given a wedding enquiry "Cy & Di wedding" for "Cy Young" on "2030-07-20" at "kew  gardens" worth "3,000"
+    Then a new job offers 1 venue
+    And the job shows "Kew Gardens"
 
   Scenario: The day plan keeps times, access and freelancers
     When I save the day plan with:

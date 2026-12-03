@@ -1,0 +1,53 @@
+/**
+ * Insights context, I/O part. Run weekly by the Worker's cron (src/worker.ts): reads the
+ * book, and stores one snapshot of facts per booked Wedding for the day. Running twice on
+ * the same day replaces that day's snapshot, so a re-run is safe.
+ */
+import { sql } from "drizzle-orm";
+import type { IsoDate } from "../core";
+import * as t from "../db/schema";
+import { db } from "../lib/db";
+import { loadAll } from "../lib/data";
+import { bookedWeddingFacts, takesSnapshot } from "./facts";
+
+export async function gatherInsights(today: IsoDate): Promise<{ snapshots: number }> {
+  const d = db();
+  const book = await loadAll();
+  const seen = new Set(
+    (await d.selectDistinct({ jobId: t.insightSnapshots.jobId }).from(t.insightSnapshots)).map((r) => r.jobId),
+  );
+  const rows = book.jobs
+    .filter((job) => takesSnapshot(job, today, seen.has(job.id)))
+    .map((job) => ({
+      kind: "booked_wedding" as const,
+      jobId: job.id,
+      takenOn: today,
+      data: { ...bookedWeddingFacts({
+        job,
+        invoices: book.invoices.filter((i) => i.jobId === job.id),
+        proposal: book.proposals.find((p) => p.jobId === job.id) ?? null,
+      }) },
+    }));
+  for (const row of rows) {
+    await d
+      .insert(t.insightSnapshots)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [t.insightSnapshots.jobId, t.insightSnapshots.kind, t.insightSnapshots.takenOn],
+        set: { data: sql`excluded.data` },
+      });
+  }
+  return { snapshots: rows.length };
+}
+
+/** What has been gathered so far, for the Settings page. */
+export async function insightsSummary(): Promise<{ snapshots: number; weddings: number; lastTakenOn: IsoDate | null }> {
+  const [row] = await db()
+    .select({
+      snapshots: sql<number>`count(*)`,
+      weddings: sql<number>`count(distinct ${t.insightSnapshots.jobId})`,
+      lastTakenOn: sql<string | null>`max(${t.insightSnapshots.takenOn})`,
+    })
+    .from(t.insightSnapshots);
+  return { snapshots: row?.snapshots ?? 0, weddings: row?.weddings ?? 0, lastTakenOn: row?.lastTakenOn ?? null };
+}

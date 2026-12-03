@@ -1,5 +1,3 @@
-import { parseClockTime, type ArrivalTime } from "../core";
-
 /** Small helpers for reading HTML form posts. */
 export const str = (f: FormData, key: string) => {
   const v = f.get(key);
@@ -23,15 +21,4 @@ export const isoDate = (f: FormData, key: string) => {
 export function oneOf<T extends string>(f: FormData, key: string, options: readonly T[]): T | null {
   const v = str(f, key);
   return (options as readonly string[]).includes(v) ? (v as T) : null;
-}
-
-/**
- * The "time" and "timeRough" fields of an arrival time. Blank clears it.
- * Returns null when a time was typed but isn't a time of day.
- */
-export function arrival(f: FormData): { time: ArrivalTime["time"]; timeRough: boolean } | null {
-  const raw = str(f, "time");
-  if (!raw) return { time: null, timeRough: false };
-  const time = parseClockTime(raw);
-  return time ? { time, timeRough: f.get("timeRough") === "1" } : null;
 }

@@ -8,7 +8,7 @@ import Empty from "@/components/app/Empty.astro";
 import { buttonVariants } from "@/components/ui/button";
 import { addDays, businessSummary, calendarEntries, invoiceState } from "@/core";
 import { loadAll } from "@/lib/data";
-import { entryTime, KIND_DOT, money, shortDate } from "@/lib/format";
+import { KIND_DOT, money, shortDate } from "@/lib/format";
 import { today as getToday } from "@/lib/format";
 
 const today = getToday();
@@ -61,7 +61,7 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
                   <a href={e.jobId ? `/jobs/${e.jobId}` : "/calendar"} class="flex gap-3 py-2.5 hover:bg-muted/60 rounded-md px-1">
                     <span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span>
                     <span class:list={["mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span>
-                    <span class="text-sm">{e.title}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{entryTime(e) && <span class="text-muted-foreground"> · {entryTime(e)}</span>}</span>
+                    <span class="text-sm">{e.title}{e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span>
                   </a>
                 </li>
               ))}

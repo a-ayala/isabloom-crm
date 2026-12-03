@@ -123,14 +123,26 @@ Then("the day plan shows {string} for {string}", async ({ page }, value: string,
   await expect(page.getByLabel(field, { exact: true })).toHaveValue(value);
 });
 
-async function setArrival(page: import("@playwright/test").Page, world: Parameters<typeof openJob>[1], time: string, rough: boolean) {
+When("I save the job details with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
   await openJob(page, world);
   const details = page.locator("form").filter({ has: page.locator('input[name="intent"][value="edit"]') });
-  await details.locator('input[name="time"]').fill(time);
-  await details.getByLabel("Rough").setChecked(rough);
+  for (const row of table.hashes()) await details.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
   await details.getByRole("button", { name: "Save details" }).click();
   await expectNoError(page);
-}
+});
 
-When("I set the arrival time to {string}", async ({ page, world }, time: string) => setArrival(page, world, time, false));
-When("I set a rough arrival time of {string}", async ({ page, world }, time: string) => setArrival(page, world, time, true));
+Then("the job's {string} field says {string}", async ({ page, world }, field: string, value: string) => {
+  await openJob(page, world);
+  const details = page.locator("form").filter({ has: page.locator('input[name="intent"][value="edit"]') });
+  await expect(details.getByLabel(field, { exact: true })).toHaveValue(value);
+});
+
+Then("a new job offers {string} as a venue", async ({ page }, venue: string) => {
+  await page.goto("/jobs/new");
+  await expect(page.locator(`#venue-venues option[value="${venue}"]`)).toHaveCount(1);
+});
+
+Then("a new job offers {int} venue(s)", async ({ page }, count: number) => {
+  await page.goto("/jobs/new");
+  await expect(page.locator("#venue-venues option")).toHaveCount(count);
+});

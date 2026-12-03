@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { ProposalFee, ProposalSection } from "@/core";
-import { integer, sqliteTable, text, primaryKey, index } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text, primaryKey, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Money is stored as whole pence. Dates are ISO strings: YYYY-MM-DD for calendar dates,
 // full ISO timestamps for moments.
@@ -18,6 +18,19 @@ export const clients = sqliteTable("clients", {
   createdAt: createdAt(),
 });
 
+// A Venue or site the Florist works at. Typed once, then offered as the Florist types it again.
+export const venues = sqliteTable(
+  "venues",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    // The name folded for matching (venueKey in core), so "kew gardens " finds "Kew Gardens".
+    key: text("key").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("venues_key_idx").on(t.key)],
+);
+
 export const jobs = sqliteTable(
   "jobs",
   {
@@ -25,7 +38,11 @@ export const jobs = sqliteTable(
     clientId: text("client_id").notNull().references(() => clients.id),
     type: text("type", { enum: ["wedding", "contract", "event", "order"] }).notNull(),
     title: text("title").notNull(),
-    venue: text("venue"),
+    venueId: text("venue_id").references(() => venues.id),
+    // What the Client said they want to spend, in pence. Compared with the Proposal by Insights.
+    budgetPence: integer("budget_pence"),
+    // Free notes about the Job, such as when to arrive.
+    notes: text("notes"),
     // Null for job types without a pipeline (one-off orders). A Lost Job keeps the Stage it was lost at.
     stage: text("stage"),
     lostReason: text("lost_reason", { enum: ["budget", "date_taken", "went_elsewhere", "no_reply", "other"] }),
@@ -33,9 +50,6 @@ export const jobs = sqliteTable(
     // Weddings, events and one-off orders.
     date: text("date"),
     valuePence: integer("value_pence"),
-    // When the Florist arrives (HH:MM). For Contracts, the time of every Visit. Rough means "about".
-    time: text("time"),
-    timeRough: integer("time_rough", { mode: "boolean" }).notNull().default(false),
     // Contracts.
     startDate: text("start_date"),
     endDate: text("end_date"),
@@ -149,3 +163,20 @@ export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+// Insights context: facts gathered about Jobs on a schedule, kept as JSON for later analysis.
+// It reads the rest of the book but nothing else reads or writes these rows.
+export const insightSnapshots = sqliteTable(
+  "insight_snapshots",
+  {
+    id: id(),
+    kind: text("kind", { enum: ["booked_wedding"] }).notNull(),
+    jobId: text("job_id").notNull().references(() => jobs.id, { onDelete: "cascade" }),
+    // The day the facts were gathered (YYYY-MM-DD). One snapshot per Job, kind and day.
+    takenOn: text("taken_on").notNull(),
+    // Versioned facts, see src/insights. Shape: { version, ...facts }.
+    data: text("data", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("insight_snapshots_job_kind_day_idx").on(t.jobId, t.kind, t.takenOn)],
+);

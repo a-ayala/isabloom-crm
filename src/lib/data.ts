@@ -1,11 +1,15 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { acceptedValue, changeInvoiceStatus, initialStage, isScheduled, jobRevenue, markLost, moveStage, readSections, reopen, type JobType, type LostReason, type Pause, type VisitMove } from "@/core";
+import { venueKey, venueName, acceptedValue, changeInvoiceStatus, initialStage, isScheduled, jobRevenue, markLost, moveStage, readSections, reopen, type JobType, type LostReason, type Pause, type VisitMove } from "@/core";
 import * as t from "@/db/schema";
 import { db } from "./db";
 
 export type Client = typeof t.clients.$inferSelect;
 export type JobRow = typeof t.jobs.$inferSelect;
-export type Job = JobRow & { skipped: string[]; pauses: (Pause & { id: string })[]; moves: VisitMove[] };
+export type Venue = typeof t.venues.$inferSelect;
+/** A Job as pages see it: its Venue's name in place of the id, and its Contract schedule changes. */
+export type Job = JobRow & { venue: string | null; skipped: string[]; pauses: (Pause & { id: string })[]; moves: VisitMove[] };
+/** Job fields a page can write. The Venue is given by name and found or added. */
+type JobValues = Omit<typeof t.jobs.$inferInsert, "stage" | "venueId"> & { venue?: string | null };
 export type DayPlan = typeof t.dayPlans.$inferSelect;
 export type Invoice = typeof t.invoices.$inferSelect;
 export type Proposal = typeof t.proposals.$inferSelect;
@@ -17,7 +21,7 @@ export type InvoiceStatus = Invoice["status"];
 /** The whole book. The business is small, so pages load it in one go and compute from it. */
 export async function loadAll() {
   const d = db();
-  const [clients, jobs, skipped, pauses, moves, dayPlans, invoices, proposals, consultations] = await d.batch([
+  const [clients, jobs, skipped, pauses, moves, dayPlans, invoices, proposals, consultations, venues] = await d.batch([
     d.select().from(t.clients).orderBy(t.clients.name),
     d.select().from(t.jobs),
     d.select().from(t.skippedVisits),
@@ -27,14 +31,17 @@ export async function loadAll() {
     d.select().from(t.invoices).orderBy(desc(t.invoices.createdAt)),
     d.select().from(t.proposals),
     d.select().from(t.consultations).orderBy(t.consultations.date),
+    d.select().from(t.venues).orderBy(t.venues.name),
   ]);
+  const venueById = new Map(venues.map((v) => [v.id, v.name]));
   const withSkipped: Job[] = jobs.map((j) => ({
     ...j,
+    venue: j.venueId ? (venueById.get(j.venueId) ?? null) : null,
     skipped: skipped.filter((s) => s.jobId === j.id).map((s) => s.date),
     pauses: pauses.filter((p) => p.jobId === j.id).map((p) => ({ id: p.id, from: p.from, to: p.to })),
     moves: moves.filter((m) => m.jobId === j.id).map((m) => ({ from: m.from, to: m.to })),
   }));
-  return { clients, jobs: withSkipped, dayPlans, invoices, proposals, consultations };
+  return { clients, jobs: withSkipped, dayPlans, invoices, proposals, consultations, venues };
 }
 export type Book = Awaited<ReturnType<typeof loadAll>>;
 
@@ -52,16 +59,34 @@ export async function updateClient(id: string, values: Partial<typeof t.clients.
   await db().update(t.clients).set(values).where(eq(t.clients.id, id));
 }
 
+// Venues
+
+/** The id of the Venue with this name, adding it if it's new. Blank gives null. */
+export async function venueIdFor(typed: string | null | undefined): Promise<string | null> {
+  const name = venueName(typed ?? "");
+  if (!name) return null;
+  const key = venueKey(name);
+  const d = db();
+  await d.insert(t.venues).values({ name, key }).onConflictDoNothing({ target: t.venues.key });
+  const [row] = await d.select({ id: t.venues.id }).from(t.venues).where(eq(t.venues.key, key));
+  return row!.id;
+}
+
+async function withVenueId<T extends { venue?: string | null }>(values: T) {
+  const { venue, ...rest } = values;
+  return venue === undefined ? rest : { ...rest, venueId: await venueIdFor(venue) };
+}
+
 // Jobs
 
-export async function createJob(values: Omit<typeof t.jobs.$inferInsert, "stage">) {
+export async function createJob(values: JobValues) {
   const stage = initialStage(values.type as JobType);
-  const [row] = await db().insert(t.jobs).values({ ...values, stage }).returning();
+  const [row] = await db().insert(t.jobs).values({ ...(await withVenueId(values)), stage }).returning();
   return row!;
 }
 
-export async function updateJob(id: string, values: Partial<Omit<typeof t.jobs.$inferInsert, "stage" | "type">>) {
-  await db().update(t.jobs).set(values).where(eq(t.jobs.id, id));
+export async function updateJob(id: string, values: Partial<Omit<JobValues, "type">>) {
+  await db().update(t.jobs).set(await withVenueId(values)).where(eq(t.jobs.id, id));
 }
 
 async function findJob(id: string) {
@@ -153,9 +178,10 @@ export async function createProposal(jobId: string) {
   if (existing) return existing;
   const job = await findJob(jobId);
   const [client] = await db().select().from(t.clients).where(eq(t.clients.id, job.clientId));
+  const [venue] = job.venueId ? await db().select().from(t.venues).where(eq(t.venues.id, job.venueId)) : [];
   const [row] = await db()
     .insert(t.proposals)
-    .values({ jobId, names: client?.name ?? null, date: job.date, venue: job.venue })
+    .values({ jobId, names: client?.name ?? null, date: job.date, venue: venue?.name ?? null })
     .returning();
   return row!;
 }

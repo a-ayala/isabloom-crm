@@ -12,11 +12,6 @@ Feature: Contracts visit on a schedule that can be paused or moved
     Then the calendar shows "Lobby flowers" visits on "2030-03-07" and "2030-03-21"
     And the calendar shows "Order flowers: Lobby flowers" on "2030-03-06"
 
-  Scenario: Every visit is at the contract's visit time
-    When I set the arrival time to "07:00"
-    Then the job shows "Visits at 07:00"
-    And the calendar for "2030-03" shows "07:00 Lobby flowers visit" on "2030-03-21"
-
   Scenario: Pausing a contract leaves its visits out
     When I pause the contract from "2030-03-15" to "2030-03-31"
     Then the calendar for "2030-03" doesn't show "Lobby flowers visit" on "2030-03-21"

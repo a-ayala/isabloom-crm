@@ -2,12 +2,12 @@
 import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
+import VenueField from "@/components/app/VenueField.astro";
 import { Button } from "@/components/ui/button";
 import { addDays, type JobType } from "@/core";
 import { createClient, createJob, loadAll } from "@/lib/data";
 import { TYPE_LABEL, today } from "@/lib/format";
-import { arrival, isoDate, oneOf, optional, pence, str } from "@/lib/forms";
-import ArrivalFields from "@/components/app/ArrivalFields.astro";
+import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 
 const TYPES = ["wedding", "contract", "event", "order"] as const;
@@ -21,8 +21,7 @@ const res = await handlePost(Astro, async (f) => {
   const title = str(f, "title") || fail("Give the job a title.");
   const date = isoDate(f, "date") ?? fail("Pick a date.");
   const amount = pence(f, "amount");
-  const at = arrival(f) ?? fail("Enter the arrival time as HH:MM, or leave it blank.");
-  const base = { clientId, type, title, venue: optional(f, "venue"), ...at };
+  const base = { clientId, type, title, venue: optional(f, "venue"), budgetPence: pence(f, "budget"), notes: optional(f, "notes") };
   const job =
     type === "contract"
       ? await createJob({
@@ -65,9 +64,9 @@ const preClient = Astro.url.searchParams.get("client") ?? "";
       <div><label class="label" for="newClient">New client's name</label><input class="field" id="newClient" name="newClient" placeholder="Only if new" /></div>
       <div class="sm:col-span-2"><label class="label" for="title">Job title</label><input class="field" id="title" name="title" required placeholder="e.g. Hart wedding" /></div>
       <div><label class="label" for="date">Date <span class="font-normal text-muted-foreground">(first visit for contracts)</span></label><input class="field" id="date" name="date" type="date" required value={addDays(today(), 30)} /></div>
-      <ArrivalFields id="time" />
-      <div><label class="label" for="venue">Venue or site</label><input class="field" id="venue" name="venue" /></div>
+      <VenueField id="venue" venues={book.venues} />
       <div><label class="label" for="amount">Value, or price per visit (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" placeholder="e.g. 3,500" /></div>
+      <div><label class="label" for="budget">Client's budget (£)</label><input class="field" id="budget" name="budget" inputmode="decimal" placeholder="What they said they'd spend" /></div>
       <div data-contract-only>
         <label class="label" for="everyWeeks">Contract: every</label>
         <select class="field" id="everyWeeks" name="everyWeeks"><option value="1">week</option><option value="2" selected>2 weeks</option><option value="4">4 weeks</option></select>
@@ -76,6 +75,7 @@ const preClient = Astro.url.searchParams.get("client") ?? "";
         <label class="label" for="billing">Contract billing</label>
         <select class="field" id="billing" name="billing"><option value="monthly">Monthly</option><option value="per_visit">Per visit</option></select>
       </div>
+      <div class="sm:col-span-2"><label class="label" for="notes">Notes</label><textarea class="field" id="notes" name="notes" rows="3" placeholder="e.g. arrive 08:00, side gate"></textarea></div>
       <div class="sm:col-span-2"><Button type="submit">Create job</Button></div>
     </form>
   </Panel>
