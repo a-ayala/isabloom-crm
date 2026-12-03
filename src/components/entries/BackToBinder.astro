@@ -1,10 +1,23 @@
 ---
-/** The way back from anything opened from a Couple's binder, at the top of the page. */
+import type { Folder } from "@/core";
+import { FOLDER_TAB } from "@/components/app/folder-tone";
+
+/**
+ * The way back from anything opened from a Couple's binder: a small binder spine in their
+ * Folder's colour with their names, so it is clear whose binder it returns to.
+ */
 interface Props {
-  coupleId: string;
+  couple: { id: string; names: string; folder: Folder };
 }
-const { coupleId } = Astro.props;
+const { couple } = Astro.props;
 ---
-<a href={`/couples/${coupleId}`} data-back-to-binder class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium hover:bg-muted">
-  <span aria-hidden="true">←</span> Back to the binder
+<a href={`/couples/${couple.id}`} data-back-to-binder class="flex items-center gap-3 rounded-lg border border-border bg-card py-2 pl-2 pr-3 shadow-sm hover:border-foreground/25 hover:bg-muted/60">
+  <span aria-hidden="true" class:list={["flex h-11 w-3 shrink-0 flex-col items-center justify-between rounded-sm py-1.5", FOLDER_TAB[couple.folder]]}>
+    <span class="size-1.5 rounded-full bg-background/80"></span>
+    <span class="size-1.5 rounded-full bg-background/80"></span>
+  </span>
+  <span class="min-w-0">
+    <span class="block text-xs text-muted-foreground"><span aria-hidden="true">←</span> Back to the binder</span>
+    <span class="block truncate font-display text-lg leading-tight">{couple.names}</span>
+  </span>
 </a>

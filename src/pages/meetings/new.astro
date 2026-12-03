@@ -1,11 +1,11 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import BackToBinder from "@/components/entries/BackToBinder.astro";
+import BinderPage from "@/components/entries/BinderPage.astro";
 import Sheet from "@/components/entries/Sheet.astro";
 import MeetingFields from "@/components/entries/MeetingFields.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { loadBook } from "@/app";
+import { loadBinder, loadBook } from "@/app";
 import { addDays } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { today } from "@/lib/format";
@@ -18,10 +18,10 @@ const w = book.couples.find((x) => x.id === coupleId);
 if (!w) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
 const meetings = book.meetings.filter((m) => m.coupleId === coupleId);
 const next = meetings.some((m) => m.purpose === "initial_consultation") ? (w.folder === "booked" ? "check_in" : "follow_up") : "initial_consultation";
+const binder = await loadBinder(store(), w.id);
 ---
 <AppLayout title={`${w.names}: new meeting`} crumbs={binderCrumbs(w, { href: `/meetings/new?couple=${coupleId}`, label: "New meeting" })}>
-  <BackToBinder coupleId={coupleId} />
-  <div class="mt-5">
+  <BinderPage couple={w} entries={binder.entries} valuePence={binder.valuePence}>
   <Sheet kind="Meeting" band="bg-folder-prospect-tab">
     <form method="post" action={actions.meetings.add} data-section="new-meeting">
       <input type="hidden" name="coupleId" value={coupleId} />
@@ -33,5 +33,5 @@ const next = meetings.some((m) => m.purpose === "initial_consultation") ? (w.fol
       </div>
     </form>
   </Sheet>
-  </div>
+  </BinderPage>
 </AppLayout>

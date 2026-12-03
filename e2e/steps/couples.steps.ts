@@ -201,6 +201,19 @@ When("I go to {string} from the entries beside it", async ({ page }, title: stri
   await entriesBeside(page).getByRole("link", { name: title }).click();
 });
 
+Then("their details, the day sheet, the meeting, the link and each new entry form lead back to {string}'s binder", async ({ page, world }, names: string) => {
+  const id = coupleId(world);
+  await openCouple(page, world);
+  const meeting = await page.locator('a[href^="/meetings/"]').filter({ hasNotText: "+" }).first().getAttribute("href");
+  const link = await page.locator('a[href^="/links/"]').filter({ hasText: "Their Pinterest" }).first().getAttribute("href");
+  for (const path of [`/couples/${id}/details`, `/couples/${id}/day`, meeting!, link!, `/meetings/new?couple=${id}`, `/invoices/new?couple=${id}`, `/links/new?couple=${id}`]) {
+    await page.goto(path);
+    const back = page.locator("a[data-back-to-binder]");
+    await expect(back, path).toHaveAttribute("href", `/couples/${id}`);
+    await expect(back, path).toContainText(names);
+  }
+});
+
 When("I go back to the binder", async ({ page }) => {
   await page.getByRole("link", { name: "Back to the binder" }).click();
 });

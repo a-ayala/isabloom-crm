@@ -138,3 +138,46 @@ Then("the couple offers to open its proposal, not start another", async ({ page 
   await expect(page.locator("[data-new-entry]").getByRole("link", { name: /^Proposal/ })).toBeVisible();
   await expect(page.locator("[data-new-entry]").getByRole("button", { name: /^Proposal/ })).toHaveCount(0);
 });
+
+const palette = (page: Page) => page.locator("[data-palette]");
+
+Then("the proposal's palette has no colours yet", async ({ page }) => {
+  await expect(palette(page).locator('input[type="color"]')).toHaveCount(0);
+});
+
+When("I add the colours {string} and {string} to the palette", async ({ page }, first: string, second: string) => {
+  for (const colour of [first, second]) {
+    await page.getByRole("button", { name: "Add a colour" }).click();
+    await palette(page).locator('input[type="color"]').last().fill(colour);
+  }
+});
+
+When("I describe the palette as {string}", async ({ page }, words: string) => {
+  await page.getByLabel("In words", { exact: true }).fill(words);
+});
+
+Then("the palette's colours are {string} and {string}", async ({ page }, first: string, second: string) => {
+  const colours = palette(page).locator('input[type="color"]');
+  await expect(colours).toHaveCount(2);
+  await expect(colours.nth(0)).toHaveValue(first);
+  await expect(colours.nth(1)).toHaveValue(second);
+});
+
+Then("the palette is described as {string}", async ({ page }, words: string) => {
+  await expect(page.locator("#palette-panel")).toContainText(words);
+});
+
+When("I take {string} out of the palette", async ({ page }, colour: string) => {
+  const swatches = palette(page).locator("[data-swatch]");
+  for (let i = 0; i < (await swatches.count()); i++) {
+    if ((await swatches.nth(i).locator("input").inputValue()) === colour) {
+      await swatches.nth(i).getByRole("button", { name: "Take this colour out" }).click();
+      return;
+    }
+  }
+  throw new Error(`No colour ${colour} in the palette.`);
+});
+
+Then("the proposal in their binder shows {int} palette colour(s)", async ({ page }, count: number) => {
+  await expect(page.locator("[data-palette-swatches] > span")).toHaveCount(count);
+});

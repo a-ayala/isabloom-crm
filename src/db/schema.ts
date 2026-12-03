@@ -167,6 +167,9 @@ export const proposals = sqliteTable(
     venue: text("venue"),
     sections: text("sections", { mode: "json" }).$type<ProposalSection[]>().notNull().default([]),
     fees: text("fees", { mode: "json" }).$type<ProposalFee[]>().notNull().default([]),
+    // Every Proposal has a colour palette: the colours picked, and a few words about them.
+    paletteColours: text("palette_colours", { mode: "json" }).$type<string[]>().notNull().default([]),
+    palette: text("palette"),
     depositPercent: integer("deposit_percent").notNull().default(10),
     createdAt: createdAt(),
   },

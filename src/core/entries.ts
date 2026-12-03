@@ -47,7 +47,7 @@ export interface EntryBook {
   entries: readonly Entry[];
   enquiries: readonly { id: string; message: string | null }[];
   notes: readonly { id: string; body: string | null }[];
-  proposals: readonly { id: string }[];
+  proposals: readonly { id: string; paletteColours: readonly string[] }[];
   invoices: readonly { id: string; number: string; kind: InvoiceKind; status: InvoiceStatus; amountPence: number; dueOn: IsoDate | null }[];
   daySheets: readonly { id: string; ceremonyTime: string | null }[];
   links: readonly { id: string; url: string }[];
@@ -58,7 +58,7 @@ export type BinderEntry = Envelope &
   (
     | { kind: "enquiry"; message: string | null }
     | { kind: "note"; title: string; body: string | null }
-    | { kind: "proposal" }
+    | { kind: "proposal"; paletteColours: readonly string[] }
     | { kind: "invoice"; number: string; invoiceKind: InvoiceKind; status: InvoiceStatus; amountPence: number; dueOn: IsoDate | null }
     | { kind: "day"; ceremonyTime: string | null }
     | { kind: "link"; title: string; url: string }
@@ -89,7 +89,7 @@ export function binderEntries(coupleId: string, book: EntryBook): BinderEntry[] 
       }
       case "proposal": {
         const r = of(book.proposals);
-        if (r) out.push({ ...envelope, kind: "proposal" });
+        if (r) out.push({ ...envelope, kind: "proposal", paletteColours: r.paletteColours });
         break;
       }
       case "invoice": {

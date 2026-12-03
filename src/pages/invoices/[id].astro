@@ -32,7 +32,7 @@ const stamp: Record<typeof state, string> = {
 };
 ---
 <AppLayout title={`Invoice ${i.number}`} crumbs={binderCrumbs(w, { href: `/invoices/${id}`, label: `Invoice ${i.number}` })}>
-  <BinderPage coupleId={w.id} entries={binder.entries} valuePence={binder.valuePence}>
+  <BinderPage couple={w} entries={binder.entries} valuePence={binder.valuePence}>
   <Sheet kind="Invoice" band={ENTRY_BAND.invoice}>
     <div class="relative" data-invoice={i.number}>
       <span class:list={["absolute top-0 right-0 rotate-[-8deg] rounded-md border-2 px-3 py-1 font-display text-xl font-semibold uppercase tracking-[0.12em]", stamp[state]]} data-invoice-state>{INVOICE_STATE_LABEL[state]}</span>

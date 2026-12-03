@@ -111,8 +111,12 @@ _Avoid_: Deleted, hidden
 The one Entry per Couple that describes the flowers and the price. It is living: revised through the Meetings, roughly settled when the Deposit is paid, and still open to change (a new venue, more buttonholes) until the Final balance is paid. It is never locked or versioned. The Florist designs the copy she sends in Canva and keeps its link on the Proposal.
 _Avoid_: Quote, estimate
 
+**Palette**:
+The colours of a Proposal, picked as swatches, with a few words about them. Every Proposal has one; it is not a Section.
+_Avoid_: Colour scheme, mood
+
 **Section**:
-A titled part of a Proposal with a description and up to several Options, such as a Bridal bouquet at £150 for a large one or £200 for an extra large one. A Section with no Options only describes, such as the palette.
+A titled part of a Proposal with a description and up to several Options, such as a Bridal bouquet at £150 for a large one or £200 for an extra large one. A Section with no Options only describes, such as a note on the venue.
 _Avoid_: Line item, block
 
 **Option**:
