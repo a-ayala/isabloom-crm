@@ -67,7 +67,7 @@ Staging setup (once):
 3. Set its variables under **Settings > Variables and Secrets**, as for the live Worker (for now, `AUTH_MODE` = `open`).
 4. Load sample data from the staging Settings page.
 
-Both deploy commands apply any new D1 migrations to their own database before deploying. Its build token needs D1 Edit access. Without it, apply migrations by hand: paste the migration SQL into **D1 > isabloom-crm > Console**, then record it with `INSERT INTO d1_migrations (name) VALUES ('<file name>');`.
+Both deploy commands (`scripts/deploy.mjs`) build for their own Worker again, whatever the build command did, check that the build is bound to that Worker's own database (and stop if not), apply any new D1 migrations to it, then deploy. Its build token needs D1 Edit access. Without it, apply migrations by hand: paste the migration SQL into **D1 > isabloom-crm > Console**, then record it with `INSERT INTO d1_migrations (name) VALUES ('<file name>');`.
 
 Open mode (early testing only): set `AUTH_MODE` to `open` under a Worker's Variables and Secrets. Sign-in is skipped and every page shows a warning banner. Remove the variable to turn sign-in back on. For now it works on live and staging alike; turn it off on live, with Access set up, before real client data goes in. Sample data is offered only on staging (`ENVIRONMENT` = `staging`) and in local development, whatever `AUTH_MODE` says.
 
