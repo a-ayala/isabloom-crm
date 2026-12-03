@@ -145,8 +145,13 @@ async function token(config: CanvaConfig, form: Record<string, string>): Promise
     body: new URLSearchParams(form),
   });
   // A sign-in Canva no longer accepts (revoked, or a refresh token used twice) needs connecting again.
-  if (res.status === 400 || res.status === 401) refuse("Canva's sign-in has run out. Connect Canva again in Settings.");
-  if (!res.ok) throw new Error(`Canva token request failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    // Canva's error code and description, never a token: enough to tell a bad secret from a used refresh token.
+    const why = await res.text().then((t) => t.slice(0, 300), () => "");
+    console.warn(`Canva token request (${form.grant_type}) refused: ${res.status} ${why}`);
+    if (form.grant_type === "refresh_token" && (res.status === 400 || res.status === 401)) refuse("Canva's sign-in has run out. Connect Canva again in Settings.");
+    throw new Error(`Canva token request failed: ${res.status}`);
+  }
   const body = (await res.json()) as { access_token: string; refresh_token: string; expires_in: number };
   return { accessToken: body.access_token, refreshToken: body.refresh_token, expiresAt: Date.now() + body.expires_in * 1000 };
 }

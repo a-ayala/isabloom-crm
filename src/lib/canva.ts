@@ -17,3 +17,13 @@ export function canvaConfig(): CanvaConfig | null {
 
 /** This Worker's Canva, through the Connect API. */
 export const canva = (config: CanvaConfig): Canva => canvaConnect(config);
+
+/** How a Canva connect ended, as the callback reports it to Settings. */
+export const CANVA_OUTCOMES = {
+  connected: { notice: "Canva is connected." },
+  not_set_up: { error: "Canva isn't set up on this site yet." },
+  refused: { error: "Canva didn't connect. It may have been cancelled, or the Canva app's settings don't match. Check its redirect URL and scopes." },
+  mismatch: { error: "That Canva sign-in didn't match. Try Connect Canva again." },
+  failed: { error: "Canva didn't give the CRM its sign-in. Check the client ID and secret, then try again." },
+} as const satisfies Record<string, { notice?: string; error?: string }>;
+export type CanvaOutcome = keyof typeof CANVA_OUTCOMES;
