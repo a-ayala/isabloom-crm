@@ -20,37 +20,71 @@ export interface Canva {
   templateFields(accessToken: string): Promise<string[]>;
   /** Make a new design from the Brand template with these fields filled; returns its link. */
   autofill(accessToken: string, title: string, fields: Record<string, string>): Promise<string>;
+  /** Withdraw the CRM's access at Canva: revoking the refresh token revokes every token made from it. */
+  revoke(refreshToken: string): Promise<void>;
+  /** Encrypt a token before it is stored, and decrypt it after; a token that can't be decrypted is null. */
+  seal(token: string): Promise<string>;
+  unseal(sealed: string): Promise<string | null>;
 }
 
-// The sign-in is kept in the settings table, under these keys. It is never shown on a page.
+// The sign-in is kept in the settings table under these keys, its tokens encrypted. It is never shown on a page.
 const KEYS = { accessToken: "canva_access_token", refreshToken: "canva_refresh_token", expiresAt: "canva_expires_at" } as const;
 
 /** Keep the sign-in Canva gave after the Florist connected, or after a renewal. */
-export async function saveCanvaSignIn(store: Store, s: CanvaSignIn) {
+export async function saveCanvaSignIn(store: Store, canva: Canva, s: CanvaSignIn) {
   await store.commit([
-    { upsert: "settings", row: { key: KEYS.accessToken, value: s.accessToken }, on: "key" },
-    { upsert: "settings", row: { key: KEYS.refreshToken, value: s.refreshToken }, on: "key" },
+    { upsert: "settings", row: { key: KEYS.accessToken, value: await canva.seal(s.accessToken) }, on: "key" },
+    { upsert: "settings", row: { key: KEYS.refreshToken, value: await canva.seal(s.refreshToken) }, on: "key" },
     { upsert: "settings", row: { key: KEYS.expiresAt, value: String(s.expiresAt) }, on: "key" },
   ]);
 }
 
-/** The kept sign-in, or null before the Florist has connected Canva. */
-export async function canvaSignIn(store: Store): Promise<CanvaSignIn | null> {
+/** Whether a Canva sign-in is kept, without reading its tokens. */
+export async function canvaConnected(store: Store): Promise<boolean> {
+  return (await store.find("settings", { key: KEYS.refreshToken })).length > 0;
+}
+
+/** The kept sign-in, or null before the Florist has connected Canva (or once it can't be read). */
+export async function canvaSignIn(store: Store, canva: Canva): Promise<CanvaSignIn | null> {
   const rows = await store.find("settings", { key: Object.values(KEYS) });
   const get = (k: string) => rows.find((r) => r.key === k)?.value;
-  const accessToken = get(KEYS.accessToken);
-  const refreshToken = get(KEYS.refreshToken);
+  const sealedAccess = get(KEYS.accessToken);
+  const sealedRefresh = get(KEYS.refreshToken);
+  if (!sealedAccess || !sealedRefresh) return null;
+  const accessToken = await canva.unseal(sealedAccess);
+  const refreshToken = await canva.unseal(sealedRefresh);
   if (!accessToken || !refreshToken) return null;
   return { accessToken, refreshToken, expiresAt: Number(get(KEYS.expiresAt) ?? 0) };
 }
 
+/** Disconnect Canva: withdraw access at Canva if it can, and forget the sign-in either way. */
+export async function disconnectCanva(store: Store, canva: Canva) {
+  const signIn = await canvaSignIn(store, canva);
+  if (signIn) {
+    try {
+      await canva.revoke(signIn.refreshToken);
+    } catch {
+      // Forgetting it here still stops the CRM using it; Canva's own settings can remove the app too.
+    }
+  }
+  await store.commit([{ delete: "settings", where: { key: Object.values(KEYS) } }]);
+}
+
 /** An access token that works now, renewing the sign-in first (and keeping the new one) when it is about to run out. */
 async function accessToken(store: Store, canva: Canva, now: number): Promise<string> {
-  const signIn = (await canvaSignIn(store)) ?? refuse("Connect Canva in Settings first.");
+  const signIn = (await canvaSignIn(store, canva)) ?? refuse("Connect Canva in Settings first.");
   if (canvaSignInFresh(signIn.expiresAt, now)) return signIn.accessToken;
-  const renewed = await canva.renew(signIn.refreshToken);
+  let renewed: CanvaSignIn;
+  try {
+    renewed = await canva.renew(signIn.refreshToken);
+  } catch (e) {
+    // Two requests can renew at once, and a refresh token works only once: if the other one won, use its sign-in.
+    const latest = await canvaSignIn(store, canva);
+    if (latest && latest.refreshToken !== signIn.refreshToken && canvaSignInFresh(latest.expiresAt, now)) return latest.accessToken;
+    throw e;
+  }
   // Saved before it is used: the old refresh token no longer works.
-  await saveCanvaSignIn(store, renewed);
+  await saveCanvaSignIn(store, canva, renewed);
   return renewed.accessToken;
 }
 

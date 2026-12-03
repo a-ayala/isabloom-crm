@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 import { CANVA_CALLBACK_PATH, exchangeCode } from "@/adapters/canva-connect";
 import { saveCanvaSignIn } from "@/app";
 import { Refusal } from "@/core";
-import { canvaConfig } from "@/lib/canva";
+import { canva, canvaConfig } from "@/lib/canva";
 import { faultSummary } from "@/lib/fault";
 import { store } from "@/lib/store";
 
@@ -20,7 +20,7 @@ export const GET: APIRoute = async ({ url, cookies }) => {
   if (url.searchParams.get("error")) return back("error=Canva+wasn%27t+connected.");
   if (!code || !verifier || !state || url.searchParams.get("state") !== state) return back("error=That+Canva+sign-in+didn%27t+match.+Try+Connect+Canva+again.");
   try {
-    await saveCanvaSignIn(store(), await exchangeCode(config, code, verifier, new URL(CANVA_CALLBACK_PATH, url).href));
+    await saveCanvaSignIn(store(), canva(config), await exchangeCode(config, code, verifier, new URL(CANVA_CALLBACK_PATH, url).href));
   } catch (e) {
     if (e instanceof Refusal) return back(`error=${encodeURIComponent(e.message)}`);
     console.error(faultSummary(e));
