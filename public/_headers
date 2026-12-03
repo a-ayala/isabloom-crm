@@ -1,0 +1,6 @@
+# Fonts and brand images change only with a new file name, so browsers keep them for a year
+# and pages never flash fallback fonts or a missing logo while they revalidate.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/brand/*
+  Cache-Control: public, max-age=604800

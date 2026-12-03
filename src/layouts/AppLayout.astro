@@ -16,10 +16,10 @@ interface Props {
 const { title } = Astro.props;
 const nav = [
   { href: "/", label: "Dashboard", Icon: LayoutDashboard },
-  { href: "/jobs", label: "Jobs", Icon: BriefcaseBusiness },
   { href: "/clients", label: "Clients", Icon: Users },
-  { href: "/invoices", label: "Invoices", Icon: ReceiptText },
+  { href: "/jobs", label: "Jobs", Icon: BriefcaseBusiness },
   { href: "/proposals", label: "Proposals", Icon: FileText },
+  { href: "/invoices", label: "Invoices", Icon: ReceiptText },
   { href: "/calendar", label: "Calendar", Icon: CalendarDays },
   { href: "/settings", label: "Settings", Icon: Settings },
 ];
@@ -35,6 +35,10 @@ const error = Astro.url.searchParams.get("error");
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#f6f0e3" />
+    <!-- Fetch the fonts with the page, not after the CSS, so text doesn't redraw in a fallback font. -->
+    <link rel="preload" href="/fonts/quattrocento-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/cormorant-garamond-var.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/brand/isabloom-logo.svg" as="image" />
     <title>{title} · Isabloom</title>
   </head>
   <body class="min-h-screen">
