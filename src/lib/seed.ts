@@ -9,12 +9,15 @@ export async function clearAll() {
     d.delete(t.insightSnapshots),
     d.delete(t.invoices),
     d.delete(t.proposals),
+    d.delete(t.quotes),
     d.delete(t.consultations),
     d.delete(t.skippedVisits),
     d.delete(t.contractPauses),
     d.delete(t.visitMoves),
     d.delete(t.dayPlans),
     d.delete(t.jobs),
+    d.delete(t.contracts),
+    d.delete(t.timeOff),
     d.delete(t.venues),
     d.delete(t.clients),
   ]);
@@ -47,34 +50,37 @@ export async function loadSampleData(today: IsoDate) {
     { id: c.carter, name: "Ben Carter", kind: "individual", email: "ben.carter@example.com", phone: "07700 900777" },
   ];
 
+  const k = { grove: id(), larkfield: id(), marlow: id() };
   const j = {
-    hart: id(), nair: id(), ward: id(), doyle: id(), brooks: id(), grove: id(), larkfield: id(), marlow: id(),
+    hart: id(), nair: id(), ward: id(), doyle: id(), brooks: id(), groveXmas: id(),
     kettle: id(), northbank: id(), saltway: id(), patel: id(), carter: id(),
   };
   const groveStart = on(-89);
   const larkStart = on(-84);
+  const seedContracts: (Omit<typeof t.contracts.$inferInsert, "venueId"> & { venue?: string })[] = [
+    { id: k.grove, clientId: c.grove, title: "The Grove Hotel contract", venue: "The Grove Hotel", stage: "Active", startDate: groveStart, everyDays: 14, perVisitPence: 18000, billing: "monthly", notes: "Lobby and restaurant flowers." },
+    { id: k.larkfield, clientId: c.larkfield, title: "Larkfield Dental contract", venue: "Larkfield Dental", stage: "Active", startDate: larkStart, everyDays: 14, perVisitPence: 9500, billing: "per_visit", notes: "One reception arrangement." },
+    { id: k.marlow, clientId: c.marlow, title: "Marlow & Finch Solicitors contract", venue: "Marlow & Finch, High St", stage: "Quoted", startDate: on(40), everyDays: 14, billing: "monthly" },
+  ];
   const seedJobs: (Omit<typeof t.jobs.$inferInsert, "venueId"> & { venue?: string })[] = [
     { id: j.hart, clientId: c.hart, type: "wedding", title: "Hart wedding", venue: "The Old Rectory, Bath", stage: "Deposit taken & booked", date: on(192), valuePence: 480000, budgetPence: 450000, notes: "Arrive 08:00. Ceremony at 13:00." },
     { id: j.nair, clientId: c.nair, type: "wedding", title: "Nair & Ellis wedding", venue: "Hampton Barn", stage: "Proposal", date: on(262), valuePence: 620000, budgetPence: 500000 },
     { id: j.ward, clientId: c.ward, type: "wedding", title: "Ward wedding", venue: "St Mary's, Frome", stage: "Consultation", date: on(150), valuePence: 350000, budgetPence: 300000 },
     { id: j.doyle, clientId: c.doyle, type: "wedding", title: "Doyle wedding", venue: "Longmead Farm", stage: "Done", date: on(-46), valuePence: 390000 },
     { id: j.brooks, clientId: c.brooks, type: "wedding", title: "Brooks wedding", venue: "Riverside Hall", stage: "Proposal", lostReason: "budget", lostOn: on(-20), date: on(129), valuePence: 280000 },
-    { id: j.grove, clientId: c.grove, type: "contract", title: "Lobby and restaurant flowers", venue: "The Grove Hotel", stage: "Active", startDate: groveStart, everyDays: 14, perVisitPence: 18000, billing: "monthly" },
-    { id: j.larkfield, clientId: c.larkfield, type: "contract", title: "Reception arrangement", venue: "Larkfield Dental", stage: "Active", startDate: larkStart, everyDays: 14, perVisitPence: 9500, billing: "per_visit" },
-    { id: j.marlow, clientId: c.marlow, type: "contract", title: "Office flowers", venue: "Marlow & Finch, High St", stage: "Quoted", startDate: on(40), everyDays: 14, perVisitPence: 14000, billing: "monthly" },
+    { id: j.groveXmas, clientId: c.grove, contractId: k.grove, type: "event", title: "The Grove Hotel Christmas display", venue: "The Grove Hotel", stage: "Quoted", date: on(18) },
     { id: j.kettle, clientId: c.kettle, type: "event", title: "Christmas wreath workshop", venue: "The Copper Kettle", stage: "Booked", date: on(8), valuePence: 72000, notes: "Arrive any time after 16:00 to lay the tables." },
-    { id: j.northbank, clientId: c.northbank, type: "event", title: "Studio launch party", venue: "Northbank Studio", stage: "Quoted", date: on(16), valuePence: 115000 },
+    { id: j.northbank, clientId: c.northbank, type: "event", title: "Studio launch party", venue: "Northbank Studio", stage: "Booked", date: on(16), valuePence: 115000 },
     { id: j.saltway, clientId: c.saltway, type: "event", title: "Autumn tasting night", venue: "Saltway Brewery", stage: "Done", date: on(-26), valuePence: 64000 },
     { id: j.patel, clientId: c.patel, type: "order", title: "Sympathy wreath", venue: "Delivered to Hillside Chapel", date: on(-12), valuePence: 8500 },
     { id: j.carter, clientId: c.carter, type: "order", title: "Anniversary bouquet", venue: "Collection from studio", date: on(2), valuePence: 6500 },
   ];
 
-  const venueNames = [...new Set(seedJobs.flatMap((sj) => (sj.venue ? [sj.venue] : [])))];
+  const venueNames = [...new Set([...seedContracts, ...seedJobs].flatMap((sj) => (sj.venue ? [sj.venue] : [])))];
   const venues = venueNames.map((name) => ({ id: id(), name, key: venueKey(name) }));
-  const jobs: (typeof t.jobs.$inferInsert)[] = seedJobs.map(({ venue, ...sj }) => ({
-    ...sj,
-    venueId: venues.find((v) => v.name === venue)?.id ?? null,
-  }));
+  const venueId = (name: string | undefined) => venues.find((v) => v.name === name)?.id ?? null;
+  const contracts: (typeof t.contracts.$inferInsert)[] = seedContracts.map(({ venue, ...sk }) => ({ ...sk, venueId: venueId(venue) }));
+  const jobs: (typeof t.jobs.$inferInsert)[] = seedJobs.map(({ venue, ...sj }) => ({ ...sj, venueId: venueId(venue) }));
 
   let n = 1001;
   type Inv = typeof t.invoices.$inferInsert;
@@ -95,13 +101,13 @@ export async function loadSampleData(today: IsoDate) {
   for (const r of grove.slice(0, -1)) {
     if (r.kind !== "monthly") continue;
     const end = addDays(`${r.period}-01`, 31).slice(0, 8) + "01";
-    invoices.push(inv({ jobId: j.grove, kind: "monthly", description: `Visits in ${r.period} (${r.visits.length})`, amountPence: r.amountPence, status: "paid", period: r.period, issuedOn: end, dueOn: addDays(end, 14), paidAt: addDays(end, 6) }));
+    invoices.push(inv({ contractId: k.grove, kind: "monthly", description: `Visits in ${r.period} (${r.visits.length})`, amountPence: r.amountPence, status: "paid", period: r.period, issuedOn: end, dueOn: addDays(end, 14), paidAt: addDays(end, 6) }));
   }
   const lark = readyToInvoice({ schedule: { startDate: larkStart, everyDays: 14 }, skipped: [], perVisitPence: 9500, billing: "per_visit" }, [], today);
   lark.forEach((r, i) => {
     if (r.kind !== "visit") return;
     const last = i === lark.length - 1;
-    invoices.push(inv({ jobId: j.larkfield, kind: "visit", description: `Visit on ${r.visitDate}`, amountPence: r.amountPence, status: last ? "sent" : "paid", visitDate: r.visitDate, issuedOn: r.visitDate, dueOn: addDays(r.visitDate, 14), paidAt: last ? null : addDays(r.visitDate, 7) }));
+    invoices.push(inv({ contractId: k.larkfield, kind: "visit", description: `Visit on ${r.visitDate}`, amountPence: r.amountPence, status: last ? "sent" : "paid", visitDate: r.visitDate, issuedOn: r.visitDate, dueOn: addDays(r.visitDate, 14), paidAt: last ? null : addDays(r.visitDate, 7) }));
   });
 
   const proposals: (typeof t.proposals.$inferInsert)[] = [
@@ -118,15 +124,27 @@ export async function loadSampleData(today: IsoDate) {
       ],
       fees: [{ label: "Travel", pricePence: 4500 }, { label: "Set-up and breakdown", pricePence: 25000 }],
     },
-    { jobId: j.marlow, status: "sent", sentOn: on(-8), sections: { notes: "Reception arrangement and two meeting-room vases, fortnightly" } },
+  ];
+
+  const quotes: (typeof t.quotes.$inferInsert)[] = [
+    { contractId: k.grove, title: "Quote", status: "accepted", sentOn: on(-100), lines: [{ description: "Lobby and restaurant flowers, per visit", pricePence: 18000 }] },
+    { contractId: k.larkfield, title: "Quote", status: "accepted", sentOn: on(-95), lines: [{ description: "Reception arrangement, per visit", pricePence: 9500 }] },
+    { contractId: k.marlow, title: "Quote", status: "sent", sentOn: on(-8), lines: [{ description: "Reception arrangement, per visit", pricePence: 9500 }, { description: "Two meeting-room vases, per visit", pricePence: 4500 }], notes: "Fortnightly, from the start of next quarter." },
+    { jobId: j.groveXmas, title: "Quote", status: "sent", sentOn: on(-3), lines: [{ description: "Christmas tree dressing, lobby", pricePence: 65000 }, { description: "Fireplace garland and wreaths", pricePence: 38000 }] },
+    { jobId: j.kettle, title: "Quote", status: "accepted", sentOn: on(-30), lines: [{ description: "Wreath workshop, 12 places at £60", pricePence: 72000 }] },
+    { jobId: j.northbank, title: "Quote", status: "replaced", sentOn: on(-40), lines: [{ description: "Launch party flowers", pricePence: 135000 }] },
+    { jobId: j.northbank, title: "Quote 2", status: "accepted", sentOn: on(-28), lines: [{ description: "Launch party flowers, smaller bar pieces", pricePence: 115000 }] },
+    { jobId: j.saltway, title: "Quote", status: "accepted", sentOn: on(-60), lines: [{ description: "Tasting night table flowers", pricePence: 64000 }] },
   ];
 
   const consultations: (typeof t.consultations.$inferInsert)[] = [
     { clientId: c.nair, jobId: j.nair, mode: "video", date: on(2), time: "15:30", title: "Proposal follow-up call" },
-    { clientId: c.marlow, jobId: j.marlow, mode: "in_person", date: on(5), time: "10:00", title: "Site visit" },
-    { clientId: c.ward, jobId: j.ward, mode: "video", date: on(6), time: "11:00", title: "Wedding consultation" },
-    { clientId: c.ward, jobId: j.ward, mode: "email", date: null, title: "Flower ideas over email", notes: "Sent mood board; they love peonies, no lilies." },
+    { clientId: c.marlow, contractId: k.marlow, mode: "in_person", date: on(5), time: "10:00", title: "Site visit" },
+    { clientId: c.ward, jobId: j.ward, mode: "video", date: on(-6), time: "11:00", title: "Wedding consultation", notes: "They love peonies, no lilies. Soft whites and blush." },
+    { clientId: c.ward, jobId: j.ward, mode: "in_person", date: on(6), time: "11:00", title: "Venue walk-round" },
   ];
+
+  const timeOff: (typeof t.timeOff.$inferInsert)[] = [{ from: on(24), to: on(30), note: "Holiday" }];
 
   // D1 allows at most 100 bound values per statement, so insert a few rows at a time.
   const chunks = <T,>(rows: T[], size: number) =>
@@ -134,12 +152,15 @@ export async function loadSampleData(today: IsoDate) {
   const statements = [
     ...chunks(clients, 10).map((r) => d.insert(t.clients).values(r)),
     ...chunks(venues, 10).map((r) => d.insert(t.venues).values(r)),
+    ...chunks(contracts, 5).map((r) => d.insert(t.contracts).values(r)),
     ...chunks(jobs, 5).map((r) => d.insert(t.jobs).values(r)),
     ...chunks(invoices, 5).map((r) => d.insert(t.invoices).values(r)),
     ...chunks(proposals, 10).map((r) => d.insert(t.proposals).values(r)),
+    ...chunks(quotes, 5).map((r) => d.insert(t.quotes).values(r)),
+    d.insert(t.timeOff).values(timeOff),
     ...chunks(consultations, 10).map((r) => d.insert(t.consultations).values(r)),
     d.insert(t.dayPlans).values({
-      jobId: j.hart, deliveryTime: "08:00", setupTime: "08:30", setupUntil: "11:30", breakdownTime: "23:30",
+      jobId: j.hart, deliveryTime: "08:00",
       onSiteContact: "Mel, venue coordinator", access: "Side gate on Church Lane; van can park by the barn",
       hireItems: "Arch frame, 12 gold candlesticks, 6 bud vases", freelancers: "Jo helping with set-up, 08:00 to 12:00",
     }),

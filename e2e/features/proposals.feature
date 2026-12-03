@@ -5,7 +5,7 @@ Feature: Proposals are built from priced sections and save as you type
 
   Background:
     Given the studio book is empty
-    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens" worth "4,000"
+    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens"
     And the job's proposal is started
 
   Scenario: The headline is taken from the wedding
@@ -53,7 +53,7 @@ Feature: Proposals are built from priced sections and save as you type
       | Arch   | 600   |
     And I set the proposal status to "Accepted"
     And I open the job
-    Then the job's "Job value" is "£600.00"
+    Then the job's "Value" is "£600.00"
 
   Scenario: A free option can still be saved after a reload
     When I add a section "Buttonholes" with options:
@@ -79,18 +79,14 @@ Feature: Proposals are built from priced sections and save as you type
     When I reload the page
     Then the proposal total is "£600.00"
 
-  Scenario: Editing an accepted proposal keeps a job value set by hand afterwards
+  Scenario: Editing an accepted proposal leaves the wedding's value as accepted
     When I add a section "Ceremony arch" with options:
       | option | price |
       | Arch   | 600   |
     And I set the proposal status to "Accepted"
-    And I save the job details with:
-      | field     | value |
-      | Value (£) | 750   |
-    And I open the proposal
     And I add a fee "Travel" of "45"
     Then the proposal total is "£645.00"
-    And the job's "Job value" is "£750.00"
+    And the job's "Value" is "£600.00"
 
   Scenario: A wedding has only one proposal
     When I open the job

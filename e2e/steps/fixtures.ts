@@ -1,11 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { createBdd, test as base } from "playwright-bdd";
 
-/** What a scenario remembers between steps: the Job it is working on. */
-type World = { jobUrl: string | null; clientName: string | null; jobTitle: string | null };
+/** What a scenario remembers between steps: the Job (or Contract) it is working on, and a Contract a Job was added to. */
+type World = { jobUrl: string | null; clientName: string | null; jobTitle: string | null; contractUrl: string | null };
 
 export const test = base.extend<{ world: World }>({
-  world: async ({}, use) => use({ jobUrl: null, clientName: null, jobTitle: null }),
+  world: async ({}, use) => use({ jobUrl: null, clientName: null, jobTitle: null, contractUrl: null }),
 });
 export const { Given, When, Then } = createBdd(test);
 export { expect };

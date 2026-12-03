@@ -5,7 +5,7 @@ Feature: Insights gather facts about booked weddings
 
   Background:
     Given the studio book is empty
-    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens" worth "4,000"
+    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens"
 
   Scenario: A wedding is gathered once its deposit is taken
     When I move the job to "Deposit taken & booked"

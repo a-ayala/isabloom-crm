@@ -21,15 +21,11 @@ describe("adding a consultation", () => {
   const base = { clientId: "c1", job: null, mode: "video" as const, date: "2030-02-01", time: "10:00", title: "First chat", notes: null };
 
   it("keeps the date and time of a video or in-person consultation", () => {
-    expect(newConsultation(base)).toEqual({ clientId: "c1", jobId: null, mode: "video", date: "2030-02-01", time: "10:00", title: "First chat", notes: null });
+    expect(newConsultation(base)).toEqual({ clientId: "c1", jobId: null, contractId: null, mode: "video", date: "2030-02-01", time: "10:00", title: "First chat", notes: null });
   });
 
-  it("gives an email consultation no date or time, so it stays off the calendar", () => {
-    expect(newConsultation({ ...base, mode: "email" })).toMatchObject({ mode: "email", date: null, time: null });
-  });
-
-  it("needs a date unless it is held over email, and a real time if one is given", () => {
-    expect(() => newConsultation({ ...base, date: null })).toThrow("Pick a date, or choose email for a consultation held in writing.");
+  it("needs a date, and a real time if one is given", () => {
+    expect(() => newConsultation({ ...base, date: null })).toThrow("Pick a date for the consultation.");
     expect(() => newConsultation({ ...base, time: "25:00" })).toThrow("Enter the time like 14:30.");
     expect(newConsultation({ ...base, time: "" }).time).toBeNull();
   });
@@ -37,5 +33,7 @@ describe("adding a consultation", () => {
   it("links it only to one of the client's own jobs, and calls it a consultation when untitled", () => {
     expect(newConsultation({ ...base, job: { id: "j1", clientId: "c1" }, title: "" })).toMatchObject({ jobId: "j1", title: "Consultation" });
     expect(() => newConsultation({ ...base, job: { id: "j2", clientId: "c2" } })).toThrow("That job is for another client.");
+    expect(newConsultation({ ...base, contract: { id: "k1", clientId: "c1" } })).toMatchObject({ jobId: null, contractId: "k1" });
+    expect(() => newConsultation({ ...base, contract: { id: "k2", clientId: "c2" } })).toThrow("That contract is for another client.");
   });
 });

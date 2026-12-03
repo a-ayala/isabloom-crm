@@ -4,16 +4,29 @@ import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, calendarEntries, CONSULTATION_MODES, inJobFilter, monthGrid, type EntryKind } from "@/core";
-import { createConsultation, loadAll } from "@/lib/data";
-import { CONSULTATION_MODE_LABEL, KIND_DOT, KIND_LABEL, monthLabel, shortDate, today } from "@/lib/format";
+import { addDays, calendarEntries, CONSULTATION_MODES, inJobFilter, monthGrid, type CalendarEntry, type EntryKind } from "@/core";
+import { addTimeOff, createConsultation, deleteTimeOff, loadAll } from "@/lib/data";
+import { CONSULTATION_MODE_LABEL, KIND_DOT, KIND_LABEL, longDate, monthLabel, shortDate, today } from "@/lib/format";
 import { isoDate, oneOf, optional, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
 
 const res = await handlePost(Astro, async (f) => {
+  const intent = str(f, "intent");
+  if (intent === "time-off") {
+    const from = isoDate(f, "from") ?? fail("Pick the first day off.");
+    await addTimeOff({ from, to: isoDate(f, "to") ?? from, note: optional(f, "note") });
+    return { notice: "Time off added to the calendar." };
+  }
+  if (intent === "time-off-remove") {
+    await deleteTimeOff(str(f, "id"));
+    return { notice: "Time off removed." };
+  }
+  // "Work" is a Job or Contract, posted as job:ID or contract:ID.
+  const [kind, workId] = str(f, "work").split(":");
   await createConsultation({
     clientId: str(f, "clientId") || fail("Choose a client."),
-    jobId: optional(f, "jobId"),
+    jobId: kind === "job" ? workId : null,
+    contractId: kind === "contract" ? workId : null,
     mode: oneOf(f, "mode", CONSULTATION_MODES) ?? "video",
     date: isoDate(f, "date"),
     time: str(f, "time"),
@@ -29,15 +42,25 @@ const { month: m, days, prev, next } = monthGrid(Astro.url.searchParams.get("m")
 const book = await loadAll();
 const clientName = (id: string) => book.clients.find((c) => c.id === id)?.name ?? "";
 const entries = calendarEntries(
-  { jobs: book.jobs, consultations: book.consultations.map((c) => ({ ...c, title: `${c.title}, ${clientName(c.clientId)}` })) },
+  {
+    jobs: book.jobs,
+    contracts: book.contracts,
+    consultations: book.consultations.map((c) => ({ ...c, title: `${c.title}, ${clientName(c.clientId)}` })),
+    timeOff: book.timeOff,
+  },
   { from: days[0]!, to: days[41]! },
 );
+const upcomingOff = book.timeOff.filter((o) => o.to >= t);
 const monthEntries = entries.filter((e) => e.date.startsWith(m));
-const kinds: EntryKind[] = ["wedding", "contract", "event", "order", "consultation", "checkin", "buy"];
-const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/calendar");
+const kinds: EntryKind[] = ["wedding", "event", "order", "contract", "consultation", "checkin", "buy", "off"];
+const href = (e: CalendarEntry) => (e.jobId ? `/jobs/${e.jobId}` : e.contractId ? `/contracts/${e.contractId}` : "#time-off");
+const openWork = [
+  ...book.jobs.filter((j) => inJobFilter(j, "open", t)).map((j) => ({ value: `job:${j.id}`, label: `${clientName(j.clientId)}: ${j.title}` })),
+  ...book.contracts.filter((k) => inJobFilter(k, "open", t)).map((k) => ({ value: `contract:${k.id}`, label: `${clientName(k.clientId)}: ${k.title}` })),
+];
 ---
 <AppLayout title="Calendar">
-  <PageHeader title={monthLabel(m)} subtitle="Jobs, contract visits, consultations and flower-ordering days.">
+  <PageHeader title={monthLabel(m)} subtitle="Jobs, contract visits, consultations, flower-ordering days and time off.">
     <a class={buttonVariants({ variant: "outline" })} href={`/calendar?m=${prev}`} aria-label="Previous month">←</a>
     <a class={buttonVariants({ variant: "outline" })} href="/calendar">Today</a>
     <a class={buttonVariants({ variant: "outline" })} href={`/calendar?m=${next}`} aria-label="Next month">→</a>
@@ -56,8 +79,9 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
       {days.map((d, i) => {
         const de = entries.filter((e) => e.date === d);
         const out = !d.startsWith(m);
+        const off = de.some((e) => e.kind === "off");
         return (
-          <div data-date={d} class:list={["min-h-28 border-border p-1.5", i % 7 !== 0 && "border-l", i >= 7 && "border-t", out && "bg-muted/40 text-muted-foreground"]}>
+          <div data-date={d} data-off={off ? "" : undefined} class:list={["min-h-28 border-border p-1.5", i % 7 !== 0 && "border-l", i >= 7 && "border-t", out && "bg-muted/40 text-muted-foreground", off && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-muted)_6px_8px)]"]}>
             <div class:list={["mb-1 text-xs", d === t && "inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold"]}>{Number(d.slice(8))}</div>
             {de.slice(0, 4).map((e) => (
               <a href={href(e)} class="flex items-center gap-1 rounded px-0.5 text-xs hover:bg-muted" title={e.title}>
@@ -83,13 +107,36 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
     </Panel>
   </div>
 
-  <Panel title="Add a consultation" class="mt-6 max-w-3xl">
+  <div class="mt-6 grid gap-4 lg:grid-cols-2">
+  <Panel title="Time off" id="time-off">
+    <p class="mb-3 text-sm text-muted-foreground">Block out days such as a holiday. They show on the calendar for planning; work can still be booked on them.</p>
+    {upcomingOff.length > 0 && (
+      <ul class="mb-3 divide-y divide-border" data-time-off>
+        {upcomingOff.map((o) => (
+          <li class="flex items-center justify-between gap-3 py-2 text-sm">
+            <span><span class="font-medium">{o.note || "Time off"}</span><span class="block text-muted-foreground">{o.from === o.to ? longDate(o.from) : `${longDate(o.from)} to ${longDate(o.to)}`}</span></span>
+            <form method="post"><input type="hidden" name="intent" value="time-off-remove" /><input type="hidden" name="id" value={o.id} /><Button type="submit" size="sm" variant="ghost">Remove</Button></form>
+          </li>
+        ))}
+      </ul>
+    )}
+    <form method="post" class="grid gap-3 sm:grid-cols-2">
+      <input type="hidden" name="intent" value="time-off" />
+      <div><label class="label" for="off-from">First day</label><input class="field" id="off-from" name="from" type="date" required /></div>
+      <div><label class="label" for="off-to">Last day</label><input class="field" id="off-to" name="to" type="date" /></div>
+      <div class="sm:col-span-2"><label class="label" for="off-note">Note</label><input class="field" id="off-note" name="note" placeholder="e.g. Holiday in Cornwall" /></div>
+      <div class="sm:col-span-2"><Button type="submit" variant="outline">Block out</Button></div>
+    </form>
+  </Panel>
+
+  <Panel title="Add a consultation">
     {book.clients.length === 0 ? <Empty message="Add a client first." /> : (
       <form method="post" class="grid gap-3 sm:grid-cols-2">
+        <input type="hidden" name="intent" value="consultation" />
         <div><label class="label" for="clientId">Client</label><select class="field" id="clientId" name="clientId" required><option value="">Choose…</option>{book.clients.map((c) => <option value={c.id}>{c.name}</option>)}</select></div>
-        <div><label class="label" for="jobId">Job (optional)</label><select class="field" id="jobId" name="jobId"><option value="">None</option>{book.jobs.filter((j) => inJobFilter(j, "open", t)).map((j) => <option value={j.id}>{clientName(j.clientId)}: {j.title}</option>)}</select></div>
+        <div><label class="label" for="work">Job or contract (optional)</label><select class="field" id="work" name="work"><option value="">None</option>{openWork.map((w) => <option value={w.value}>{w.label}</option>)}</select></div>
         <div><label class="label" for="mode">How</label><select class="field" id="mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
-        <div><label class="label" for="date">Date (leave blank for email)</label><input class="field" id="date" name="date" type="date" value={addDays(t, 7)} /></div>
+        <div><label class="label" for="date">Date</label><input class="field" id="date" name="date" type="date" required value={addDays(t, 7)} /></div>
         <div><label class="label" for="time">Time</label><input class="field" id="time" name="time" type="time" value="10:00" /></div>
         <div class="sm:col-span-2"><label class="label" for="title">What</label><input class="field" id="title" name="title" value="Wedding consultation" /></div>
         <div class="sm:col-span-2"><label class="label" for="notes">Notes</label><textarea class="field" id="notes" name="notes" rows="3" placeholder="Palette, flowers they love or dislike, must-haves, venue rules"></textarea></div>
@@ -97,4 +144,5 @@ const href = (e: { jobId: string | null }) => (e.jobId ? `/jobs/${e.jobId}` : "/
       </form>
     )}
   </Panel>
+  </div>
 </AppLayout>

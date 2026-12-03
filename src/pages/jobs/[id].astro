@@ -6,135 +6,54 @@ import TypeChip from "@/components/app/TypeChip.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import Stat from "@/components/app/Stat.astro";
 import VenueField from "@/components/app/VenueField.astro";
-import Empty from "@/components/app/Empty.astro";
-import InvoiceRow from "@/components/app/InvoiceRow.astro";
+import StageControls from "@/components/work/StageControls.astro";
+import Consultations from "@/components/work/Consultations.astro";
+import QuotesPanel from "@/components/work/QuotesPanel.astro";
+import InvoicesPanel from "@/components/work/InvoicesPanel.astro";
+import ArchivePanel from "@/components/work/ArchivePanel.astro";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { addDays, billsVisits, byInvoiceNumber, CONSULTATION_MODES, contractVisits, dayPlanTimes, jobActions, LOST_REASONS, readyToInvoice, suggestInvoice, type LostReason } from "@/core";
-import {
-  addJobConsultation,
-  addPause,
-  archiveJob,
-  createInvoice,
-  createProposal,
-  deletePause,
-  loadAll,
-  moveVisit,
-  saveDayPlan,
-  loseJob,
-  reopenJob,
-  revenueOf,
-  setStage,
-  toggleSkippedVisit,
-  updateJob,
-} from "@/lib/data";
-import { CONSULTATION_MODE_LABEL, INVOICE_KIND_LABEL, jobStatus, longDate, money, shortDate, today, TYPE_LABEL, weekday } from "@/lib/format";
-import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
-import { defaultDue, invoiceStatusAction } from "@/lib/invoice-actions";
+import { byInvoiceNumber, deliveryTime, jobActions, KINDS, suggestInvoice } from "@/core";
+import { archiveJob, createProposal, loadAll, revenueOf, saveDayPlan, updateJob } from "@/lib/data";
+import { jobStatus, longDate, money, today, TYPE_LABEL } from "@/lib/format";
+import { isoDate, optional, pence, str } from "@/lib/forms";
 import { fail, handlePost } from "@/lib/page";
+import { workAction } from "@/lib/work-actions";
 
 const id = Astro.params.id!;
 const t = today();
 
 const res = await handlePost(Astro, async (f) => {
-  const status = await invoiceStatusAction(f, id);
-  if (status) return { notice: status };
+  const shared = await workAction(f, { jobId: id }, t);
+  if (shared) return shared;
   const intent = str(f, "intent");
-  if (intent === "stage") {
-    await setStage(id, str(f, "stage"), t);
-    return { notice: `Moved to ${str(f, "stage")}.` };
-  }
-  if (intent === "lost") {
-    const reason = oneOf(f, "reason", Object.keys(LOST_REASONS) as LostReason[]) ?? fail("Choose why it was lost.");
-    await loseJob(id, reason, t);
-    return { notice: "Marked as lost." };
-  }
-  if (intent === "reopen") {
-    await reopenJob(id);
-    return { notice: "Reopened." };
-  }
-  if (intent === "pause") {
-    await addPause(id, isoDate(f, "from") ?? fail("Pick the first day of the pause."), isoDate(f, "to"));
-    return { notice: "Pause added. Visits in it are left off the calendar and invoices." };
-  }
-  if (intent === "move") {
-    const from = isoDate(f, "from") ?? fail("Choose the visit to move.");
-    const to = isoDate(f, "to");
-    await moveVisit(id, from, to);
-    return { notice: to ? `Visit moved to ${to}.` : "Visit back on its usual date." };
-  }
-  if (intent === "dayplan") {
-    await saveDayPlan(id, {
-      ...dayPlanTimes({ delivery: str(f, "deliveryTime"), setupFrom: str(f, "setupTime"), setupUntil: str(f, "setupUntil"), breakdown: str(f, "breakdownTime") }),
-      onSiteContact: optional(f, "onSiteContact"),
-      access: optional(f, "access"),
-      hireItems: optional(f, "hireItems"),
-      freelancers: optional(f, "freelancers"),
+  if (intent === "details") {
+    await updateJob(id, {
+      title: str(f, "title") || fail("Give the job a title."),
+      date: isoDate(f, "date") ?? fail("Pick a date."),
+      venue: optional(f, "venue"),
+      budgetPence: pence(f, "budget"),
       notes: optional(f, "notes"),
+      ...(f.has("value") ? { valuePence: pence(f, "value") } : {}),
     });
-    return { notice: "Day plan saved." };
-  }
-  if (intent === "consultation") {
-    await addJobConsultation(id, {
-      mode: oneOf(f, "mode", CONSULTATION_MODES) ?? "video",
-      date: isoDate(f, "date"),
-      time: str(f, "time"),
-      title: str(f, "title"),
-      notes: optional(f, "notes"),
-    });
-    return { notice: "Consultation added." };
-  }
-  if (intent === "archive") {
-    await archiveJob(id, t);
-    return { to: "/jobs", notice: "Job archived. You can restore it from Settings." };
-  }
-  if (intent === "unpause") {
-    await deletePause(id, str(f, "pauseId"));
-    return { notice: "Pause removed." };
-  }
-  if (intent === "skip") {
-    await toggleSkippedVisit(id, isoDate(f, "date") ?? fail("Unknown visit."));
-    return {};
-  }
-  if (intent === "invoice") {
-    const kind = oneOf(f, "kind", ["deposit", "final", "monthly", "visit", "one_off"] as const) ?? fail("Choose an invoice type.");
-    const amountPence = pence(f, "amount") ?? fail("Enter an amount in pounds, like 1200 or 1,200.50.");
-    await createInvoice(
-      {
-        jobId: id,
-        kind,
-        description: str(f, "description") || INVOICE_KIND_LABEL[kind],
-        amountPence,
-        dueOn: isoDate(f, "dueOn") ?? defaultDue(),
-        period: optional(f, "period"),
-        visitDate: isoDate(f, "visitDate"),
-      },
-      t,
-    );
-    return { notice: "Draft invoice created." };
+    if (f.has("deliveryTime")) {
+      await saveDayPlan(id, {
+        deliveryTime: deliveryTime(str(f, "deliveryTime")),
+        onSiteContact: optional(f, "onSiteContact"),
+        access: optional(f, "access"),
+        hireItems: optional(f, "hireItems"),
+        freelancers: optional(f, "freelancers"),
+        notes: optional(f, "dayNotes"),
+      });
+    }
+    return { notice: "Details saved." };
   }
   if (intent === "proposal") {
     const p = await createProposal(id);
     return { to: `/proposals/${p.id}`, notice: "Proposal started." };
   }
-  if (intent === "edit") {
-    const values: Parameters<typeof updateJob>[1] = {
-      title: str(f, "title") || fail("Give the job a title."),
-      venue: optional(f, "venue"),
-      budgetPence: pence(f, "budget"),
-      notes: optional(f, "notes"),
-    };
-    if (str(f, "isContract") === "1") {
-      values.startDate = isoDate(f, "startDate") ?? fail("Pick a start date.");
-      values.endDate = isoDate(f, "endDate");
-      values.everyDays = Number(oneOf(f, "everyWeeks", ["1", "2", "4"] as const) ?? fail("Choose how often the contract visits.")) * 7;
-      values.perVisitPence = pence(f, "perVisit") ?? fail("Enter the price per visit.");
-      values.billing = oneOf(f, "billing", ["monthly", "per_visit"] as const) ?? "monthly";
-    } else {
-      values.date = isoDate(f, "date") ?? fail("Pick a date.");
-      values.valuePence = pence(f, "value");
-    }
-    await updateJob(id, values);
-    return { notice: "Job saved." };
+  if (intent === "archive") {
+    await archiveJob(id, t);
+    return { to: "/jobs", notice: "Job archived. You can restore it from Archive." };
   }
   return;
 });
@@ -144,288 +63,106 @@ const book = await loadAll();
 const job = book.jobs.find((j) => j.id === id);
 if (!job) return Astro.redirect("/jobs?error=That+job+is+archived+or+no+longer+exists.", 303);
 const client = book.clients.find((c) => c.id === job.clientId);
+const contract = job.contractId ? book.contracts.find((k) => k.id === job.contractId) : undefined;
 const invoices = byInvoiceNumber(book.invoices.filter((i) => i.jobId === id), "oldest first");
-const revenue = revenueOf(book, id);
+const revenue = revenueOf(book, { jobId: id });
 const actions = jobActions(job);
+const offer = KINDS[job.type].offer;
 const proposal = book.proposals.find((p) => p.jobId === id);
-const isContract = job.type === "contract";
-
-// Contracts: which Visits to show and what each allows come from the business logic.
-const schedule = isContract && job.startDate && job.everyDays ? { startDate: job.startDate, everyDays: job.everyDays, endDate: job.endDate, pauses: job.pauses, moves: job.moves } : null;
-const visits = schedule ? contractVisits(schedule, job.skipped, t) : [];
-const movable = visits.filter((v) => v.canMove);
-const ready =
-  schedule && job.perVisitPence && job.billing && billsVisits(job.stage)
-    ? readyToInvoice({ schedule, skipped: job.skipped, perVisitPence: job.perVisitPence, billing: job.billing }, invoices, t)
-    : [];
-
-// The suggested next invoice comes from the business logic; the page only shows it.
-const suggestion = suggestInvoice(job, invoices);
-const kinds = actions.invoiceKinds;
-const defaultKind = suggestion.kind;
-const finalBalance = suggestion.finalBalancePence;
-const hasFinal = suggestion.hasFinal;
-const defaultAmount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
-const statusText = jobStatus(job, t);
+const quotes = book.quotes.filter((q) => q.jobId === id);
 const consultations = book.consultations.filter((c) => c.jobId === id);
 const plan = book.dayPlans.find((p) => p.jobId === id);
-const PLAN_TIMES = [
-  ["deliveryTime", "Delivery"],
-  ["setupTime", "Set-up from"],
-  ["setupUntil", "Set-up until"],
-  ["breakdownTime", "Breakdown or collection"],
-] as const;
+const statusText = jobStatus(job, t);
+const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
+const valueNote = actions.priceTyped ? undefined : job.valuePence == null ? `Set when the ${offer} is accepted` : `From the accepted ${offer}`;
+
 const PLAN_FIELDS = [
   ["onSiteContact", "On-site contact", "Name and phone", false],
   ["access", "Access and parking", "", true],
   ["hireItems", "Hire items out", "Arches, vases, candlesticks…", true],
   ["freelancers", "Freelancers", "Who is helping, when, and what they are paid", true],
-  ["notes", "Other notes", "", true],
+  ["dayNotes", "Other notes for the day", "", true],
 ] as const;
-const everyWeeks = (job.everyDays ?? 14) / 7;
+const planValue = (key: (typeof PLAN_FIELDS)[number][0]) => (key === "dayNotes" ? plan?.notes : plan?.[key]) ?? "";
 ---
 <AppLayout title={job.title}>
-  <PageHeader title={job.title} back={{ href: `/jobs?type=${job.type}`, label: "Jobs" }}>
+  <PageHeader title={job.title} back={contract ? { href: `/contracts/${contract.id}`, label: contract.title } : { href: `/jobs?type=${job.type}`, label: "Jobs" }}>
     <div slot="meta" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
       <TypeChip kind={job.type} />
       {client && <a href={`/clients/${client.id}`} class="hover:text-foreground hover:underline">{client.name}</a>}
+      {contract && <a href={`/contracts/${contract.id}`} class="hover:text-foreground hover:underline">Part of {contract.title}</a>}
       {job.venue && <span>{job.venue}</span>}
       {job.date && <span>{longDate(job.date)}</span>}
     </div>
-    {actions.canReopen ? (
-      <form method="post" class="flex items-center gap-3">
-        <input type="hidden" name="intent" value="reopen" />
-        <span class="rounded-full bg-muted px-3 py-1.5 text-sm">{statusText}</span>
-        <Button type="submit" variant="outline">Reopen</Button>
-      </form>
-    ) : actions.stages ? (
-      <div class="flex flex-wrap items-end gap-2">
-        <form method="post" class="flex items-end gap-2">
-          <input type="hidden" name="intent" value="stage" />
-          <div><label class="label" for="stage">Stage</label><select class="field" id="stage" name="stage">{actions.stages.map((s) => <option selected={s === job.stage}>{s}</option>)}</select></div>
-          <Button type="submit" variant="outline">Move</Button>
-        </form>
-        {actions.canMarkLost && (
-          <form method="post" class="flex items-end gap-2">
-            <input type="hidden" name="intent" value="lost" />
-            <div><label class="label" for="reason">Lost because</label><select class="field" id="reason" name="reason">{Object.entries(LOST_REASONS).map(([k, label]) => <option value={k}>{label}</option>)}</select></div>
-            <Button type="submit" variant="ghost">Mark lost</Button>
-          </form>
-        )}
-      </div>
-    ) : (
-      <span class="rounded-full bg-muted px-3 py-1.5 text-sm">No pipeline · {statusText}</span>
-    )}
+    <StageControls actions={actions} stage={job.stage} statusText={statusText} />
   </PageHeader>
 
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-    <Stat label={isContract ? "Per visit" : "Job value"} value={money(isContract ? job.perVisitPence : job.valuePence)} note={job.budgetPence != null ? `Budget ${money(job.budgetPence)}` : undefined} />
+    <Stat label="Value" value={money(job.valuePence)} note={[valueNote, job.budgetPence != null ? `Budget ${money(job.budgetPence)}` : undefined].filter(Boolean).join(" · ") || undefined} />
     <Stat label="Invoiced" value={money(revenue.invoicedPence)} />
     <Stat label="Paid" value={money(revenue.paidPence)} />
     <Stat label="Outstanding" value={money(revenue.outstandingPence)} />
   </div>
 
-  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-    <div class="space-y-4">
-      {schedule && (
-        <Panel title="Visits">
-          <p class="mb-3 text-sm text-muted-foreground">Every {everyWeeks === 1 ? "week" : `${everyWeeks} weeks`} on {weekday(schedule.startDate)} from {longDate(schedule.startDate)}{schedule.endDate && ` to ${longDate(schedule.endDate)}`} · billed {job.billing === "per_visit" ? "per visit" : "monthly"}</p>
-          <div class="flex flex-wrap gap-2">
-            {visits.map((v) => {
-              if (v.movedFrom) return (
-                <form method="post">
-                  <input type="hidden" name="intent" value="move" /><input type="hidden" name="from" value={v.movedFrom} />
-                  <button type="submit" title={`Moved from ${shortDate(v.movedFrom)}. Tap to put it back.`} class="min-h-10 rounded-full border border-kind-contract px-3 text-sm italic text-kind-contract bg-card">{shortDate(v.date)} (moved){v.state === "done" && " ✓"}</button>
-                </form>
-              );
-              if (!v.canSkip) return (
-                <span title="In a pause" class="inline-flex min-h-10 items-center rounded-full border border-dashed px-3 text-sm text-muted-foreground line-through">{shortDate(v.date)}</span>
-              );
-              return (
-                <form method="post">
-                  <input type="hidden" name="intent" value="skip" /><input type="hidden" name="date" value={v.date} />
-                  <button
-                    type="submit"
-                    title={v.state === "skipped" ? "Restore this visit" : "Skip this visit"}
-                    class:list={[
-                      "min-h-10 rounded-full border px-3 text-sm",
-                      v.state === "skipped" ? "border-dashed text-muted-foreground line-through" : v.state === "done" ? "border-border bg-muted" : "border-kind-contract/50 text-kind-contract bg-card",
-                    ]}
-                  >{shortDate(v.date)}{v.state === "done" && " ✓"}</button>
-                </form>
-              );
-            })}
-          </div>
-          <p class="mt-2 text-xs text-muted-foreground">Tap a visit to skip it or bring it back. Ticked visits have happened. Visits in a pause are struck through.</p>
-          <form method="post" class="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 border-t border-border pt-3">
-            <input type="hidden" name="intent" value="move" />
-            <div><label class="label" for="m-from">Move the visit on</label><select class="field" id="m-from" name="from">{movable.map((v) => <option value={v.date}>{shortDate(v.date)}</option>)}</select></div>
-            <div><label class="label" for="m-to">To</label><input class="field" id="m-to" name="to" type="date" required /></div>
-            <Button type="submit" variant="outline">Move</Button>
-          </form>
-          <p class="mt-1 text-xs text-muted-foreground">A moved visit is still invoiced, in the month it moves to.</p>
-          <div class="mt-4 border-t border-border pt-3">
-            <h3 class="mb-2 font-sans text-sm font-semibold">Pauses</h3>
-            {job.pauses.length === 0 ? <p class="text-sm text-muted-foreground">None.</p> : (
-              <ul class="mb-3 space-y-1">
-                {job.pauses.map((p) => (
-                  <li class="flex items-center justify-between gap-2 text-sm">
-                    <span>{longDate(p.from)} to {p.to ? longDate(p.to) : "further notice"}</span>
-                    <form method="post"><input type="hidden" name="intent" value="unpause" /><input type="hidden" name="pauseId" value={p.id} /><Button type="submit" size="sm" variant="ghost">Remove</Button></form>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <form method="post" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
-              <input type="hidden" name="intent" value="pause" />
-              <div><label class="label" for="p-from">Pause from</label><input class="field" id="p-from" name="from" type="date" required value={t} /></div>
-              <div><label class="label" for="p-to">Until (optional)</label><input class="field" id="p-to" name="to" type="date" /></div>
-              <Button type="submit" variant="outline">Pause</Button>
-            </form>
-          </div>
-          {ready.length > 0 && (
-            <div class="mt-4 rounded-lg border border-kind-contract/30 bg-secondary p-3">
-              <h3 class="mb-2 font-sans text-sm font-semibold">Ready to invoice</h3>
-              <ul class="space-y-2">
-                {ready.map((r) => (
-                  <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span>{r.kind === "monthly" ? `Visits in ${r.period} (${r.visits.length})` : `Visit on ${longDate(r.visitDate)}`}</span>
-                    <form method="post" class="flex items-center gap-2">
-                      <input type="hidden" name="intent" value="invoice" />
-                      <input type="hidden" name="kind" value={r.kind} />
-                      <input type="hidden" name="amount" value={(r.amountPence / 100).toFixed(2)} />
-                      <input type="hidden" name="description" value={r.kind === "monthly" ? `Visits in ${r.period} (${r.visits.length})` : `Visit on ${r.visitDate}`} />
-                      {r.kind === "monthly" ? <input type="hidden" name="period" value={r.period} /> : <input type="hidden" name="visitDate" value={r.visitDate} />}
-                      <span class="num font-medium">{money(r.amountPence)}</span>
-                      <Button type="submit" size="sm">Create draft</Button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Panel>
-      )}
+  <div class="mx-auto max-w-4xl space-y-4">
+    <Panel title="Details">
+      <form id="details" method="post" class="grid gap-3 sm:grid-cols-2" data-section="enquiry">
+        <input type="hidden" name="intent" value="details" />
+        <h3 class="sm:col-span-2 font-sans text-sm font-semibold">Enquiry</h3>
+        <div class="sm:col-span-2"><label class="label" for="e-title">Title</label><input class="field" id="e-title" name="title" value={job.title} required /></div>
+        <div><label class="label" for="e-date">Date</label><input class="field" id="e-date" name="date" type="date" value={job.date ?? ""} required /></div>
+        <VenueField id="e-venue" venues={book.venues} value={job.venue} />
+        <div><label class="label" for="e-budget">Client's budget (£)</label><input class="field" id="e-budget" name="budget" inputmode="decimal" value={pounds(job.budgetPence)} placeholder="What they said they'd spend" /></div>
+        {actions.priceTyped && (
+          <div><label class="label" for="e-value">Value (£)</label><input class="field" id="e-value" name="value" inputmode="decimal" value={pounds(job.valuePence)} /></div>
+        )}
+        <div class="sm:col-span-2"><label class="label" for="e-notes">Enquiry notes</label><textarea class="field" id="e-notes" name="notes" rows="3" placeholder="What they asked for, how they found you">{job.notes ?? ""}</textarea></div>
+      </form>
 
       {actions.takesConsultations && (
-        <Panel title="Consultations">
-          {consultations.length === 0 ? <p class="text-sm text-muted-foreground">None yet. Add the first below, including one held over email.</p> : (
-            <ul class="divide-y divide-border">
-              {consultations.map((c) => (
-                <li class="py-2 text-sm">
-                  <span class="font-medium">{c.title}</span>
-                  <span class="block text-muted-foreground">{CONSULTATION_MODE_LABEL[c.mode]}{c.date && ` · ${longDate(c.date)}`}{c.time && ` · ${c.time}`}</span>
-                  {c.notes && <span class="block whitespace-pre-line">{c.notes}</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-          <details class="mt-4 rounded-lg bg-muted/60 p-3" open={consultations.length === 0}>
-            <summary class="cursor-pointer text-sm font-medium">Add a consultation</summary>
-            <form method="post" class="mt-3 grid gap-3 sm:grid-cols-3">
-              <input type="hidden" name="intent" value="consultation" />
-              <div><label class="label" for="c-mode">How</label><select class="field" id="c-mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
-              <div><label class="label" for="c-date">Date (blank for email)</label><input class="field" id="c-date" name="date" type="date" value={addDays(t, 7)} /></div>
-              <div><label class="label" for="c-time">Time</label><input class="field" id="c-time" name="time" type="time" value="10:00" /></div>
-              <div class="sm:col-span-3"><label class="label" for="c-title">What</label><input class="field" id="c-title" name="title" value={`${TYPE_LABEL[job.type]} consultation`} /></div>
-              <div class="sm:col-span-3"><label class="label" for="c-notes">Notes</label><textarea class="field" id="c-notes" name="notes" rows="3" placeholder="Palette, flowers they love or dislike, must-haves, venue rules"></textarea></div>
-              <div class="sm:col-span-3"><Button type="submit" variant="outline">Add consultation</Button></div>
-            </form>
-          </details>
-        </Panel>
+        <div class="mt-5 border-t border-border pt-4">
+          <Consultations consultations={consultations} title={`${TYPE_LABEL[job.type]} consultation`} />
+        </div>
       )}
 
-      {actions.takesProposal && (
-        <Panel title="Proposal">
-          {proposal ? (
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <span class="flex items-center gap-2 text-sm"><StatusBadge status={proposal.status} />{proposal.sentOn && <span class="text-muted-foreground">Sent {longDate(proposal.sentOn)}</span>}</span>
-              <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/proposals/${proposal.id}`}>Open</a>
+      {actions.takesDay && (
+        <div class="mt-5 grid gap-3 border-t border-border pt-4 sm:grid-cols-2" data-section="day">
+          <h3 class="sm:col-span-2 font-sans text-sm font-semibold">The day</h3>
+          <div>
+            <label class="label" for="dp-deliveryTime">Delivery & arrival</label>
+            <input form="details" class="field" id="dp-deliveryTime" name="deliveryTime" type="time" value={plan?.deliveryTime ?? ""} />
+            <p class="mt-1 text-xs text-muted-foreground">Collection is the next day.</p>
+          </div>
+          {PLAN_FIELDS.map(([key, label, hint, long]) => (
+            <div class:list={[long && "sm:col-span-2"]}>
+              <label class="label" for={`dp-${key}`}>{label}</label>
+              {long
+                ? <textarea form="details" class="field" id={`dp-${key}`} name={key} rows="2" placeholder={hint}>{planValue(key)}</textarea>
+                : <input form="details" class="field" id={`dp-${key}`} name={key} value={planValue(key)} placeholder={hint} />}
             </div>
-          ) : (
-            <form method="post"><input type="hidden" name="intent" value="proposal" /><p class="mb-3 text-sm text-muted-foreground">No proposal yet. Start one after the consultation.</p><Button type="submit" variant="outline">Start proposal</Button></form>
-          )}
-        </Panel>
+          ))}
+        </div>
       )}
+      <div class="mt-4"><Button type="submit" form="details">Save details</Button></div>
+    </Panel>
 
-      {actions.takesDayPlan && (
-        <Panel title="Day plan">
-          <form method="post" class="grid gap-3 sm:grid-cols-2">
-            <input type="hidden" name="intent" value="dayplan" />
-            <div class="grid grid-cols-2 gap-3 sm:col-span-2 md:grid-cols-4">
-              {PLAN_TIMES.map(([key, label]) => (
-                <div><label class="label" for={`dp-${key}`}>{label}</label><input class="field" id={`dp-${key}`} name={key} type="time" value={plan?.[key] ?? ""} /></div>
-              ))}
-            </div>
-            {PLAN_FIELDS.map(([key, label, hint, long]) => (
-              <div class:list={[long && "sm:col-span-2"]}>
-                <label class="label" for={`dp-${key}`}>{label}</label>
-                {long
-                  ? <textarea class="field" id={`dp-${key}`} name={key} rows="2" placeholder={hint}>{plan?.[key] ?? ""}</textarea>
-                  : <input class="field" id={`dp-${key}`} name={key} value={plan?.[key] ?? ""} placeholder={hint} />}
-              </div>
-            ))}
-            <div class="sm:col-span-2"><Button type="submit" variant="outline">Save day plan</Button></div>
-          </form>
-        </Panel>
-      )}
-
-      <Panel title="Invoices">
-        {invoices.length === 0 ? <Empty message="No invoices yet." /> : (
-          <ul class="divide-y divide-border">{invoices.map((i) => <InvoiceRow invoice={i} today={t} />)}</ul>
+    {actions.takesProposal && (
+      <Panel title="Proposal">
+        {proposal ? (
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span class="flex items-center gap-2 text-sm"><StatusBadge status={proposal.status} />{proposal.sentOn && <span class="text-muted-foreground">Sent {longDate(proposal.sentOn)}</span>}</span>
+            <a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/proposals/${proposal.id}`}>Open</a>
+          </div>
+        ) : (
+          <form method="post"><input type="hidden" name="intent" value="proposal" /><p class="mb-3 text-sm text-muted-foreground">No proposal yet. Start one after the consultation. Accepting it sets the wedding's value.</p><Button type="submit" variant="outline">Start proposal</Button></form>
         )}
-        <form method="post" class="mt-4 grid gap-3 rounded-lg bg-muted/60 p-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-          <input type="hidden" name="intent" value="invoice" />
-          <div><label class="label" for="kind">Type</label><select class="field" id="kind" name="kind">{kinds.map((k) => <option value={k} selected={k === defaultKind}>{INVOICE_KIND_LABEL[k]}</option>)}</select></div>
-          <div><label class="label" for="description">Description</label><input class="field" id="description" name="description" value={defaultKind === "deposit" ? "Wedding deposit" : defaultKind === "final" ? "Final balance" : job.title} /></div>
-          <div><label class="label" for="amount">Amount (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" required value={defaultAmount} /></div>
-          <div><label class="label" for="dueOn">Due</label><input class="field" id="dueOn" name="dueOn" type="date" value={defaultDue()} /></div>
-          {job.type === "wedding" && finalBalance != null && (
-            <p class="sm:col-span-2 text-xs text-muted-foreground">Type the deposit amount yourself. The final balance is the total less deposits: <span class="num font-medium text-foreground">{money(finalBalance)}</span>{hasFinal && " (a final invoice already exists)"}.</p>
-          )}
-          <div class="sm:col-span-2"><Button type="submit">Create draft invoice</Button></div>
-        </form>
       </Panel>
-    </div>
+    )}
 
-    <div class="space-y-4">
-      <Panel title="Details">
-        <form method="post" class="space-y-3">
-          <input type="hidden" name="intent" value="edit" />
-          <input type="hidden" name="isContract" value={isContract ? "1" : "0"} />
-          <div><label class="label" for="e-title">Title</label><input class="field" id="e-title" name="title" value={job.title} required /></div>
-          <VenueField id="e-venue" venues={book.venues} value={job.venue} />
-          {isContract ? (
-            <>
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="label" for="e-start">First visit</label><input class="field" id="e-start" name="startDate" type="date" value={job.startDate ?? ""} required /></div>
-                <div><label class="label" for="e-end">Ends</label><input class="field" id="e-end" name="endDate" type="date" value={job.endDate ?? ""} /></div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div><label class="label" for="e-every">Every</label><select class="field" id="e-every" name="everyWeeks">{[1, 2, 4].map((w) => <option value={w} selected={w === everyWeeks}>{w === 1 ? "week" : `${w} weeks`}</option>)}</select></div>
-                <div><label class="label" for="e-per">Per visit (£)</label><input class="field" id="e-per" name="perVisit" inputmode="decimal" value={job.perVisitPence != null ? (job.perVisitPence / 100).toFixed(2) : ""} required /></div>
-              </div>
-              <div><label class="label" for="e-billing">Billing</label><select class="field" id="e-billing" name="billing"><option value="monthly" selected={job.billing === "monthly"}>Monthly</option><option value="per_visit" selected={job.billing === "per_visit"}>Per visit</option></select></div>
-            </>
-          ) : (
-            <div class="grid grid-cols-2 gap-3">
-              <div><label class="label" for="e-date">Date</label><input class="field" id="e-date" name="date" type="date" value={job.date ?? ""} required /></div>
-              <div><label class="label" for="e-value">Value (£)</label><input class="field" id="e-value" name="value" inputmode="decimal" value={job.valuePence != null ? (job.valuePence / 100).toFixed(2) : ""} /></div>
-            </div>
-          )}
-          <div><label class="label" for="e-budget">Client's budget (£)</label><input class="field" id="e-budget" name="budget" inputmode="decimal" value={job.budgetPence != null ? (job.budgetPence / 100).toFixed(2) : ""} /></div>
-          <div><label class="label" for="e-notes">Notes</label><textarea class="field" id="e-notes" name="notes" rows="4" placeholder="e.g. arrive 08:00, side gate">{job.notes ?? ""}</textarea></div>
-          <Button type="submit" variant="outline">Save details</Button>
-        </form>
-      </Panel>
+    {actions.takesQuotes && <QuotesPanel quotes={quotes} sets="the job's value" />}
 
-      <Panel title="Archive">
-        <form method="post" class="space-y-3">
-          <input type="hidden" name="intent" value="archive" />
-          <p class="text-sm text-muted-foreground">Archiving takes this job, its proposal and its plans out of every list and total. You can restore it from Settings.</p>
-          <Button type="submit" variant="ghost">Archive job</Button>
-        </form>
-      </Panel>
-    </div>
+    <InvoicesPanel invoices={invoices} suggestion={suggestInvoice(job, invoices)} description={job.title} />
+
+    <ArchivePanel what="job" takes={offer === "proposal" ? "its proposal and details" : "its quotes and details"} />
   </div>
 </AppLayout>

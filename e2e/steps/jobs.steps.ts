@@ -1,4 +1,4 @@
-import { expect, Given, openJob, submit, Then, trySubmit, When } from "./fixtures";
+import { expect, Given, openJob, submit, Then, When } from "./fixtures";
 
 Given("the studio book is empty", async ({ page }) => {
   await page.goto("/settings");
@@ -6,55 +6,74 @@ Given("the studio book is empty", async ({ page }) => {
   await submit(page, page.getByRole("button", { name: "Delete everything" }));
 });
 
-async function newJob(
-  page: import("@playwright/test").Page,
-  type: string,
-  fields: { title: string; client: string; date: string; venue?: string; amount: string },
-) {
+type Page = import("@playwright/test").Page;
+
+/** Fills the new job form for a new client. A blank title is left for the app to fill in. */
+async function newJob(page: Page, type: string, fields: { title: string; client: string; date: string; venue?: string; value?: string }) {
   await page.goto(`/jobs/new?type=${type}`);
   await page.locator("#newClient").fill(fields.client);
   await page.locator("#title").fill(fields.title);
   await page.locator("#date").fill(fields.date);
   if (fields.venue) await page.locator("#venue").fill(fields.venue);
-  await page.locator("#amount").fill(fields.amount);
+  if (fields.value) await page.locator("#value").fill(fields.value);
+  await submit(page, page.getByRole("button", { name: "Create job" }));
 }
 
+const remember = (page: Page, world: { jobUrl: string | null }, client: string, title: string) =>
+  Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
+
 Given(
-  "a wedding enquiry {string} for {string} on {string} at {string} worth {string}",
-  async ({ page, world }, title: string, client: string, date: string, venue: string, amount: string) => {
-    await newJob(page, "wedding", { title, client, date, venue, amount });
-    await submit(page, page.getByRole("button", { name: "Create job" }));
-    Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
+  "a wedding enquiry {string} for {string} on {string} at {string}",
+  async ({ page, world }, title: string, client: string, date: string, venue: string) => {
+    await newJob(page, "wedding", { title, client, date, venue });
+    remember(page, world, client, title);
   },
 );
 
+Given("an event {string} for {string} on {string}", async ({ page, world }, title: string, client: string, date: string) => {
+  await newJob(page, "event", { title, client, date });
+  remember(page, world, client, title);
+});
+
 Given(
-  "an event {string} for {string} on {string} worth {string}",
-  async ({ page, world }, title: string, client: string, date: string, amount: string) => {
-    await newJob(page, "event", { title, client, date, amount });
-    await submit(page, page.getByRole("button", { name: "Create job" }));
-    Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
+  "a one-off order {string} for {string} on {string} worth {string}",
+  async ({ page, world }, title: string, client: string, date: string, value: string) => {
+    await newJob(page, "order", { title, client, date, value });
+    remember(page, world, client, title);
   },
 );
 
 Given(
   "a contract {string} for {string} starting {string} every {string} at {string} per visit",
   async ({ page, world }, title: string, client: string, start: string, every: string, perVisit: string) => {
-    await newJob(page, "contract", { title, client, date: start, amount: perVisit });
+    await page.goto("/contracts/new");
+    await page.locator("#newClient").fill(client);
+    await page.locator("#title").fill(title);
+    await page.locator("#startDate").fill(start);
     await page.locator("#everyWeeks").selectOption({ label: every.replace(/^1 /, "") });
-    await submit(page, page.getByRole("button", { name: "Create job" }));
-    Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
+    await page.locator("#perVisit").fill(perVisit);
+    await submit(page, page.getByRole("button", { name: "Create contract" }));
+    remember(page, world, client, title);
   },
 );
 
-Given(
-  "a one-off order {string} for {string} on {string} worth {string}",
-  async ({ page, world }, title: string, client: string, date: string, amount: string) => {
-    await newJob(page, "order", { title, client, date, amount });
-    await submit(page, page.getByRole("button", { name: "Create job" }));
-    Object.assign(world, { jobUrl: new URL(page.url()).pathname, clientName: client, jobTitle: title });
-  },
-);
+Given("an event {string} on {string} added to the contract", async ({ page, world }, title: string, date: string) => {
+  await openJob(page, world);
+  await page.getByRole("link", { name: "Add a job" }).click();
+  await page.locator("label").filter({ hasText: /^Event$/ }).click();
+  await page.locator("#title").fill(title);
+  await page.locator("#date").fill(date);
+  await submit(page, page.getByRole("button", { name: "Create job" }));
+  Object.assign(world, { contractUrl: world.jobUrl, jobUrl: new URL(page.url()).pathname, jobTitle: title });
+});
+
+When("I open the contract", async ({ page, world }) => {
+  await page.goto(world.contractUrl ?? world.jobUrl!);
+});
+
+Then("the page shows {string}", async ({ page }, text: string) => {
+  await expect(page.locator("main")).toContainText(text);
+});
 
 When("I open the job", async ({ page, world }) => openJob(page, world));
 When("I reload the page", async ({ page }) => {
@@ -129,35 +148,31 @@ Then("the job's {string} is {string}", async ({ page, world }, label: string, va
   await expect(page.locator(`[data-stat="${label}"]`)).toContainText(value);
 });
 
-async function fillDayPlan(page: import("@playwright/test").Page, world: Parameters<typeof openJob>[1], table: import("playwright-bdd").DataTable) {
-  await openJob(page, world);
-  for (const row of table.hashes()) await page.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
-  return page.getByRole("button", { name: "Save day plan" });
-}
-
-When("I save the day plan with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
-  await submit(page, await fillDayPlan(page, world, table));
-});
-
-When("I try to save the day plan with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
-  await trySubmit(page, await fillDayPlan(page, world, table));
-});
-
-Then("the day plan shows {string} for {string}", async ({ page }, value: string, field: string) => {
-  await expect(page.getByLabel(field, { exact: true })).toHaveValue(value);
-});
+/** The job's Details: the enquiry, its consultations and the day, saved together. */
+const detailsPanel = (page: Page) => page.locator("section").filter({ has: page.getByRole("heading", { name: "Details", exact: true }) });
 
 When("I save the job details with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
   await openJob(page, world);
-  const details = page.locator("form").filter({ has: page.locator('input[name="intent"][value="edit"]') });
+  const details = detailsPanel(page);
   for (const row of table.hashes()) await details.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
   await submit(page, details.getByRole("button", { name: "Save details" }));
 });
 
 Then("the job's {string} field says {string}", async ({ page, world }, field: string, value: string) => {
   await openJob(page, world);
-  const details = page.locator("form").filter({ has: page.locator('input[name="intent"][value="edit"]') });
-  await expect(details.getByLabel(field, { exact: true })).toHaveValue(value);
+  await expect(detailsPanel(page).getByLabel(field, { exact: true })).toHaveValue(value);
+});
+
+Then("the job's details don't ask for its value", async ({ page, world }) => {
+  await openJob(page, world);
+  await expect(detailsPanel(page).getByLabel("Value (£)")).toHaveCount(0);
+});
+
+When("I save the contract terms with:", async ({ page, world }, table: import("playwright-bdd").DataTable) => {
+  await openJob(page, world);
+  const terms = page.locator("form").filter({ has: page.locator('input[name="intent"][value="terms"]') });
+  for (const row of table.hashes()) await terms.getByLabel(row["field"]!, { exact: true }).fill(row["value"]!);
+  await submit(page, terms.getByRole("button", { name: "Save terms" }));
 });
 
 Then("a new job offers {string} as a venue", async ({ page }, venue: string) => {

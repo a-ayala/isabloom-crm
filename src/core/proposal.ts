@@ -1,6 +1,5 @@
 import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
-import type { JobType } from "./pipeline";
 
 /** One priced choice within a Proposal section, such as "Large bridal bouquet, £150". */
 export interface ProposalOption {
@@ -100,19 +99,17 @@ export function proposalStatusChange(
 }
 
 /**
- * The Job value to set when a Proposal is saved, or null to leave the value alone. Only the
- * save that accepts it sets the value, to the total so far: a rough guide, not an account
- * (undecided sections are left out, and Stripe holds what was really invoiced). Later saves
- * keep whatever the value is, even one typed by hand. A Contract's price lives on its
- * Schedule, and a total of nothing sets nothing.
+ * The Wedding's value to set when its Proposal is saved, or null to leave the value alone. Only
+ * the save that accepts it sets the value, to the total so far: a rough guide, not an account
+ * (undecided sections are left out, and Stripe holds what was really invoiced). A total of
+ * nothing sets nothing.
  */
 export function valueOnSave(
   prevStatus: ProposalStatus,
   nextStatus: ProposalStatus,
-  jobType: JobType,
   proposal: Parameters<typeof proposalTotals>[0],
 ): number | null {
-  if (!accepts(prevStatus, nextStatus) || jobType === "contract") return null;
+  if (!accepts(prevStatus, nextStatus)) return null;
   const { totalPence } = proposalTotals(proposal);
   return totalPence === 0 ? null : totalPence;
 }

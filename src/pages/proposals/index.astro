@@ -5,36 +5,46 @@ import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import StatusBadge from "@/components/app/StatusBadge.astro";
 import TypeChip from "@/components/app/TypeChip.astro";
+import { quoteTotal, type WorkKind } from "@/core";
 import { loadAll } from "@/lib/data";
-import { longDate } from "@/lib/format";
+import { longDate, money } from "@/lib/format";
 
 const book = await loadAll();
-const rows = book.proposals
-  .map((p) => {
+const clientName = (id: string | undefined) => book.clients.find((c) => c.id === id)?.name ?? "Unknown client";
+// Proposals price Weddings; Quotes price everything else. Both are listed newest first.
+const rows = [
+  ...book.proposals.map((p) => {
     const job = book.jobs.find((j) => j.id === p.jobId);
-    return { p, job, client: job && book.clients.find((c) => c.id === job.clientId) };
-  })
-  .sort((a, b) => (b.p.createdAt > a.p.createdAt ? 1 : -1));
+    return { href: `/proposals/${p.id}`, kind: "wedding" as WorkKind, offer: "Proposal", client: clientName(job?.clientId), work: job?.title ?? "", status: p.status, sentOn: p.sentOn, total: null as number | null, createdAt: p.createdAt };
+  }),
+  ...book.quotes.map((q) => {
+    const work = q.jobId ? book.jobs.find((j) => j.id === q.jobId) : book.contracts.find((k) => k.id === q.contractId);
+    return { href: `/quotes/${q.id}`, kind: (work?.type ?? "event") as WorkKind, offer: q.title, client: clientName(work?.clientId), work: work?.title ?? "", status: q.status, sentOn: q.sentOn, total: quoteTotal(q.lines) as number | null, createdAt: q.createdAt };
+  }),
+].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 const steps = ["Consultation", "Build the sections, options and fees", "Lay it out from the Canva template", "Export the PDF and send"];
 ---
-<AppLayout title="Proposals">
-  <PageHeader title="Proposals" subtitle="Built here from custom, priced sections after the consultation, then laid out in Canva." />
-  <ol class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-    {steps.map((s, i) => (
-      <li class="rounded-xl border border-border bg-card p-4">
-        <div class="font-display text-2xl text-accent-foreground">{i + 1}</div>
-        <div class="mt-1 text-sm">{s}</div>
-      </li>
-    ))}
-  </ol>
+<AppLayout title="Quotes & proposals">
+  <PageHeader title="Quotes & proposals" subtitle="Weddings get a designed proposal; events, one-off orders and contracts get quotes. The accepted one sets the price." />
+  <details class="mb-6 rounded-xl border border-border bg-card p-4">
+    <summary class="cursor-pointer text-sm font-medium">How a wedding proposal is made</summary>
+    <ol class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {steps.map((s, i) => (
+        <li class="rounded-lg bg-muted/60 p-3">
+          <div class="font-display text-2xl text-accent-foreground">{i + 1}</div>
+          <div class="mt-1 text-sm">{s}</div>
+        </li>
+      ))}
+    </ol>
+  </details>
   <Panel>
-    {rows.length === 0 ? <Empty message="No proposals yet. Start one from a wedding, event or contract." /> : (
+    {rows.length === 0 ? <Empty message="No quotes or proposals yet. Start one from a wedding, event, order or contract." /> : (
       <ul class="divide-y divide-border">
-        {rows.map(({ p, job, client }) => (
+        {rows.map((r) => (
           <li>
-            <a href={`/proposals/${p.id}`} class="flex flex-wrap items-center justify-between gap-3 py-3 px-2 -mx-2 rounded-md hover:bg-muted/60">
-              <span class="flex items-center gap-3">{job && <TypeChip kind={job.type} />}<span><span class="font-medium">{client?.name ?? "Unknown client"}</span><span class="block text-sm text-muted-foreground">{job?.title}</span></span></span>
-              <span class="flex items-center gap-3 text-sm"><span class="text-muted-foreground">{p.sentOn ? `Sent ${longDate(p.sentOn)}` : "Not sent"}</span><StatusBadge status={p.status} /></span>
+            <a href={r.href} class="flex flex-wrap items-center justify-between gap-3 py-3 px-2 -mx-2 rounded-md hover:bg-muted/60">
+              <span class="flex items-center gap-3"><TypeChip kind={r.kind} /><span><span class="font-medium">{r.client}</span><span class="block text-sm text-muted-foreground">{r.offer} · {r.work}</span></span></span>
+              <span class="flex items-center gap-3 text-sm">{r.total != null && <span class="num font-medium">{money(r.total)}</span>}<span class="text-muted-foreground">{r.sentOn ? `Sent ${longDate(r.sentOn)}` : "Not sent"}</span><StatusBadge status={r.status} /></span>
             </a>
           </li>
         ))}

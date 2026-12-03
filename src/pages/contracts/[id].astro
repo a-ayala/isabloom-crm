@@ -1,0 +1,228 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import TypeChip from "@/components/app/TypeChip.astro";
+import Stat from "@/components/app/Stat.astro";
+import VenueField from "@/components/app/VenueField.astro";
+import Empty from "@/components/app/Empty.astro";
+import StageControls from "@/components/work/StageControls.astro";
+import Consultations from "@/components/work/Consultations.astro";
+import QuotesPanel from "@/components/work/QuotesPanel.astro";
+import InvoicesPanel from "@/components/work/InvoicesPanel.astro";
+import ArchivePanel from "@/components/work/ArchivePanel.astro";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { billsVisits, byInvoiceNumber, contractVisits, jobActions, readyToInvoice, suggestInvoice } from "@/core";
+import { addPause, archiveContract, deletePause, loadAll, moveVisit, revenueOf, toggleSkippedVisit, updateContract } from "@/lib/data";
+import { jobStatus, longDate, money, shortDate, today, weekday } from "@/lib/format";
+import { isoDate, oneOf, optional, pence, str } from "@/lib/forms";
+import { fail, handlePost } from "@/lib/page";
+import { workAction } from "@/lib/work-actions";
+
+const id = Astro.params.id!;
+const t = today();
+
+const res = await handlePost(Astro, async (f) => {
+  const shared = await workAction(f, { contractId: id }, t);
+  if (shared) return shared;
+  const intent = str(f, "intent");
+  if (intent === "terms") {
+    await updateContract(id, {
+      title: str(f, "title") || fail("Give the contract a title."),
+      venue: optional(f, "venue"),
+      startDate: isoDate(f, "startDate") ?? fail("Pick the first visit."),
+      endDate: isoDate(f, "endDate"),
+      everyDays: Number(oneOf(f, "everyWeeks", ["1", "2", "4"] as const) ?? fail("Choose how often the contract visits.")) * 7,
+      perVisitPence: pence(f, "perVisit"),
+      billing: oneOf(f, "billing", ["monthly", "per_visit"] as const) ?? "monthly",
+      notes: optional(f, "notes"),
+    });
+    return { notice: "Terms saved." };
+  }
+  if (intent === "pause") {
+    await addPause(id, isoDate(f, "from") ?? fail("Pick the first day of the pause."), isoDate(f, "to"));
+    return { notice: "Pause added. Visits in it are left off the calendar and invoices." };
+  }
+  if (intent === "unpause") {
+    await deletePause(id, str(f, "pauseId"));
+    return { notice: "Pause removed." };
+  }
+  if (intent === "move") {
+    const from = isoDate(f, "from") ?? fail("Choose the visit to move.");
+    const to = isoDate(f, "to");
+    await moveVisit(id, from, to);
+    return { notice: to ? `Visit moved to ${to}.` : "Visit back on its usual date." };
+  }
+  if (intent === "skip") {
+    await toggleSkippedVisit(id, isoDate(f, "date") ?? fail("Unknown visit."));
+    return {};
+  }
+  if (intent === "archive") {
+    await archiveContract(id, t);
+    return { to: "/contracts", notice: "Contract archived, with its jobs. You can restore it from Archive." };
+  }
+  return;
+});
+if (res) return res;
+
+const book = await loadAll();
+const contract = book.contracts.find((k) => k.id === id);
+if (!contract) return Astro.redirect("/contracts?error=That+contract+is+archived+or+no+longer+exists.", 303);
+const client = book.clients.find((c) => c.id === contract.clientId);
+const invoices = byInvoiceNumber(book.invoices.filter((i) => i.contractId === id), "oldest first");
+const revenue = revenueOf(book, { contractId: id });
+const actions = jobActions(contract);
+const quotes = book.quotes.filter((q) => q.contractId === id);
+const consultations = book.consultations.filter((c) => c.contractId === id);
+const jobs = book.jobs.filter((j) => j.contractId === id).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+const statusText = jobStatus(contract, t);
+
+// Which Visits to show, what each allows, and what is ready to invoice come from the business logic.
+const schedule = { startDate: contract.startDate, everyDays: contract.everyDays, endDate: contract.endDate, pauses: contract.pauses, moves: contract.moves };
+const visits = contractVisits(schedule, contract.skipped, t);
+const movable = visits.filter((v) => v.canMove);
+const ready =
+  contract.perVisitPence && billsVisits(contract.stage)
+    ? readyToInvoice({ schedule, skipped: contract.skipped, perVisitPence: contract.perVisitPence, billing: contract.billing }, invoices, t)
+    : [];
+const everyWeeks = contract.everyDays / 7;
+const pounds = (p: number | null) => (p != null ? (p / 100).toFixed(2) : "");
+---
+<AppLayout title={contract.title}>
+  <PageHeader title={contract.title} back={{ href: "/contracts", label: "Contracts" }}>
+    <div slot="meta" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <TypeChip kind="contract" />
+      {client && <a href={`/clients/${client.id}`} class="hover:text-foreground hover:underline">{client.name}</a>}
+      {contract.venue && <span>{contract.venue}</span>}
+    </div>
+    <StageControls actions={actions} stage={contract.stage} statusText={statusText} />
+  </PageHeader>
+
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+    <Stat label="Per visit" value={money(contract.perVisitPence)} note={contract.perVisitPence == null ? "Type it, or accept a quote" : undefined} />
+    <Stat label="Invoiced" value={money(revenue.invoicedPence)} />
+    <Stat label="Paid" value={money(revenue.paidPence)} />
+    <Stat label="Outstanding" value={money(revenue.outstandingPence)} />
+  </div>
+
+  <div class="mx-auto max-w-4xl space-y-4">
+    <Panel title="Visits">
+      <p class="mb-3 text-sm text-muted-foreground">Every {everyWeeks === 1 ? "week" : `${everyWeeks} weeks`} on {weekday(schedule.startDate)} from {longDate(schedule.startDate)}{schedule.endDate && ` to ${longDate(schedule.endDate)}`} · billed {contract.billing === "per_visit" ? "per visit" : "monthly"}</p>
+      <div class="flex flex-wrap gap-2">
+        {visits.map((v) => {
+          if (v.movedFrom) return (
+            <form method="post">
+              <input type="hidden" name="intent" value="move" /><input type="hidden" name="from" value={v.movedFrom} />
+              <button type="submit" title={`Moved from ${shortDate(v.movedFrom)}. Tap to put it back.`} class="min-h-10 rounded-full border border-kind-contract px-3 text-sm italic text-kind-contract bg-card">{shortDate(v.date)} (moved){v.state === "done" && " ✓"}</button>
+            </form>
+          );
+          if (!v.canSkip) return (
+            <span title="In a pause" class="inline-flex min-h-10 items-center rounded-full border border-dashed px-3 text-sm text-muted-foreground line-through">{shortDate(v.date)}</span>
+          );
+          return (
+            <form method="post">
+              <input type="hidden" name="intent" value="skip" /><input type="hidden" name="date" value={v.date} />
+              <button
+                type="submit"
+                title={v.state === "skipped" ? "Restore this visit" : "Skip this visit"}
+                class:list={[
+                  "min-h-10 rounded-full border px-3 text-sm",
+                  v.state === "skipped" ? "border-dashed text-muted-foreground line-through" : v.state === "done" ? "border-border bg-muted" : "border-kind-contract/50 text-kind-contract bg-card",
+                ]}
+              >{shortDate(v.date)}{v.state === "done" && " ✓"}</button>
+            </form>
+          );
+        })}
+      </div>
+      <p class="mt-2 text-xs text-muted-foreground">Tap a visit to skip it or bring it back. Ticked visits have happened. Visits in a pause are struck through.</p>
+      <form method="post" class="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 border-t border-border pt-3">
+        <input type="hidden" name="intent" value="move" />
+        <div><label class="label" for="m-from">Move the visit on</label><select class="field" id="m-from" name="from">{movable.map((v) => <option value={v.date}>{shortDate(v.date)}</option>)}</select></div>
+        <div><label class="label" for="m-to">To</label><input class="field" id="m-to" name="to" type="date" required /></div>
+        <Button type="submit" variant="outline">Move</Button>
+      </form>
+      <p class="mt-1 text-xs text-muted-foreground">A moved visit is still invoiced, in the month it moves to.</p>
+      <div class="mt-4 border-t border-border pt-3">
+        <h3 class="mb-2 font-sans text-sm font-semibold">Pauses</h3>
+        {contract.pauses.length === 0 ? <p class="text-sm text-muted-foreground">None.</p> : (
+          <ul class="mb-3 space-y-1">
+            {contract.pauses.map((p) => (
+              <li class="flex items-center justify-between gap-2 text-sm">
+                <span>{longDate(p.from)} to {p.to ? longDate(p.to) : "further notice"}</span>
+                <form method="post"><input type="hidden" name="intent" value="unpause" /><input type="hidden" name="pauseId" value={p.id} /><Button type="submit" size="sm" variant="ghost">Remove</Button></form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form method="post" class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+          <input type="hidden" name="intent" value="pause" />
+          <div><label class="label" for="p-from">Pause from</label><input class="field" id="p-from" name="from" type="date" required value={t} /></div>
+          <div><label class="label" for="p-to">Until (optional)</label><input class="field" id="p-to" name="to" type="date" /></div>
+          <Button type="submit" variant="outline">Pause</Button>
+        </form>
+      </div>
+      {ready.length > 0 && (
+        <div class="mt-4 rounded-lg border border-kind-contract/30 bg-secondary p-3">
+          <h3 class="mb-2 font-sans text-sm font-semibold">Ready to invoice</h3>
+          <ul class="space-y-2">
+            {ready.map((r) => (
+              <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>{r.kind === "monthly" ? `Visits in ${r.period} (${r.visits.length})` : `Visit on ${longDate(r.visitDate)}`}</span>
+                <form method="post" class="flex items-center gap-2">
+                  <input type="hidden" name="intent" value="invoice" />
+                  <input type="hidden" name="kind" value={r.kind} />
+                  <input type="hidden" name="amount" value={(r.amountPence / 100).toFixed(2)} />
+                  <input type="hidden" name="description" value={r.kind === "monthly" ? `Visits in ${r.period} (${r.visits.length})` : `Visit on ${r.visitDate}`} />
+                  {r.kind === "monthly" ? <input type="hidden" name="period" value={r.period} /> : <input type="hidden" name="visitDate" value={r.visitDate} />}
+                  <span class="num font-medium">{money(r.amountPence)}</span>
+                  <Button type="submit" size="sm">Create draft</Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Panel>
+
+    <Panel title="Jobs">
+      <a slot="action" class={buttonVariants({ variant: "outline", size: "sm" })} href={`/jobs/new?contract=${id}`}>Add a job</a>
+      {jobs.length === 0 ? <Empty message="No extra jobs yet, such as a Christmas display." /> : (
+        <ul class="divide-y divide-border">
+          {jobs.map((j) => (
+            <li>
+              <a href={`/jobs/${j.id}`} class="flex flex-wrap items-center justify-between gap-3 rounded-md px-2 -mx-2 py-2.5 hover:bg-muted/60">
+                <span class="flex items-center gap-3"><TypeChip kind={j.type} /><span class="text-sm"><span class="font-medium">{j.title}</span><span class="block text-muted-foreground">{jobStatus(j, t)} · {longDate(j.date)}</span></span></span>
+                <span class="text-sm num">{j.valuePence == null ? "Not priced yet" : money(j.valuePence)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+
+    <Panel title="Terms">
+      <form method="post" class="grid gap-3 sm:grid-cols-2">
+        <input type="hidden" name="intent" value="terms" />
+        <div class="sm:col-span-2"><label class="label" for="k-title">Title</label><input class="field" id="k-title" name="title" value={contract.title} required /></div>
+        <VenueField id="k-venue" venues={book.venues} value={contract.venue} />
+        <div><label class="label" for="k-every">Every</label><select class="field" id="k-every" name="everyWeeks">{[1, 2, 4].map((w) => <option value={w} selected={w === everyWeeks}>{w === 1 ? "week" : `${w} weeks`}</option>)}</select></div>
+        <div><label class="label" for="k-start">First visit</label><input class="field" id="k-start" name="startDate" type="date" value={contract.startDate} required /></div>
+        <div><label class="label" for="k-end">Ends</label><input class="field" id="k-end" name="endDate" type="date" value={contract.endDate ?? ""} /></div>
+        <div><label class="label" for="k-per">Price per visit (£)</label><input class="field" id="k-per" name="perVisit" inputmode="decimal" value={pounds(contract.perVisitPence)} placeholder="Or set it with a quote" /></div>
+        <div><label class="label" for="k-billing">Billing</label><select class="field" id="k-billing" name="billing"><option value="monthly" selected={contract.billing === "monthly"}>Monthly</option><option value="per_visit" selected={contract.billing === "per_visit"}>Per visit</option></select></div>
+        <div class="sm:col-span-2"><label class="label" for="k-notes">Notes</label><textarea class="field" id="k-notes" name="notes" rows="3" placeholder="e.g. arrive 08:00, side gate">{contract.notes ?? ""}</textarea></div>
+        <div class="sm:col-span-2"><Button type="submit" variant="outline">Save terms</Button></div>
+      </form>
+    </Panel>
+
+    <Panel title="Consultations">
+      <Consultations consultations={consultations} title="Contract consultation" heading={false} />
+    </Panel>
+
+    <QuotesPanel quotes={quotes} sets="the price per visit" />
+
+    <InvoicesPanel invoices={invoices} suggestion={suggestInvoice(contract, invoices)} description={contract.title} />
+
+    <ArchivePanel what="contract" takes="its jobs and quotes" />
+  </div>
+</AppLayout>

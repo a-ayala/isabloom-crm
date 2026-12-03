@@ -8,7 +8,10 @@ import {
   FileText,
   CalendarDays,
   Settings,
+  Repeat,
+  Archive,
 } from "lucide-react";
+import { JOB_TYPES } from "@/core";
 import { TYPE_PLURAL } from "@/lib/format";
 
 interface Props {
@@ -19,17 +22,22 @@ const nav = [
   { href: "/", label: "Dashboard", Icon: LayoutDashboard },
   { href: "/clients", label: "Clients", Icon: Users },
   { href: "/jobs", label: "Jobs", Icon: BriefcaseBusiness },
-  { href: "/proposals", label: "Proposals", Icon: FileText },
+  { href: "/contracts", label: "Contracts", Icon: Repeat },
+  { href: "/proposals", label: "Quotes & proposals", Icon: FileText },
   { href: "/invoices", label: "Invoices", Icon: ReceiptText },
   { href: "/calendar", label: "Calendar", Icon: CalendarDays },
   { href: "/settings", label: "Settings", Icon: Settings },
+  { href: "/archive", label: "Archive", Icon: Archive },
 ];
 const path = Astro.url.pathname;
 const jobType = path === "/jobs" ? Astro.url.searchParams.get("type") : null;
 const active = (href: string) =>
-  href === "/" ? path === "/" : href === "/jobs" ? (path === "/jobs" && !jobType) || path.startsWith("/jobs/") : path === href || path.startsWith(`${href}/`);
+  href === "/" ? path === "/"
+  : href === "/jobs" ? (path === "/jobs" && !jobType) || path.startsWith("/jobs/")
+  : href === "/proposals" ? path.startsWith("/proposals") || path.startsWith("/quotes/")
+  : path === href || path.startsWith(`${href}/`);
 // Each kind of Job has its own link under Jobs, on wider screens.
-const jobTypes = (["wedding", "contract", "event", "order"] as const).map((type) => ({ type, href: `/jobs?type=${type}`, label: TYPE_PLURAL[type] }));
+const jobTypes = JOB_TYPES.map((type) => ({ type, href: `/jobs?type=${type}`, label: TYPE_PLURAL[type] }));
 const notice = Astro.url.searchParams.get("notice");
 const error = Astro.url.searchParams.get("error");
 ---
@@ -54,9 +62,8 @@ const error = Astro.url.searchParams.get("error");
     )}
     <div class="md:flex min-h-screen">
       <aside class="bg-sidebar md:border-r md:border-sidebar-border text-sidebar-foreground md:w-60 md:shrink-0 md:min-h-screen md:sticky md:top-0 md:h-screen">
-        <a href="/" class="flex flex-col gap-1 px-5 pt-5 pb-3 md:pt-7 md:pb-6">
-          <img src="/brand/isabloom-logo.svg" alt="Isabloom" width="176" height="80" class="h-12 md:h-16 w-auto self-start" />
-          <span class="font-display italic text-sm text-muted-foreground">studio book</span>
+        <a href="/" class="flex justify-center px-5 pt-5 pb-3 md:pt-7 md:pb-6">
+          <img src="/brand/isabloom-logo.svg" alt="Isabloom" width="176" height="80" class="h-12 md:h-16 w-auto" />
         </a>
         <nav aria-label="Main" class="flex md:flex-col gap-1 px-3 pb-3 overflow-x-auto">
           {nav.map(({ href, label, Icon }) => (

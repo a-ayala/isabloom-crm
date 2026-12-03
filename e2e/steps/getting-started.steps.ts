@@ -35,3 +35,15 @@ Then("I'm asked for the new client's name", async ({ page }) => {
 Then("I'm not asked for a new client's name", async ({ page }) => {
   await expect(page.getByLabel("New client's name")).toBeHidden();
 });
+
+When("I pick {string} as the type", async ({ page }, type: string) => {
+  await page.locator("label").filter({ hasText: new RegExp(`^${type}$`) }).click();
+});
+
+When("I type {string} as the new client's name", async ({ page }, name: string) => {
+  await page.getByLabel("New client's name").fill(name);
+});
+
+Then("the job title says {string}", async ({ page }, title: string) => {
+  await expect(page.getByLabel("Job title")).toHaveValue(title);
+});

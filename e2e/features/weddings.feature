@@ -4,7 +4,7 @@ Feature: Weddings move through their pipeline
 
   Background:
     Given the studio book is empty
-    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens" worth "4,000"
+    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens"
 
   Scenario: A new wedding starts as an enquiry
     Then the job is at the "Enquiry" stage
@@ -47,32 +47,27 @@ Feature: Weddings move through their pipeline
     When I save the job details with:
       | field               | value                  |
       | Client's budget (£) | 3,500                  |
-      | Notes               | Arrive 08:00, side gate |
-    Then the job's "Job value" is "Budget £3,500.00"
-    And the job's "Notes" field says "Arrive 08:00, side gate"
+      | Enquiry notes       | Arrive 08:00, side gate |
+    Then the job's "Value" is "Budget £3,500.00"
+    And the job's "Enquiry notes" field says "Arrive 08:00, side gate"
+
+  Scenario: A wedding's value comes from its proposal, not typed in
+    Then the job's details don't ask for its value
+    And the job's "Value" is "Set when the proposal is accepted"
 
   Scenario: A venue typed once is offered on the next job
     Then a new job offers "Kew Gardens" as a venue
-    Given a wedding enquiry "Cy & Di wedding" for "Cy Young" on "2030-07-20" at "kew  gardens" worth "3,000"
+    Given a wedding enquiry "Cy & Di wedding" for "Cy Young" on "2030-07-20" at "kew  gardens"
     Then a new job offers 1 venue
     And the job shows "Kew Gardens"
 
-  Scenario: The day plan keeps times, access and freelancers
-    When I save the day plan with:
-      | field                   | value                          |
-      | Delivery                | 08:00                          |
-      | Set-up from             | 08:30                          |
-      | Set-up until            | 11:30                          |
-      | Freelancers             | Jo helping with set-up, 8 to 12 |
-      | Hire items out          | Arch frame, 6 bud vases        |
+  Scenario: The day's details keep the delivery time, access and freelancers
+    When I save the job details with:
+      | field              | value                           |
+      | Delivery & arrival | 08:00                           |
+      | Freelancers        | Jo helping with set-up, 8 to 12 |
+      | Hire items out     | Arch frame, 6 bud vases         |
     And I reload the page
-    Then the day plan shows "11:30" for "Set-up until"
-    And the day plan shows "Jo helping with set-up, 8 to 12" for "Freelancers"
-    And the day plan shows "Arch frame, 6 bud vases" for "Hire items out"
-
-  Scenario: A set-up can't finish before it starts
-    When I try to save the day plan with:
-      | field        | value |
-      | Set-up from  | 11:00 |
-      | Set-up until | 09:00 |
-    Then I'm told "Set-up must finish after it starts."
+    Then the job's "Delivery & arrival" field says "08:00"
+    And the job's "Freelancers" field says "Jo helping with set-up, 8 to 12"
+    And the job's "Hire items out" field says "Arch frame, 6 bud vases"

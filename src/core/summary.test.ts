@@ -7,12 +7,11 @@ const jobs = [
   { id: "w2", type: "wedding" as const, stage: "Proposal", valuePence: 300000 },
   { id: "w3", type: "wedding" as const, stage: "Proposal", lostReason: "budget" as const, valuePence: 200000 },
   { id: "w4", type: "wedding" as const, stage: "Done", valuePence: 390000 },
-  { id: "c1", type: "contract" as const, stage: "Active" },
 ];
 const invoices = [
   { jobId: "w1", kind: "deposit" as const, status: "paid" as const, amountPence: 50000, paidAt: "2026-11-20T10:00:00Z" },
-  { jobId: "c1", kind: "monthly" as const, status: "paid" as const, amountPence: 36000, paidAt: "2026-10-07" },
-  { jobId: "c1", kind: "monthly" as const, status: "sent" as const, amountPence: 36000, dueOn: "2026-11-21" },
+  { jobId: null, contractId: "c1", kind: "monthly" as const, status: "paid" as const, amountPence: 36000, paidAt: "2026-10-07" },
+  { jobId: null, contractId: "c1", kind: "monthly" as const, status: "sent" as const, amountPence: 36000, dueOn: "2026-11-21" },
   { jobId: "w2", kind: "deposit" as const, status: "sent" as const, amountPence: 30000, dueOn: "2026-12-20" },
   { jobId: "w2", kind: "deposit" as const, status: "draft" as const, amountPence: 99999 },
 ];

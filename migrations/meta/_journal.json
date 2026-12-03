@@ -50,6 +50,27 @@
       "when": 1796261690793,
       "tag": "0006_day_plan_times_and_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796263141674,
+      "tag": "0007_contracts_quotes_and_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796263257297,
+      "tag": "0008_time_off",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796263623313,
+      "tag": "0009_day_delivery_only",
+      "breakpoints": true
     }
   ]
 }

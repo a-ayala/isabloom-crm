@@ -5,7 +5,12 @@ Feature: Invoices are tracked by hand and show what is unpaid
 
   Background:
     Given the studio book is empty
-    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens" worth "4,000"
+    And a wedding enquiry "Ada & Ben wedding" for "Ada Lovelace" on "2030-06-15" at "Kew Gardens"
+    And the job's proposal is started
+    And I add a section "Flowers" with options:
+      | option      | price |
+      | Everything  | 4000  |
+    And I set the proposal status to "Accepted"
 
   Scenario: A wedding is invoiced as a deposit, then the final balance
     Then the suggested invoice is a "Deposit" with no amount filled in
@@ -48,3 +53,14 @@ Feature: Invoices are tracked by hand and show what is unpaid
     And I mark the invoice for "£250.00" "void"
     Then the job's invoice for "£250.00" is "Void"
     And the suggested invoice is a "Final balance" for "3300.00"
+
+  Scenario: A contract's invoices are listed with the contract
+    Given a contract "Bar flowers" for "The Copper Kettle" starting "2020-03-05" every "1 week" at "50" per visit
+    And I move the job to "Active"
+    And I save the contract terms with:
+      | field | value      |
+      | Ends  | 2020-03-31 |
+    When I draft the invoice for "Visits in 2020-03"
+    And I open the "All" invoices
+    Then the list shows an invoice for "£200.00" marked "Draft"
+    And the list shows "The Copper Kettle · Contract: Bar flowers"

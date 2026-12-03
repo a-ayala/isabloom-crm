@@ -1,5 +1,5 @@
 import { addDays, type IsoDate } from "./dates";
-import type { JobType } from "./pipeline";
+import { KINDS, type WorkKind } from "./kinds";
 import { visitDates, type Schedule } from "./schedule";
 
 export type InvoiceKind = "deposit" | "final" | "monthly" | "visit" | "one_off";
@@ -65,15 +65,8 @@ export function finalBalancePence(weddingValuePence: number, invoices: readonly 
 /** Whether a Contract at this Stage has Visits to invoice: once it is Active, and after it Ends. */
 export const billsVisits = (stage: string | null) => stage === "Active" || stage === "Ended";
 
-const INVOICE_KINDS: Record<JobType, readonly InvoiceKind[]> = {
-  wedding: ["deposit", "final"],
-  contract: ["monthly", "visit"],
-  event: ["one_off"],
-  order: ["one_off"],
-};
-
-/** The kinds of Invoice a Job type takes, in the order to offer them. */
-export const invoiceKindsFor = (type: JobType): readonly InvoiceKind[] => INVOICE_KINDS[type];
+/** The kinds of Invoice a Job or Contract takes, in the order to offer them. */
+export const invoiceKindsFor = (type: WorkKind): readonly InvoiceKind[] => KINDS[type].invoiceKinds;
 
 export interface InvoiceSuggestion {
   /** The kinds of Invoice this Job takes, in the order to offer them. */
@@ -93,7 +86,7 @@ export interface InvoiceSuggestion {
  * the Contract's billing kind, or a One-off Invoice for the Job's value.
  */
 export function suggestInvoice(
-  job: { type: JobType; valuePence?: number | null; billing?: "monthly" | "per_visit" | null },
+  job: { type: WorkKind; valuePence?: number | null; billing?: "monthly" | "per_visit" | null },
   invoices: readonly InvoiceSummary[],
 ): InvoiceSuggestion {
   const live = invoices.filter((i) => i.status !== "void");

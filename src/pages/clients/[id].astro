@@ -26,24 +26,25 @@ const res = await handlePost(Astro, async (f) => {
     return { notice: "Client saved." };
   }
   if (intent === "consultation") {
-    const mode = oneOf(f, "mode", CONSULTATION_MODES) ?? "video";
+    const [kind, workId] = str(f, "work").split(":");
     await createConsultation({
       clientId: id,
-      jobId: optional(f, "jobId"),
-      mode,
+      jobId: kind === "job" ? workId : null,
+      contractId: kind === "contract" ? workId : null,
+      mode: oneOf(f, "mode", CONSULTATION_MODES) ?? "video",
       date: isoDate(f, "date"),
       time: str(f, "time"),
       title: str(f, "title"),
       notes: optional(f, "notes"),
     });
-    return { notice: mode === "email" ? "Consultation added." : "Consultation added to the calendar." };
+    return { notice: "Consultation added to the calendar." };
   }
   if (intent === "archive") {
     await archiveClient(id, today());
-    return { to: "/clients", notice: "Client archived, with their jobs. You can restore them from Settings." };
+    return { to: "/clients", notice: "Client archived, with their contracts and jobs. You can restore them from Archive." };
   }
   if (intent === "delete-consultation") {
-    await deleteConsultation(id, str(f, "consultationId"));
+    await deleteConsultation(str(f, "consultationId"), { clientId: id });
     return { notice: "Consultation removed." };
   }
   return;
@@ -54,13 +55,18 @@ const book = await loadAll();
 const client = book.clients.find((c) => c.id === id);
 if (!client) return Astro.redirect("/clients?error=That+client+is+archived+or+no+longer+exists.", 303);
 const jobs = book.jobs.filter((j) => j.clientId === id);
+const contracts = book.contracts.filter((k) => k.clientId === id);
 const consultations = book.consultations.filter((c) => c.clientId === id);
-const paid = jobs.reduce((s, j) => s + revenueOf(book, j.id).paidPence, 0);
+const paid =
+  jobs.reduce((s, j) => s + revenueOf(book, { jobId: j.id }).paidPence, 0) +
+  contracts.reduce((s, k) => s + revenueOf(book, { contractId: k.id }).paidPence, 0);
+const work = [...jobs.map((j) => ({ value: `job:${j.id}`, label: j.title })), ...contracts.map((k) => ({ value: `contract:${k.id}`, label: k.title }))];
 const t = today();
 ---
 <AppLayout title={client.name}>
   <PageHeader title={client.name} subtitle={`${CLIENT_KIND_LABEL[client.kind]} · ${money(paid)} paid to date`} back={{ href: "/clients", label: "Clients" }}>
-    <a class={buttonVariants()} href={`/jobs/new?client=${client.id}`}>New job for this client</a>
+    <a class={buttonVariants()} href={`/jobs/new?client=${client.id}`}>New job</a>
+    <a class={buttonVariants({ variant: "outline" })} href={`/contracts/new?client=${client.id}`}>New contract</a>
   </PageHeader>
   <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
     <div class="space-y-4">
@@ -68,11 +74,11 @@ const t = today();
         {jobs.length === 0 ? <Empty message="No jobs yet." /> : (
           <ul class="divide-y divide-border">
             {jobs.map((j) => {
-              const r = revenueOf(book, j.id);
+              const r = revenueOf(book, { jobId: j.id });
               return (
                 <li>
                   <a href={`/jobs/${j.id}`} class="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-muted/60 rounded-md px-2 -mx-2">
-                    <span class="flex items-center gap-3"><TypeChip kind={j.type} /><span><span class="font-medium">{j.title}</span><span class="block text-sm text-muted-foreground">{jobStatus(j, t)} · {longDate(j.date ?? j.startDate)}</span></span></span>
+                    <span class="flex items-center gap-3"><TypeChip kind={j.type} /><span><span class="font-medium">{j.title}</span><span class="block text-sm text-muted-foreground">{jobStatus(j, t)} · {longDate(j.date)}</span></span></span>
                     <span class="text-sm num">{money(r.paidPence)} paid</span>
                   </a>
                 </li>
@@ -81,6 +87,20 @@ const t = today();
           </ul>
         )}
       </Panel>
+      {contracts.length > 0 && (
+        <Panel title="Contracts">
+          <ul class="divide-y divide-border">
+            {contracts.map((k) => (
+              <li>
+                <a href={`/contracts/${k.id}`} class="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-muted/60 rounded-md px-2 -mx-2">
+                  <span class="flex items-center gap-3"><TypeChip kind="contract" /><span><span class="font-medium">{k.title}</span><span class="block text-sm text-muted-foreground">{jobStatus(k, t)} · from {longDate(k.startDate)}</span></span></span>
+                  <span class="text-sm num">{money(revenueOf(book, { contractId: k.id }).paidPence)} paid</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       <Panel title="Consultations">
         {consultations.length === 0 ? <Empty message="None booked." /> : (
           <ul class="divide-y divide-border mb-4">
@@ -96,10 +116,10 @@ const t = today();
           <input type="hidden" name="intent" value="consultation" />
           <div class="sm:col-span-2"><label class="label" for="c-title">What</label><input class="field" id="c-title" name="title" value="Wedding consultation" /></div>
           <div><label class="label" for="c-mode">How</label><select class="field" id="c-mode" name="mode">{Object.entries(CONSULTATION_MODE_LABEL).map(([k, label]) => <option value={k} selected={k === "video"}>{label}</option>)}</select></div>
-          <div><label class="label" for="c-date">Date (leave blank for email)</label><input class="field" id="c-date" name="date" type="date" /></div>
+          <div><label class="label" for="c-date">Date</label><input class="field" id="c-date" name="date" type="date" required /></div>
           <div><label class="label" for="c-time">Time</label><input class="field" id="c-time" name="time" type="time" /></div>
-          {jobs.length > 0 && (
-            <div class="sm:col-span-2"><label class="label" for="c-job">For job</label><select class="field" id="c-job" name="jobId"><option value="">None</option>{jobs.map((j) => <option value={j.id}>{j.title}</option>)}</select></div>
+          {work.length > 0 && (
+            <div class="sm:col-span-2"><label class="label" for="c-work">For</label><select class="field" id="c-work" name="work"><option value="">None</option>{work.map((w) => <option value={w.value}>{w.label}</option>)}</select></div>
           )}
           <div class="sm:col-span-2"><Button type="submit" variant="outline">Add consultation</Button></div>
         </form>
@@ -116,7 +136,7 @@ const t = today();
       <Panel title="Archive">
         <form method="post" class="space-y-3">
           <input type="hidden" name="intent" value="archive" />
-          <p class="text-sm text-muted-foreground">Archiving takes this client and all their jobs out of every list and total. You can restore them from Settings.</p>
+          <p class="text-sm text-muted-foreground">Archiving takes this client and all their contracts and jobs out of every list. Paid invoices stay in the totals. You can archive once no invoice is outstanding, and restore them from Archive.</p>
           <Button type="submit" variant="ghost">Archive client</Button>
         </form>
       </Panel>
