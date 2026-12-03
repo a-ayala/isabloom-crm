@@ -4,6 +4,7 @@
  */
 import { handle } from "@astrojs/cloudflare/handler";
 import { gatherInsights } from "./insights/gather";
+import { faultSummary } from "./lib/fault";
 
 export default {
   fetch: handle,
@@ -12,7 +13,7 @@ export default {
     ctx.waitUntil(
       gatherInsights(today).then(
         ({ snapshots }) => console.log(`Insights: ${snapshots} couple snapshot(s) for ${today}.`),
-        (e) => console.error("Insights failed", e),
+        (e) => console.error("Insights failed", faultSummary(e)),
       ),
     );
   },

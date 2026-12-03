@@ -6,7 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "binding": "ASSETS", "directory": "./dist" },
   "observability": { "enabled": true },
-  // AUTH_MODE=open turns sign-in off (test data only), on live and staging alike for now.
+  // AUTH_MODE=open turns sign-in off (test data only), and only staging honours it.
   // ENVIRONMENT decides whether Settings offers sample data (staging only). Otherwise
   // ACCESS_TEAM_DOMAIN, ACCESS_AUD and ALLOWED_EMAILS are set in the Cloudflare dashboard
   // (Worker > Settings > Variables and Secrets). keep_vars stops deploys from wiping them.
@@ -17,6 +17,8 @@
   // address is turned off so the app can't be reached around Access (staging inherits this).
   "routes": [{ "pattern": "isabloom-crm.aidanayala.dev", "custom_domain": true }],
   "workers_dev": false,
+  // Preview URLs (<version>-isabloom-crm.<subdomain>.workers.dev) would also skip Access: off.
+  "preview_urls": false,
   // Weekly Insights run, Mondays 06:00 UTC (src/worker.ts). Inherited by staging.
   "triggers": { "crons": ["0 6 * * 1"] },
   "d1_databases": [
@@ -37,6 +39,7 @@
       "name": "isabloom-crm-staging",
       "vars": { "ENVIRONMENT": "staging" },
       "routes": [{ "pattern": "isabloom-crm-staging.aidanayala.dev", "custom_domain": true }],
+      "preview_urls": false,
       "d1_databases": [
         {
           "binding": "DB",
