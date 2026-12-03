@@ -18,8 +18,8 @@ if (!e) return Astro.redirect("/enquiries?error=That+enquiry+no+longer+exists.",
 const state = enquiryState(e);
 const wedding = e.weddingId ? book.weddings.find((w) => w.id === e.weddingId) : undefined;
 ---
-<AppLayout title={e.name}>
-  <PageHeader title={e.name} subtitle={`Enquiry from ${longDate(e.createdAt.slice(0, 10))}`} back={{ href: "/enquiries", label: "Enquiries" }}>
+<AppLayout title={e.name} crumbs={[{ href: "/", label: "Studio" }, state === "open" ? { href: "/folders/enquiries", label: "Enquiries" } : { href: `/enquiries?view=${state}`, label: state === "closed" ? "Closed enquiries" : "Converted enquiries" }, { href: `/enquiries/${e.id}`, label: e.name }]}>
+  <PageHeader title={e.name} subtitle={`Enquiry from ${longDate(e.createdAt.slice(0, 10))}`}>
     <span slot="meta" class="mt-2 block text-sm text-muted-foreground" data-enquiry-state>
       {state === "open" ? "Open" : state === "converted" ? "Converted to a wedding" : `Closed ${longDate(e.closedOn)}${e.lostReason ? ` (${LOST_REASON_LABEL[e.lostReason].toLowerCase()})` : ""}`}
     </span>

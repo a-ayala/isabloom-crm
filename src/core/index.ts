@@ -82,3 +82,4 @@ export {
   type TimeOff,
 } from "./calendar";
 export { checkArchive, withoutArchived } from "./archive";
+export { clientDocuments, FOLDERS, folderMove, isFolder, studioFolders, type ClientDocument, type DocumentFacts, type FiledClient, type Folder, type FolderBook, type FolderMove } from "./folders";

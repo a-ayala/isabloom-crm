@@ -37,7 +37,7 @@ import {
 import { addDays, INVOICE_KINDS, LOST_REASONS, MEETING_FORMATS, MEETING_PURPOSES, PROMPT_AFTER, refuse, SOURCES, STAGES, type StagePrompt } from "@/core";
 import { gatherInsights } from "@/insights/gather";
 import { sampleDataHere } from "@/lib/environment";
-import { INVOICE_KIND_LABEL, STAGE_LABEL, today } from "@/lib/format";
+import { FOLDER_LABEL, INVOICE_KIND_LABEL, STAGE_LABEL, today } from "@/lib/format";
 import { payments } from "@/lib/payments";
 import { clearAll, loadSampleData } from "@/lib/seed";
 import { store } from "@/lib/store";
@@ -104,6 +104,14 @@ export const server = {
     reopen: formAction(z.object({ enquiryId: id() }), async (v) => {
       await reopenEnquiry(store(), v.enquiryId);
       return { notice: "Enquiry reopened." };
+    }),
+  },
+
+  folders: {
+    /** A Wedding moved to another Folder (ADR 0008): its Stage changes, and the Florist stays where she was. */
+    move: formAction(z.object({ weddingId: id(), stage: choice(STAGES, "Choose a folder.") }), async (v) => {
+      await setWeddingStage(store(), v.weddingId, v.stage);
+      return { notice: `Moved to ${FOLDER_LABEL[v.stage]}.` };
     }),
   },
 

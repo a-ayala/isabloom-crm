@@ -1,14 +1,16 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
-import PageHeader from "@/components/app/PageHeader.astro";
 import Panel from "@/components/app/Panel.astro";
-import Stat from "@/components/app/Stat.astro";
 import Empty from "@/components/app/Empty.astro";
+import StudioFolder from "@/components/studio/StudioFolder.astro";
+import ClientFolder from "@/components/studio/ClientFolder.astro";
+import MoveForms from "@/components/studio/MoveForms.astro";
 import { buttonVariants } from "@/components/ui/button";
-import { comingUp, dashboard, type Attention } from "@/core";
+import { comingUp, dashboard, studioFolders, type Attention } from "@/core";
+import { FOLDER_FACE } from "@/components/app/folder-tone";
 import { calendarInput, loadBook } from "@/app";
 import { store } from "@/lib/store";
-import { KIND_DOT, longDate, money, PURPOSE_LABEL, shortDate, STAGE_LABEL, today as getToday } from "@/lib/format";
+import { FOLDER_LABEL, longDate, money, PURPOSE_LABEL, shortDate, today as getToday } from "@/lib/format";
 import { sampleDataHere } from "@/lib/environment";
 
 const today = getToday();
@@ -17,6 +19,9 @@ const book = await loadBook(store());
 // Every figure on this page comes from the business logic; the page only lays it out.
 const d = dashboard(book, today);
 const next = comingUp(calendarInput(book), today, 28);
+const folders = studioFolders(book);
+// The Studio shows the Folders as folders on a desk, or side by side as trays.
+const view = Astro.url.searchParams.get("view") === "trays" ? "trays" : "folders";
 
 function attentionText(a: Attention): string {
   switch (a.kind) {
@@ -36,11 +41,31 @@ const attentionLink = (a: Attention) => ("enquiryId" in a ? `/enquiries/${a.enqu
 const empty = book.weddings.length === 0 && book.enquiries.length === 0;
 
 const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Europe/London" }).format(new Date()));
+const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+const ledger = [
+  { label: "Paid this month", value: money(d.money.paidThisMonthPence, true), note: `${money(d.money.paidThisYearPence, true)} this year` },
+  { label: "Outstanding", value: money(d.money.outstandingPence, true), note: "sent, not yet paid" },
+  { label: "Expected", value: money(d.money.expectedPence, true), note: "still to invoice" },
+  { label: "Next four weeks", value: String(next.count), note: "weddings and meetings" },
+];
+const soon = next.entries.filter((e) => e.kind !== "off").slice(0, 4);
+const viewLink = (v: string, label: string) => ({ href: v === "folders" ? "/" : "/?view=trays", label, on: v === view });
 ---
-<AppLayout title="Dashboard">
-  <PageHeader title={greeting} subtitle="What's coming up, what needs you, and where the money is.">
-    <a class={buttonVariants()} href="/enquiries#add-enquiry">New enquiry</a>
-  </PageHeader>
+<AppLayout title="Studio">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="font-display text-xl italic text-accent-foreground md:text-2xl">{hello}, Verity</p>
+      <h1 class="font-display text-3xl font-medium md:text-5xl">{greeting}</h1>
+    </div>
+    {!empty && (
+      <nav aria-label="View" class="flex gap-1 rounded-full bg-secondary p-1">
+        {[viewLink("folders", "Folders"), viewLink("trays", "Trays")].map((v) => (
+          <a href={v.href} aria-current={v.on ? "page" : undefined} class:list={["flex h-9 items-center rounded-full px-4 text-sm pointer-coarse:h-10", v.on ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground"]}>{v.label}</a>
+        ))}
+      </nav>
+    )}
+  </header>
 
   {empty ? (
     <Panel>
@@ -53,62 +78,76 @@ const greeting = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-GB", { we
     </Panel>
   ) : (
     <>
-      <div class="mb-4 grid grid-cols-2 gap-2 md:mb-6 md:gap-3 lg:grid-cols-4" data-section="money">
-        <Stat label="Paid this month" value={money(d.money.paidThisMonthPence, true)} note={`${money(d.money.paidThisYearPence, true)} this year`} />
-        <Stat label="Outstanding" value={money(d.money.outstandingPence, true)} note="sent, not yet paid" />
-        <Stat label="Expected" value={money(d.money.expectedPence, true)} note="still to invoice" />
-        <Stat label="Next four weeks" value={String(next.count)} note="weddings and meetings" />
-      </div>
-
-      <div class="grid gap-4 lg:grid-cols-2">
-        <Panel title="Needs attention" note={d.attention.length ? `${d.attention.length}` : "Nothing"}>
-          {d.attention.length === 0 ? <Empty message="Nothing needs you right now." /> : (
-            <ul class="divide-y divide-border" data-section="attention">
-              {d.attention.map((a) => (
-                <li>
-                  <a href={attentionLink(a)} class="flex flex-wrap justify-between gap-x-3 rounded-md px-1 py-2.5 text-sm hover:bg-muted/60">
-                    <span>{a.label}</span>
-                    <span class="text-muted-foreground">{attentionText(a)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel title="Coming up">
-          <a slot="action" href="/calendar" class="text-sm text-muted-foreground hover:text-foreground">Calendar →</a>
-          {next.entries.filter((e) => e.kind !== "off").length === 0 ? <Empty message="Nothing in the next four weeks." /> : (
-            <ul class="divide-y divide-border" data-section="coming-up">
-              {next.entries.filter((e) => e.kind !== "off").map((e) => (
-                <li>
-                  <a href={e.weddingId ? `/weddings/${e.weddingId}` : "/calendar"} class="flex gap-3 rounded-md px-1 py-2.5 hover:bg-muted/60">
-                    <span class="w-24 shrink-0 text-sm text-muted-foreground">{shortDate(e.date)}</span>
-                    <span class:list={["mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[e.kind]]}></span>
-                    <span class="text-sm">
-                      {e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "check_in_due" ? `Check-in due: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title}
-                      {e.tentative && <span class="text-muted-foreground"> · not booked</span>}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel title="Pipeline" class="lg:col-span-2">
-          <a slot="action" href="/weddings" class="text-sm text-muted-foreground hover:text-foreground">Weddings →</a>
-          <div class="grid grid-cols-2 gap-2 md:grid-cols-4" data-section="pipeline">
-            {d.pipeline.map((p) => (
-              <a href={`/weddings?filter=${p.stage}`} class="rounded-lg border border-border p-3 hover:bg-muted/60" data-stage={p.stage}>
-                <div class="text-sm text-muted-foreground">{STAGE_LABEL[p.stage]}</div>
-                <div class="font-display text-2xl num">{p.count}</div>
-                <div class="text-xs text-muted-foreground num">{money(p.valuePence, true)}</div>
-              </a>
-            ))}
+      <dl class="mb-8 grid grid-cols-2 border-t-2 border-forest border-b border-b-border py-3 lg:grid-cols-4" data-section="money">
+        {ledger.map((l, i) => (
+          <div class:list={["px-3 py-1 md:px-6", i % 2 === 1 && "border-l border-border", i >= 2 && "lg:border-l"]} data-stat={l.label}>
+            <dt class="text-sm text-muted-foreground">{l.label}</dt>
+            <dd class="font-display text-2xl font-semibold leading-tight num md:text-3xl">{l.value}</dd>
+            <dd class="text-xs text-accent-foreground">{l.note}</dd>
           </div>
-        </Panel>
+        ))}
+      </dl>
+
+      <div class:list={["grid gap-8", view === "folders" && "lg:grid-cols-[minmax(0,1fr)_18rem]"]}>
+        {view === "folders" ? (
+          <section aria-labelledby="weddings-heading">
+            <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="weddings-heading" class="font-display text-2xl font-semibold">Weddings</h2>
+              <span class="flex gap-4 text-sm"><a class="text-accent-foreground hover:underline" href="/weddings?filter=lost">Lost</a><a class="text-accent-foreground hover:underline" href="/enquiries?view=closed">Closed enquiries</a></span>
+            </div>
+            <div class="grid grid-cols-2 items-end gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-5" data-section="folders">
+              {folders.map((f) => <StudioFolder folder={f.folder} clients={f.clients} />)}
+            </div>
+            <p class="mt-5 text-sm text-muted-foreground">Open a folder to see who's in it. Drag a client onto another folder to move them.</p>
+          </section>
+        ) : (
+          <section aria-labelledby="weddings-heading" class="min-w-0">
+            <h2 id="weddings-heading" class="sr-only">Weddings</h2>
+            <div class="-mx-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:px-0">
+              <div class="grid min-w-[56rem] grid-cols-5 gap-3" data-section="trays">
+                {folders.map((f) => (
+                  <section aria-label={FOLDER_LABEL[f.folder]} class:list={["flex min-h-80 flex-col gap-2 rounded-xl p-2.5", FOLDER_FACE[f.folder]]} data-drop-folder={f.folder} data-folder={f.folder}>
+                    <a href={`/folders/${f.folder}`} class="flex items-baseline justify-between px-1 pb-1 hover:underline"><span class="font-display text-xl font-semibold">{FOLDER_LABEL[f.folder]}</span><span class="text-xs text-accent-foreground num" data-count>{f.clients.length}</span></a>
+                    <ul class="flex flex-col gap-2">{f.clients.map((c) => <ClientFolder client={c} folder={f.folder} compact />)}</ul>
+                  </section>
+                ))}
+              </div>
+            </div>
+            <p class="mt-3 text-sm text-muted-foreground">The same folders, side by side. Drag a client to another tray, or use its arrow.</p>
+          </section>
+        )}
+
+        <aside aria-labelledby="desk-heading" class="flex flex-col gap-3 self-start rounded-2xl bg-secondary p-5">
+          <h2 id="desk-heading" class="font-display text-2xl font-semibold">On the desk</h2>
+          {d.attention.length === 0 ? <p class="text-sm text-muted-foreground">Nothing needs you right now.</p> : (
+            <ul class="flex flex-col gap-2.5" data-section="attention">
+              {d.attention.map((a, i) => (
+                <li>
+                  <a href={attentionLink(a)} class:list={["block rounded-md border border-border px-3.5 py-2.5 shadow-[0_4px_10px_rgba(33,36,29,0.06)] transition hover:-translate-y-0.5 motion-reduce:transition-none", a.kind === "overdue" ? "bg-[#f6e3da]" : "bg-card", ["-rotate-[0.6deg]", "rotate-[0.5deg]", "-rotate-[0.3deg]", "rotate-[0.7deg]"][i % 4]]}>
+                    <span class="block text-sm font-medium">{a.label}</span>
+                    <span class="block text-xs text-muted-foreground">{attentionText(a)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 class="mt-3 font-display text-lg font-semibold">Coming up</h3>
+          {soon.length === 0 ? <p class="text-sm text-muted-foreground">Nothing in the next four weeks.</p> : (
+            <ul class="divide-y divide-border text-sm" data-section="coming-up">
+              {soon.map((e) => (
+                <li>
+                  <a href={e.weddingId ? `/weddings/${e.weddingId}` : "/calendar"} class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 py-2 hover:underline">
+                    <span class="text-muted-foreground">{shortDate(e.date)}</span>
+                    <span>{e.kind === "meeting" ? `${PURPOSE_LABEL[e.purpose!]}: ${e.title}` : e.kind === "check_in_due" ? `Check-in due: ${e.title}` : e.kind === "final_due" ? `Final balance due: ${e.title}` : e.title}{e.time && <span class="text-muted-foreground"> · {e.time}</span>}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          <a href="/calendar" class="text-sm text-accent-foreground hover:underline">The calendar</a>
+        </aside>
       </div>
+      <MoveForms />
     </>
   )}
 </AppLayout>

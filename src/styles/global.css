@@ -51,6 +51,18 @@
   --entry-wedding: #c08466;
   --entry-meeting: #8f7489;
   --entry-money: #c4a15a;
+  /* Folders on the Studio (ADR 0008): kraft, linen, blush, sage and stone, each a face and a
+     darker tab. Ink text clears 4.5:1 on every one. */
+  --folder-enquiries: #e6d6b4;
+  --folder-enquiries-tab: #d9c79f;
+  --folder-consultation: #dfe1cf;
+  --folder-consultation-tab: #cfd3bb;
+  --folder-proposal: #efd9cc;
+  --folder-proposal-tab: #e3c6b5;
+  --folder-booked: #c3caae;
+  --folder-booked-tab: #b1b997;
+  --folder-done: #e2ddd1;
+  --folder-done-tab: #d3cdbf;
 }
 
 @theme inline {
@@ -94,12 +106,22 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-folder-enquiries: var(--folder-enquiries);
+  --color-folder-enquiries-tab: var(--folder-enquiries-tab);
+  --color-folder-consultation: var(--folder-consultation);
+  --color-folder-consultation-tab: var(--folder-consultation-tab);
+  --color-folder-proposal: var(--folder-proposal);
+  --color-folder-proposal-tab: var(--folder-proposal-tab);
+  --color-folder-booked: var(--folder-booked);
+  --color-folder-booked-tab: var(--folder-booked-tab);
+  --color-folder-done: var(--folder-done);
+  --color-folder-done-tab: var(--folder-done-tab);
 }
 
 /* Moving between pages: the browser keeps the old page on screen until the new one is ready,
-   then cross-fades, instead of flashing a blank or half-styled page. The sidebar stays put. */
+   then cross-fades, instead of flashing a blank or half-styled page. The top bar stays put. */
 @view-transition { navigation: auto; }
-aside { view-transition-name: sidebar; }
+[data-topbar] { view-transition-name: topbar; }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
 }
@@ -180,6 +202,15 @@ aside { view-transition-name: sidebar; }
   :is(.rich-body, .rich-text) ul { @apply list-disc pl-5; }
   :is(.rich-body, .rich-text) ol { @apply list-decimal pl-5; }
   :is(.rich-body, .rich-text) a { @apply text-accent-foreground underline; }
+  /* While a Client's folder is dragged, the Folders it can go to are outlined, and the one under it is held. */
+  [data-drop-folder].is-drop-ok {
+    outline: 2px dashed var(--brand);
+    outline-offset: 4px;
+    border-radius: 14px;
+  }
+  [data-drop-folder].is-drop {
+    outline: 3px solid var(--forest);
+  }
   .num {
     @apply tabular-nums whitespace-nowrap;
     font-variant-numeric: lining-nums tabular-nums;

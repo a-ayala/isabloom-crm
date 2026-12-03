@@ -1,0 +1,31 @@
+---
+import type { Folder } from "@/core";
+import { FOLDERS } from "@/core";
+import { FOLDER_LABEL } from "@/lib/format";
+import { FOLDER_FACE } from "@/components/app/folder-tone";
+
+/** The Folders as a row of tabs along the top of an open Folder. A Client's folder can be dropped on any of them. */
+interface Props {
+  current: Folder;
+  counts: Record<Folder, number>;
+}
+const { current, counts } = Astro.props;
+---
+<nav aria-label="Folders" class="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
+  <ul class="flex min-w-max gap-1.5 border-b border-border">
+    {FOLDERS.map((f) => (
+      <li>
+        <a
+          href={`/folders/${f}`}
+          aria-current={f === current ? "page" : undefined}
+          data-drop-folder={f}
+          class:list={[
+            "flex h-11 items-center gap-2 rounded-t-[10px] px-4 text-sm",
+            FOLDER_FACE[f],
+            f === current ? "relative -mb-px font-semibold shadow-[0_1px_0_var(--background)]" : "opacity-80 hover:opacity-100",
+          ]}
+        >{FOLDER_LABEL[f]} <span class="num text-xs text-accent-foreground">{counts[f]}</span></a>
+      </li>
+    ))}
+  </ul>
+</nav>

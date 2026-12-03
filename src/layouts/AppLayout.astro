@@ -1,26 +1,25 @@
 ---
 import "@/styles/global.css";
-import { LayoutDashboard, Inbox, Heart, Users, ReceiptText, CalendarDays, Settings, Archive, Menu } from "lucide-react";
+import { Menu, Plus } from "lucide-react";
 
 interface Props {
   title: string;
+  /** Where the page sits, from the Studio down, such as Studio / Booked / Hart wedding. The last is this page. */
+  crumbs?: { href: string; label: string }[] | undefined;
 }
-const { title } = Astro.props;
+const { title, crumbs } = Astro.props;
+// No side menu (ADR 0008): the Studio is home, and the other rooms are a line of links in the top bar.
 const nav = [
-  { href: "/", label: "Dashboard", Icon: LayoutDashboard },
-  { href: "/enquiries", label: "Enquiries", Icon: Inbox },
-  { href: "/weddings", label: "Weddings", Icon: Heart },
-  { href: "/invoices", label: "Invoices", Icon: ReceiptText },
-  { href: "/calendar", label: "Calendar", Icon: CalendarDays },
-  { href: "/clients", label: "Clients", Icon: Users },
-  { href: "/settings", label: "Settings", Icon: Settings },
-  { href: "/archive", label: "Archive", Icon: Archive },
+  { href: "/", label: "Studio" },
+  { href: "/calendar", label: "Calendar" },
+  { href: "/invoices", label: "Invoices" },
+  { href: "/clients", label: "Clients" },
+  { href: "/archive", label: "Archive" },
+  { href: "/settings", label: "Settings" },
 ];
 const path = Astro.url.pathname;
-const active = (href: string) =>
-  href === "/" ? path === "/"
-  : href === "/weddings" ? path.startsWith("/weddings") || path.startsWith("/proposals/")
-  : path === href || path.startsWith(`${href}/`);
+const studio = path === "/" || path.startsWith("/folders/") || path.startsWith("/weddings") || path.startsWith("/enquiries") || path.startsWith("/proposals/");
+const active = (href: string) => (href === "/" ? studio : path === href || path.startsWith(`${href}/`));
 const notice = Astro.url.searchParams.get("notice");
 const error = Astro.url.searchParams.get("error");
 ---
@@ -43,42 +42,56 @@ const error = Astro.url.searchParams.get("error");
         Sign-in is off: anyone with this link can see and change everything. Use sample data only.
       </div>
     )}
-    <div class="md:flex min-h-screen">
-      <aside class="sticky top-0 z-30 border-b border-sidebar-border bg-sidebar text-sidebar-foreground md:border-b-0 md:border-r md:w-60 md:shrink-0 md:min-h-screen md:h-screen md:overflow-y-auto">
-        <div class="grid grid-cols-[2.75rem_1fr_2.75rem] items-center px-2 py-1.5 md:flex md:justify-center md:px-5 md:pt-7 md:pb-6">
-          <button type="button" class="inline-flex size-11 items-center justify-center rounded-lg hover:bg-sidebar-accent md:hidden" aria-label="Menu" aria-controls="main-nav" aria-expanded="false" data-menu-button>
-            <Menu className="size-5" aria-hidden="true" />
-          </button>
-          <a href="/" class="flex justify-center">
-            <img src="/brand/isabloom-logo.svg" alt="Isabloom" width="176" height="80" class="h-10 md:h-16 w-auto" />
-          </a>
-        </div>
-        <nav id="main-nav" aria-label="Main" class="hidden max-h-[calc(100dvh-3.5rem)] flex-col gap-1 overflow-y-auto px-3 pb-3 md:flex md:max-h-none" data-menu>
-          {nav.map(({ href, label, Icon }) => (
+    <header data-topbar class="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+      <div class="px-3 sm:px-4 md:px-10"><div class="mx-auto flex max-w-6xl items-center gap-3 py-2 md:gap-6">
+        <a href="/" class="shrink-0" aria-label="Isabloom Studio">
+          <img src="/brand/isabloom-logo.svg" alt="Isabloom" width="176" height="80" class="h-10 w-auto md:h-12" />
+        </a>
+        <nav id="main-nav" aria-label="Main" class="absolute inset-x-0 top-full hidden flex-col gap-1 border-b border-border bg-background p-3 md:static md:flex md:flex-row md:items-center md:gap-1 md:border-0 md:bg-transparent md:p-0" data-menu>
+          {nav.map(({ href, label }) => (
             <a
               href={href}
               aria-current={active(href) ? "page" : undefined}
               class:list={[
-                "flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                active(href)
-                  ? "bg-sidebar-accent text-sidebar-primary shadow-xs ring-1 ring-sidebar-border"
-                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                "flex min-h-11 items-center rounded-full px-3 text-sm transition-colors md:min-h-10",
+                active(href) ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
               ]}
-            >
-              <Icon className="size-4" aria-hidden="true" />
-              {label}
-            </a>
+            >{label}</a>
           ))}
         </nav>
-      </aside>
-      <main class="flex-1 min-w-0 px-3 py-5 sm:px-4 md:px-10 md:py-10">
-        <div class="mx-auto max-w-6xl">
-          {notice && <p role="status" class="mb-6 rounded-lg border border-brand/30 bg-secondary px-4 py-3 text-sm">{notice}</p>}
-          {error && <p role="alert" class="mb-6 rounded-lg border border-destructive/30 bg-accent px-4 py-3 text-sm text-destructive">{error}</p>}
-          <slot />
+        <div class="ml-auto flex items-center gap-2">
+          <details class="relative" data-new-menu>
+            <summary class="flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 pointer-coarse:h-11 [&::-webkit-details-marker]:hidden">
+              <Plus className="size-4" aria-hidden="true" />New
+            </summary>
+            <div class="absolute right-0 z-40 mt-2 w-72 rounded-xl border border-border bg-popover p-1.5 shadow-lg">
+              <a href="/enquiries#add-enquiry" class="block rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="block text-sm font-medium">An enquiry</span><span class="block text-xs text-muted-foreground">Someone asked about a wedding</span></a>
+              <a href="/weddings#add-wedding" class="block rounded-lg px-3 py-2.5 hover:bg-secondary"><span class="block text-sm font-medium">A wedding you already have</span><span class="block text-xs text-muted-foreground">Filed straight into its folder</span></a>
+            </div>
+          </details>
+          <button type="button" class="inline-flex size-11 items-center justify-center rounded-full hover:bg-secondary md:hidden" aria-label="Menu" aria-controls="main-nav" aria-expanded="false" data-menu-button>
+            <Menu className="size-5" aria-hidden="true" />
+          </button>
         </div>
-      </main>
-    </div>
+      </div></div>
+    </header>
+    <main class="px-3 py-5 sm:px-4 md:px-10 md:py-8">
+      <div class="mx-auto max-w-6xl">
+        {crumbs && crumbs.length > 0 && (
+          <nav aria-label="Where you are" class="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            {crumbs.map((c, i) => (
+              <>
+                {i > 0 && <span aria-hidden="true" class="text-brand">/</span>}
+                <a href={c.href} aria-current={i === crumbs.length - 1 ? "page" : undefined} class:list={["hover:text-foreground hover:underline", i === crumbs.length - 1 ? "font-medium text-foreground" : "text-muted-foreground"]}>{c.label}</a>
+              </>
+            ))}
+          </nav>
+        )}
+        {notice && <p role="status" class="mb-6 rounded-lg border border-brand/30 bg-secondary px-4 py-3 text-sm">{notice}</p>}
+        {error && <p role="alert" class="mb-6 rounded-lg border border-destructive/30 bg-accent px-4 py-3 text-sm text-destructive">{error}</p>}
+        <slot />
+      </div>
+    </main>
     <script is:inline>
       // Sections fold on a phone. Ones marked mobile-closed start folded there; any section
       // the Florist opens or folds stays that way for the visit, and a link to one opens it.
@@ -91,12 +104,21 @@ const error = Astro.url.searchParams.get("error");
           else if (phone && d.hasAttribute("data-mobile-closed")) d.open = false;
           d.addEventListener("toggle", () => sessionStorage.setItem(key(d), d.open ? "open" : "closed"));
         });
-        const target = location.hash && document.getElementById(location.hash.slice(1));
-        target?.querySelector("details[data-panel]")?.setAttribute("open", "");
+        // A link to a section or a fold-out (such as #add-meeting) opens it, on arrival or on the same page.
+        const reveal = () => {
+          const target = location.hash && document.getElementById(location.hash.slice(1));
+          if (!target) return;
+          target.querySelector("details[data-panel]")?.setAttribute("open", "");
+          target.closest("details")?.setAttribute("open", "");
+          if (target.tagName === "DETAILS") target.setAttribute("open", "");
+          document.querySelectorAll("details[data-new-document][open]").forEach((d) => d.removeAttribute("open"));
+        };
+        reveal();
+        addEventListener("hashchange", reveal);
       })();
     </script>
     <script>
-      // The menu opens under the logo on a phone.
+      // The menu opens under the top bar on a phone.
       const button = document.querySelector<HTMLElement>("[data-menu-button]")!;
       const menu = document.querySelector<HTMLElement>("[data-menu]")!;
       button.addEventListener("click", () => {
@@ -105,6 +127,10 @@ const error = Astro.url.searchParams.get("error");
         menu.classList.toggle("hidden", !open);
         menu.classList.toggle("flex", open);
       });
+      // The New menu closes when you click elsewhere or press Escape.
+      const newMenu = document.querySelector<HTMLDetailsElement>("[data-new-menu]");
+      document.addEventListener("click", (e) => { if (newMenu?.open && !newMenu.contains(e.target as Node)) newMenu.open = false; });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && newMenu?.open) newMenu.open = false; });
 
       // Notes and descriptions get the rich text editor, loaded only on pages that have them.
       if (document.querySelector("textarea[data-rich], template")) import("@/scripts/rich-text");

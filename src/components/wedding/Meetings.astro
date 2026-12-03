@@ -48,7 +48,7 @@ const { weddingId, meetings, next } = Astro.props;
       ))}
     </ul>
   )}
-  <details class="mt-3 rounded-lg bg-muted/60 p-3">
+  <details id="add-meeting" class="mt-3 rounded-lg bg-muted/60 p-3">
     <summary class="cursor-pointer text-sm font-medium">Add a meeting</summary>
     <form method="post" action={actions.meetings.add} class="mt-3 grid gap-3 @md:grid-cols-2">
       <input type="hidden" name="weddingId" value={weddingId} />

@@ -1,0 +1,18 @@
+---
+import { actions } from "astro:actions";
+
+/**
+ * The two forms a move posts, filled in by the folders script when a Client is dropped on a
+ * Folder or picked in a Move menu: a Wedding's Stage, or Converting an Enquiry.
+ */
+---
+<form method="post" action={actions.folders.move} hidden data-move-form="wedding">
+  <input type="hidden" name="weddingId" />
+  <input type="hidden" name="stage" />
+</form>
+<form method="post" action={actions.enquiries.convert} hidden data-move-form="enquiry">
+  <input type="hidden" name="enquiryId" />
+</form>
+<script>
+  import "@/scripts/folders";
+</script>

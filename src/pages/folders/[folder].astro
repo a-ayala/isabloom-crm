@@ -1,0 +1,49 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import Empty from "@/components/app/Empty.astro";
+import FolderTabs from "@/components/studio/FolderTabs.astro";
+import ClientFolder from "@/components/studio/ClientFolder.astro";
+import MoveForms from "@/components/studio/MoveForms.astro";
+import { buttonVariants } from "@/components/ui/button";
+import { FOLDERS, isFolder, studioFolders, type Folder } from "@/core";
+import { loadBook } from "@/app";
+import { store } from "@/lib/store";
+import { FOLDER_BLURB, FOLDER_LABEL } from "@/lib/format";
+
+const asked = Astro.params.folder ?? "";
+if (!isFolder(asked)) return Astro.redirect("/");
+const folder: Folder = asked;
+const book = await loadBook(store());
+// Which Client is filed where, and in what order, comes from the business logic (ADR 0008).
+const folders = studioFolders(book);
+const clients = folders.find((f) => f.folder === folder)!.clients;
+const counts = Object.fromEntries(FOLDERS.map((f) => [f, folders.find((x) => x.folder === f)!.clients.length])) as Record<Folder, number>;
+---
+<AppLayout title={FOLDER_LABEL[folder]} crumbs={[{ href: "/", label: "Studio" }, { href: `/folders/${folder}`, label: FOLDER_LABEL[folder] }]}>
+  <FolderTabs current={folder} counts={counts} />
+  <header class="mb-6 mt-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="font-display text-3xl font-medium md:text-5xl">{FOLDER_LABEL[folder]}</h1>
+      <p class="mt-1.5 max-w-prose text-muted-foreground">{FOLDER_BLURB[folder]}</p>
+    </div>
+    {folder === "enquiries"
+      ? <a class={buttonVariants()} href="/enquiries#add-enquiry">New enquiry</a>
+      : <a class={buttonVariants({ variant: "outline" })} href="/weddings#add-wedding">A wedding you already have</a>}
+  </header>
+  {clients.length === 0 ? (
+    <section class="rounded-xl border border-dashed border-border p-8"><Empty message="Nothing in this folder." /></section>
+  ) : (
+    <section aria-label={`In ${FOLDER_LABEL[folder]}`}>
+      <ul class="grid gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3" data-section="folder">
+        {clients.map((c) => <ClientFolder client={c} folder={folder} />)}
+      </ul>
+      <p class="mt-6 text-sm text-muted-foreground">Drag a folder onto a tab above to move it, or use its arrow. Nothing moves by itself.</p>
+    </section>
+  )}
+  <p class="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+    {folder === "enquiries"
+      ? <><a class="text-accent-foreground hover:underline" href="/enquiries?view=closed">Closed enquiries</a><a class="text-accent-foreground hover:underline" href="/enquiries?view=converted">Converted enquiries</a></>
+      : <a class="text-accent-foreground hover:underline" href="/weddings?filter=lost">Lost weddings</a>}
+  </p>
+  <MoveForms />
+</AppLayout>

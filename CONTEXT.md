@@ -14,6 +14,20 @@ _Avoid_: Admin, staff, user
 The couple a Wedding is for, held as one record: both names, one main email and phone, and an optional note on who is paying, such as a parent.
 _Avoid_: Customer, account, contact, lead
 
+## The Studio
+
+**Studio**:
+The CRM's home: the Folders of each line of work, what needs the Florist today, and the money.
+_Avoid_: Dashboard, home screen
+
+**Folder**:
+Where a Client is filed, named for how far the work has got. Weddings has five: Enquiries (open Enquiries), Consultations, Proposals, Booked and Done (one for each Stage). Moving a Client to another Folder sets the Stage, or Converts the Enquiry; Lost Weddings and Closed Enquiries leave the Folders. Each line of work has its own Folders (ADR 0008).
+_Avoid_: Column, lane, status
+
+**Document**:
+Something filed in a Client's folder: a note, a Meeting, the Proposal, an Invoice or the Day details. Each kind keeps its own rules; there is no generic Document record.
+_Avoid_: File, attachment, item
+
 ## Enquiries
 
 **Enquiry**:
