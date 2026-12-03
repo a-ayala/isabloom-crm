@@ -32,7 +32,7 @@ The CRM signs in to Canva as Aidan, and the template and the filled designs live
 
 ## Security
 
-- **Who can connect:** every Canva route sits behind Cloudflare Access like the rest of the CRM. With sign-in off (staging's open mode) Connect Canva is refused, so nobody with the link can swap in their own account.
+- **Who can connect:** every Canva route sits behind Cloudflare Access like the rest of the CRM. With sign-in off (staging's open mode, never live), anyone with the link can connect or disconnect Canva, as they can change everything else there; that's accepted for development.
 - **OAuth:** code flow with PKCE (S256, a 64-byte random verifier) and a 32-byte random state. Both are kept in HttpOnly, SameSite=Lax cookies on `/canva` for ten minutes and deleted on the way back. A callback whose state doesn't match is refused. Canva's error text is never shown or logged.
 - **Tokens at rest:** stored in the `settings` table (`canva_access_token`, `canva_refresh_token`, `canva_expires_at`), encrypted with AES-GCM under a key derived (HKDF) from `CANVA_CLIENT_SECRET`, so a database export holds nothing usable on its own. Rotating the client secret makes them unreadable, and Canva is connected again. They are never put on a page or logged.
 - **Renewal:** when under five minutes are left. Refresh tokens work once, so the new sign-in is saved before it is used. If two requests renew at once, the loser uses the winner's sign-in. A refused renewal asks to connect again.
