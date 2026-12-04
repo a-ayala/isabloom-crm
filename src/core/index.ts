@@ -53,6 +53,7 @@ export {
   INVOICE_KINDS,
   INVOICE_TYPES,
   invoicePayments,
+  invoicePdfName,
   invoiceType,
   paidBetween,
   paidPenceOf,

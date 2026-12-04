@@ -209,6 +209,9 @@ export const invoices = sqliteTable(
     depositPence: integer("deposit_pence"),
     depositDueOn: text("deposit_due_on"),
     depositPaidAt: text("deposit_paid_at"),
+    // The last PDF made of a Wedding invoice, kept in R2 (FILES) under pdfKey, and when.
+    pdfKey: text("pdf_key"),
+    pdfMadeAt: text("pdf_made_at"),
     status: text("status", { enum: ["draft", "sent", "paid", "void"] }).notNull().default("draft"),
     issuedOn: text("issued_on"),
     dueOn: text("due_on"),

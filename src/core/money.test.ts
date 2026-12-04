@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkInvoiceAmount, checkWeddingInvoice, expectedIncome, finalBalancePence, hasFinalBalance, invoicePayments, paidBetween, revenue, suggestInvoice, suggestInvoiceType, suggestWeddingInvoice, unbilled, weddingInvoiceFigures, type MoneyInvoice } from "./index";
+import { checkInvoiceAmount, checkWeddingInvoice, expectedIncome, finalBalancePence, hasFinalBalance, invoicePayments, invoicePdfName, paidBetween, revenue, suggestInvoice, suggestInvoiceType, suggestWeddingInvoice, unbilled, weddingInvoiceFigures, type MoneyInvoice } from "./index";
 
 const inv = (kind: MoneyInvoice["kind"], status: MoneyInvoice["status"], amountPence: number): MoneyInvoice => ({ kind, status, amountPence });
 
@@ -133,5 +133,12 @@ describe("wedding invoices in the money", () => {
     expect(() => checkWeddingInvoice(400000, null)).toThrow("The deposit must be more than zero.");
     expect(() => checkWeddingInvoice(400000, 400001)).toThrow("The deposit can't be more than the total.");
     expect(() => checkWeddingInvoice(null, 100)).toThrow("The amount must be more than zero.");
+  });
+});
+
+describe("a wedding invoice's PDF", () => {
+  it("is named by the couple and the invoice number, without characters a file name can't hold", () => {
+    expect(invoicePdfName("Priya Nair & Tom Ellis", "INV-1005")).toBe("Priya Nair & Tom Ellis invoice INV-1005.pdf");
+    expect(invoicePdfName("Ana / Bo", "INV-1001")).toBe("Ana  Bo invoice INV-1001.pdf");
   });
 });

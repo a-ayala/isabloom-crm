@@ -35,6 +35,13 @@ Feature: Invoices carry the money for each couple
     And the couple's "Paid" is "£4,000.00"
     And the suggested invoice is a "Extra" with no amount filled in
 
+  Scenario: A wedding invoice's PDF is made from its print page and kept with it
+    When I create a draft wedding invoice for "4000" with a deposit of "1000" due "2030-01-31" and the balance due "2030-05-15"
+    And I make the invoice PDF
+    Then the invoice has one PDF named "Ada & Ben invoice INV-1001.pdf"
+    When I make the invoice PDF
+    Then the invoice has one PDF named "Ada & Ben invoice INV-1001.pdf"
+
   Scenario: A wedding invoice whose deposit is late is overdue
     When I create a draft wedding invoice for "4000" with a deposit of "1000" due "2020-01-31" and the balance due "2030-05-15"
     And I mark the invoice "marked sent"

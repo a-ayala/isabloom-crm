@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { loadBinder, loadBook } from "@/app";
 import { invoiceActions, invoiceDueOn, invoiceState, invoiceType, weddingInvoiceFigures } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
-import { INVOICE_KIND_LABEL, INVOICE_STATE_LABEL, longDate, money, today } from "@/lib/format";
+import { dateTime, INVOICE_KIND_LABEL, INVOICE_STATE_LABEL, longDate, money, today } from "@/lib/format";
+import { pdfMaker } from "@/lib/pdf";
 import { payments } from "@/lib/payments";
 import { store } from "@/lib/store";
 
@@ -25,6 +26,7 @@ const can = invoiceActions(i);
 const wedding = invoiceType(i.kind) === "wedding";
 const figures = wedding ? weddingInvoiceFigures(i) : null;
 const standIn = payments().standIn && !wedding;
+const pdfStandIn = pdfMaker().standIn;
 // Before the Deposit is in, marking a Wedding invoice paid pays the whole of it.
 const paidWord = !wedding ? "Paid" : can.includes("deposit_paid") ? "Paid in full" : "Balance paid";
 const binder = await loadBinder(store(), w.id);
@@ -86,7 +88,16 @@ const stamp: Record<typeof state, string> = {
       </form>
     )}
     {wedding && (
-      <a slot="after" href={`/invoices/${id}/print`} class="text-sm text-muted-foreground underline hover:text-foreground">Print or save as PDF</a>
+      <form slot="after" method="post" action={actions.invoices.makePdf} data-pdf>
+        <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
+        <Button type="submit" variant="outline" title={pdfStandIn ? "Here in development the PDF is a one-page stand-in." : undefined}>{i.pdfKey ? "Make PDF again" : "Make PDF"}</Button>
+      </form>
+    )}
+    {wedding && i.pdfKey && i.pdfMadeAt && (
+      <a slot="after" href={`/invoices/${id}/pdf`} target="_blank" class="text-sm text-accent-foreground underline hover:text-foreground" title={`Made ${dateTime(i.pdfMadeAt)}`} data-pdf-link>Invoice PDF ↓</a>
+    )}
+    {wedding && (
+      <a slot="after" href={`/invoices/${id}/print`} class="text-sm text-muted-foreground underline hover:text-foreground">Print page</a>
     )}
     {can.includes("deposit_paid") && (
       <details slot="after" class="relative">

@@ -110,6 +110,21 @@ Then("the invoice's {string} is marked paid", async ({ page }, part: string) => 
 
 Then("the printed invoice shows {string} due now", async ({ page, world }, amount: string) => {
   await openEntry(page, world, "Invoice");
-  await page.getByRole("link", { name: "Print or save as PDF" }).click();
+  await page.getByRole("link", { name: "Print page" }).click();
   await expect(page.locator("[data-due-now]")).toHaveText(amount);
+});
+
+When("I make the invoice PDF", async ({ page, world }) => {
+  await openEntry(page, world, "Invoice");
+  await submit(page, page.getByRole("button", { name: /^Make PDF/ }));
+});
+
+Then("the invoice has one PDF named {string}", async ({ page }, name: string) => {
+  const link = page.locator("[data-pdf-link]");
+  await expect(link).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Make PDF again" })).toBeVisible();
+  const response = await page.request.get((await link.getAttribute("href"))!);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+  expect(response.headers()["content-disposition"]).toContain(name);
+  expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
 });

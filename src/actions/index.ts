@@ -12,6 +12,7 @@ import {
   archiveCouple,
   createCouple,
   createInvoice,
+  makeInvoicePdf,
   createProposal,
   deleteNote,
   deleteTimeOff,
@@ -40,6 +41,8 @@ import { choice, date, id, optional, optionalDate, pounds, posted, required, ric
 import { gallery } from "./gallery";
 import { proposals } from "./proposals";
 import { formAction, rawFormAction, readFields } from "./run";
+import { files } from "@/lib/files";
+import { pdfMaker } from "@/lib/pdf";
 
 /** One of a fixed list, or blank for none. */
 const optionalChoice = <const T extends string>(options: readonly T[], message: string) =>
@@ -180,6 +183,15 @@ export const server = {
     pay: formAction(z.object({ coupleId: optional(), invoiceId: id(), paidOn: optionalDate() }), async (v) => {
       await recordPayment(store(), v.invoiceId, v.paidOn ?? today(), v.coupleId ?? undefined);
       return { notice: "Invoice marked paid." };
+    }),
+    /** A Wedding invoice's PDF, made from its print page and kept with it. */
+    makePdf: rawFormAction(async (f, context) => {
+      const { invoiceId, coupleId } = readFields(z.object({ coupleId: optional(), invoiceId: id() }), f);
+      const url = new URL(`/invoices/${invoiceId}/print`, context.url).toString();
+      // Cloudflare Access's sign-in cookie; there is none in development or staging's open mode.
+      const access = context.cookies.get("CF_Authorization")?.value;
+      await makeInvoicePdf(store(), files(), pdfMaker(), invoiceId, { url, signIn: access ? [{ name: "CF_Authorization", value: access }] : [] }, new Date().toISOString(), coupleId ?? undefined);
+      return { notice: "PDF made and kept with the invoice." };
     }),
     /** A Wedding invoice's Deposit, paid on a day. */
     payDeposit: formAction(z.object({ coupleId: optional(), invoiceId: id(), paidOn: optionalDate() }), async (v) => {

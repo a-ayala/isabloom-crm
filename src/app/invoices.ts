@@ -11,6 +11,8 @@ import {
 import { findCouple, one } from "./find";
 import { newEntry, touched } from "./entries";
 import type { Payments } from "./payments";
+import type { PdfMaker } from "./pdf";
+import type { Files } from "./photos";
 import { newId, StoreClash, type Store } from "./store";
 
 export type InvoiceValues =
@@ -83,4 +85,34 @@ export async function voidInvoice(store: Store, id: string, on: IsoDate, coupleI
   const inv = await findInvoice(store, id, coupleId);
   if (inv.status === "void") refuse("That invoice is already void.");
   await store.commit([touched(id), { update: "invoices", where: { id }, set: changeInvoiceStatus(inv, "void", on) }]);
+}
+
+/**
+ * Make a Wedding invoice's PDF from its print page, keep it in R2 and attach it to the invoice,
+ * replacing the last one. If the browser can't make it, the last one stays. `page` is the print
+ * page's address and the Florist's sign-in, which the browser needs to open it.
+ */
+export async function makeInvoicePdf(
+  store: Store,
+  files: Files,
+  maker: PdfMaker,
+  id: string,
+  page: { url: string; signIn: readonly { name: string; value: string }[] },
+  now: string,
+  coupleId?: string,
+) {
+  const inv = await findInvoice(store, id, coupleId);
+  if (invoiceType(inv.kind) !== "wedding") refuse("Only a wedding invoice is made into a PDF here. Stripe makes its own.");
+  let pdf: ArrayBuffer;
+  try {
+    pdf = await maker.pdf(page.url, page.signIn);
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e);
+    return refuse("The PDF couldn't be made just now. Nothing has changed; try again in a minute.");
+  }
+  const key = `invoices/${id}/${now.replace(/[^0-9]/g, "")}.pdf`;
+  await files.put(key, pdf, "application/pdf");
+  await store.commit([touched(id), { update: "invoices", where: { id }, set: { pdfKey: key, pdfMadeAt: now } }]);
+  if (inv.pdfKey && inv.pdfKey !== key) await files.delete(inv.pdfKey);
+  return { key };
 }
