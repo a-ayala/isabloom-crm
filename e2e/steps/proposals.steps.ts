@@ -46,6 +46,15 @@ When("I add a section {string} with options:", async ({ page }, title: string, t
   }
 });
 
+When("I add a section {string} priced per unit at {int} for {string} each", async ({ page }, title: string, quantity: number, each: string) => {
+  const section = await blankSection(page);
+  await section.locator('input[name$="_title"]').fill(title);
+  const row = section.locator("[data-option]").first();
+  await row.getByLabel("Priced").selectOption("unit");
+  await row.getByLabel("Quantity").fill(String(quantity));
+  await row.getByLabel("Price each (£)").fill(each);
+});
+
 When("I add a section {string} described as {string}", async ({ page }, title: string, description: string) => {
   const section = await blankSection(page);
   await section.locator('input[name$="_title"]').fill(title);
@@ -180,4 +189,34 @@ When("I take {string} out of the palette", async ({ page }, colour: string) => {
 
 Then("the proposal in their binder shows {int} palette colour(s)", async ({ page }, count: number) => {
   await expect(page.locator("[data-palette-swatches] > span")).toHaveCount(count);
+});
+
+When("I say the proposal is made in Canva at {string} for {string}", async ({ page }, url: string, price: string) => {
+  await page.getByText("In Canva", { exact: true }).click();
+  await page.getByLabel("Design link").fill(url);
+  await page.getByLabel("Canva price").fill(price);
+});
+
+When("I say the proposal is made here in the editor", async ({ page }) => {
+  await page.getByText("Here, in the editor", { exact: true }).click();
+});
+
+Then("the canva proposal is saved", async ({ page }) => {
+  await expect(page.locator("#canva-save-state")).toHaveText(SAVED, { timeout: 10_000 });
+});
+
+Then("the proposal links to its Canva design", async ({ page }) => {
+  await expect(page.locator("[data-canva-link]")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Totals" })).toBeHidden();
+});
+
+When("I open the Proposals page", async ({ page }) => {
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Proposals" }).click();
+  await page.waitForURL("**/proposals");
+});
+
+Then("it lists {string} at {string} with {string}", async ({ page }, names: string, value: string, pdf: string) => {
+  const row = page.locator(`[data-proposal="${names}"]`);
+  await expect(row).toContainText(value);
+  await expect(row).toContainText(pdf);
 });

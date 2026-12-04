@@ -37,6 +37,7 @@ export const TABLES = [
   "settings",
   "timeOff",
   "photos",
+  "photoAlbums",
 ] as const;
 export type TableName = (typeof TABLES)[number];
 

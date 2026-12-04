@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPhotoFile, galleryTags, inGallery, photoName, readTags } from "./index";
+import { checkPhotoFile, galleryAlbums, galleryPhotos, galleryTags, inGallery, photoName, readAlbumName, readTags } from "./index";
 
 describe("photos in the gallery", () => {
   it("are named from their file until she renames them", () => {
@@ -39,5 +39,42 @@ describe("photos in the gallery", () => {
     expect([peony, arch].filter((p) => inGallery(p, { search: "MEADOW" }))).toEqual([arch]);
     expect([peony, arch].filter((p) => inGallery(p, { search: "ceremony" }))).toEqual([arch]);
     expect([peony, arch].filter((p) => inGallery(p, {}))).toEqual([peony, arch]);
+  });
+});
+
+describe("albums in the gallery", () => {
+  it("are named once each, tidied, whatever the case", () => {
+    expect(readAlbumName("  Bridal   bouquets ", [{ name: "Flowers" }])).toBe("Bridal bouquets");
+    expect(() => readAlbumName("flowers", [{ name: "Flowers" }])).toThrow('There\'s already an album called "flowers".');
+    expect(() => readAlbumName("  ", [])).toThrow("Give the album a name.");
+    expect(() => readAlbumName("x".repeat(41), [])).toThrow("under 40 letters");
+  });
+
+  it("are listed A to Z with how many photos each holds and the newest as the cover", () => {
+    const albums = [{ id: "c", name: "Ceremonies" }, { id: "b", name: "Buttonholes" }];
+    const photos = [
+      { id: "p1", albumId: "c", createdAt: "2026-01-01" },
+      { id: "p2", albumId: "c", createdAt: "2026-02-01" },
+      { id: "p3", albumId: null, createdAt: "2026-03-01" },
+    ];
+    expect(galleryAlbums(albums, photos)).toEqual([
+      { id: "b", name: "Buttonholes", count: 0, coverId: null },
+      { id: "c", name: "Ceremonies", count: 2, coverId: "p2" },
+    ]);
+  });
+});
+
+describe("what a gallery page shows", () => {
+  const photos = [
+    { name: "Arch", tags: ["ceremony"], albumId: "c" },
+    { name: "Peony", tags: ["bouquet"], albumId: null },
+  ];
+  it("shows the photos in no album at the top, and an album's own inside it", () => {
+    expect(galleryPhotos(photos, { albumId: null })).toEqual({ photos: [photos[1]], finding: false });
+    expect(galleryPhotos(photos, { albumId: "c" }).photos).toEqual([photos[0]]);
+  });
+  it("finds by tag or words in every album", () => {
+    expect(galleryPhotos(photos, { albumId: null, tag: "ceremony" })).toEqual({ photos: [photos[0]], finding: true });
+    expect(galleryPhotos(photos, { albumId: "c", search: "peo" }).photos).toEqual([photos[1]]);
   });
 });

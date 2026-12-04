@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { CustomDetail, Folder, LostReason, MeetingFormat, MeetingPurpose, EntryKind, ProposalFee, ProposalSection, Source } from "@/core";
+import type { CustomDetail, Folder, LostReason, MeetingFormat, MeetingPurpose, EntryKind, ProposalFee, ProposalMadeIn, ProposalSection, Source } from "@/core";
 import { integer, sqliteTable, text, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Money is stored as whole pence. Dates are ISO strings: YYYY-MM-DD for calendar dates,
@@ -160,7 +160,10 @@ export const proposals = sqliteTable(
     coupleId: text("couple_id")
       .notNull()
       .references(() => couples.id, { onDelete: "cascade" }),
+    // Built in the editor, or made by hand in Canva: then only its link and price are kept (ADR 0012).
+    madeIn: text("made_in").$type<ProposalMadeIn>().notNull().default("editor"),
     canvaUrl: text("canva_url"),
+    canvaPricePence: integer("canva_price_pence"),
     // Headline, taken from the Couple when the Proposal is started.
     names: text("names"),
     date: text("date"),
@@ -177,6 +180,9 @@ export const proposals = sqliteTable(
     // Gallery Photos for the vision page, in order.
     stylePhotos: text("style_photos", { mode: "json" }).$type<string[]>().notNull().default([]),
     flowerPhotos: text("flower_photos", { mode: "json" }).$type<string[]>().notNull().default([]),
+    // The last PDF made of the Proposal pages, kept in R2 (FILES) under pdfKey, and when.
+    pdfKey: text("pdf_key"),
+    pdfMadeAt: text("pdf_made_at"),
     depositPercent: integer("deposit_percent").notNull().default(10),
     createdAt: createdAt(),
   },
@@ -229,10 +235,22 @@ export const timeOff = sqliteTable("time_off", {
   createdAt: createdAt(),
 });
 
-// A Photo in the Florist's Gallery. The file itself is in R2 (the PHOTOS bucket) under `key`.
+// A Photo in the Florist's Gallery. The file itself is in R2 (the FILES bucket) under `key`.
+// A named set of Photos in the Gallery (Flowers, Ceremonies…). A Photo is in one Album or none.
+export const photoAlbums = sqliteTable(
+  "photo_albums",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("photo_albums_name_idx").on(t.name)],
+);
+
 export const photos = sqliteTable("photos", {
   id: id(),
   name: text("name").notNull(),
+  albumId: text("album_id"),
   tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
   key: text("key").notNull(),
   contentType: text("content_type").notNull(),

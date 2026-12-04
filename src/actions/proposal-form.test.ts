@@ -52,6 +52,13 @@ describe("proposal editor form", () => {
     expect(() => readProposalForm(f)).toThrow("Buttonholes can have up to 4 photos.");
   });
 
+  it("reads an option priced per unit as its quantity and the price each", () => {
+    const f = form({ s0_title: "Buttonholes", s0_desc: "", s0_o0_price: "9", s0_o0_desc: "", s0_o0_per: "unit", s0_o0_qty: "10" });
+    expect(readProposalForm(f).sections[0]!.options).toEqual([{ description: "", pricePence: 900, quantity: 10 }]);
+    const missing = form({ s0_title: "Buttonholes", s0_desc: "", s0_o0_price: "9", s0_o0_desc: "", s0_o0_per: "unit", s0_o0_qty: "" });
+    expect(() => readProposalForm(missing)).toThrow("Give Buttonholes a quantity, such as 10.");
+  });
+
   it("says which posted section each saved one came from, so the page can show its price in the right place", () => {
     const f = form({
       s0_title: "Old idea", s0_desc: "x", s0_remove: "1",

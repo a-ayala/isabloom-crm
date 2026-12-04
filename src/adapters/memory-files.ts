@@ -1,7 +1,7 @@
-import type { PhotoFiles } from "@/app/photos";
+import type { Files } from "@/app/photos";
 
 /** The Gallery's files in memory, for testing the use cases in Vitest. `keys()` says what is kept. */
-export function memoryPhotos(): PhotoFiles & { keys(): string[] } {
+export function memoryFiles(): Files & { keys(): string[] } {
   const kept = new Map<string, { body: ArrayBuffer; contentType: string }>();
   return {
     async put(key, body, contentType) {

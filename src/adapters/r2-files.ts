@@ -1,7 +1,7 @@
-import type { PhotoFiles } from "@/app/photos";
+import type { Files } from "@/app/photos";
 
-/** The Gallery's files in an R2 bucket (the PHOTOS binding). */
-export function r2Photos(bucket: R2Bucket): PhotoFiles {
+/** The CRM's files (Gallery photos, PDFs it makes) in an R2 bucket: the FILES binding. */
+export function r2Files(bucket: R2Bucket): Files {
   return {
     async put(key, body, contentType) {
       await bucket.put(key, body, { httpMetadata: { contentType } });

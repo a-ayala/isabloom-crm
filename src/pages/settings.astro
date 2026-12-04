@@ -9,25 +9,15 @@ import { store } from "@/lib/store";
 import { longDate } from "@/lib/format";
 import { insightsSummary } from "@/insights/gather";
 import { sampleDataHere } from "@/lib/environment";
-import { CANVA_OUTCOMES, canvaConfig } from "@/lib/canva";
-import { canvaConnected as hasCanvaSignIn } from "@/app";
 
 // Live never offers sample data or "Delete everything"; staging and local development do.
 const sampleData = sampleDataHere();
 
 const s = await getSettings(store());
-const canvaSetUp = !!canvaConfig();
-// How a Canva connect just ended: a fixed outcome, worded here (see src/pages/canva/callback.ts).
-const canvaParam = Astro.url.searchParams.get("canva");
-const canvaOutcome: { notice?: string; error?: string } | null = canvaParam && canvaParam in CANVA_OUTCOMES ? CANVA_OUTCOMES[canvaParam as keyof typeof CANVA_OUTCOMES] : null;
-const canvaTemplate = !!canvaConfig()?.brandTemplateId;
-const canvaConnected = canvaSetUp && (await hasCanvaSignIn(store()));
 const insights = await insightsSummary();
 ---
 <AppLayout title="Settings">
   <PageHeader title="Settings" subtitle={sampleData ? "Business details, connections, insights and sample data." : "Business details, connections and insights."} />
-  {canvaOutcome?.notice && <p role="status" class="mb-6 rounded-lg border border-brand/30 bg-secondary px-4 py-3 text-sm">{canvaOutcome.notice}</p>}
-  {canvaOutcome?.error && <p role="alert" class="mb-6 rounded-lg border border-destructive/30 bg-accent px-4 py-3 text-sm text-destructive">{canvaOutcome.error}</p>}
   <div class="grid gap-4 lg:grid-cols-2">
     <Panel title="Business details">
       <form method="post" action={actions.settings.save} class="space-y-4">
@@ -52,7 +42,6 @@ const insights = await insightsSummary();
       <Panel title="Connections" mobileClosed>
         <ul class="divide-y divide-border text-sm">
           <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Stripe</span><br /><span class="text-muted-foreground">Invoices and card payments</span></span><span class="text-muted-foreground">Not connected yet</span></li>
-          <li class="flex items-center justify-between py-2.5"><span><span class="font-medium">Canva</span><br /><span class="text-muted-foreground">Fills your proposal template</span></span>{canvaConnected ? <span class="text-right"><span class="text-muted-foreground">{canvaTemplate ? "Connected" : "Connected, waiting on the template"}</span><br /><a href="/canva/connect" class="text-xs underline">Connect again</a> · <form method="post" action={actions.settings.disconnectCanva} class="inline"><button type="submit" class="text-xs underline">Disconnect</button></form></span> : canvaSetUp ? <a href="/canva/connect" class="font-medium text-accent-foreground hover:underline">Connect Canva</a> : <span class="text-muted-foreground">Not set up on this site</span>}</li>
         </ul>
       </Panel>
 

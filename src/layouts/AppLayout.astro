@@ -13,13 +13,14 @@ const { title, crumbs } = Astro.props;
 const nav = [
   { href: "/", label: "Studio" },
   { href: "/calendar", label: "Calendar" },
-  { href: "/gallery", label: "Gallery" },
+  { href: "/proposals", label: "Proposals" },
   { href: "/invoices", label: "Invoices" },
+  { href: "/gallery", label: "Gallery" },
   { href: "/archive", label: "Archive" },
   { href: "/settings", label: "Settings" },
 ];
 const path = Astro.url.pathname;
-const studio = path === "/" || path.startsWith("/folders/") || path.startsWith("/couples") || path.startsWith("/notes/") || path.startsWith("/proposals/") || path === "/new";
+const studio = path === "/" || path.startsWith("/folders/") || path.startsWith("/couples") || path.startsWith("/notes/") || path === "/new";
 const active = (href: string) => (href === "/" ? studio : path === href || path.startsWith(`${href}/`));
 const { notice, error } = banners(Astro.url, Astro.request.headers.get("referer"));
 ---

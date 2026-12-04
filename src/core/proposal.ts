@@ -1,10 +1,27 @@
 import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
 
-/** One price within a Proposal section, with an optional description, such as "£100, a small bouquet". */
+/**
+ * One price within a Proposal section, with an optional description, such as "£100, a small
+ * bouquet". Priced as one price for the option, or, with a quantity, at a price each: 10
+ * buttonholes at £9 each.
+ */
 export interface ProposalOption {
+  /** The option's price, or with a quantity, the price of each. */
   pricePence: number;
   description: string;
+  /** How many, when it is priced per unit. */
+  quantity?: number;
+}
+
+/** What an option costs: its price, or its quantity at its price each. */
+export const optionPrice = (o: ProposalOption): number => o.pricePence * (o.quantity ?? 1);
+
+/** A per-unit option's quantity as typed: a whole number from 1. */
+export function readQuantity(raw: string, what: string): number {
+  const v = raw.trim();
+  if (!/^\d+$/.test(v) || Number(v) < 1) refuse(`Give ${what} a quantity, such as 10.`);
+  return Number(v);
 }
 
 /**
@@ -43,9 +60,9 @@ export const DEFAULT_DEPOSIT_PERCENT = 10;
 /** The price a section adds: its only option, its chosen option, or nothing yet. */
 export function sectionPrice(section: ProposalSection): number | null {
   if (section.options.length === 0) return 0;
-  if (section.options.length === 1) return section.options[0]!.pricePence;
+  if (section.options.length === 1) return optionPrice(section.options[0]!);
   const chosen = section.chosen == null ? undefined : section.options[section.chosen];
-  return chosen ? chosen.pricePence : null;
+  return chosen ? optionPrice(chosen) : null;
 }
 
 /** Totals for the bottom of a Proposal: sections, fees, total and the suggested Deposit. */
@@ -76,12 +93,34 @@ export function readDepositPercent(raw: string): number {
 }
 
 /**
- * A Couple's Value: its Proposal total as it stands today, or null before there is a
- * Proposal. Never typed, and never locked (ADR 0007). Sections still waiting for a choice
- * are left out until one is chosen.
+ * How a Proposal is made: built in the CRM's editor and laid out as the Proposal pages, or made by
+ * hand in Canva, when the CRM keeps only its link and the price she types (ADR 0012).
  */
-export function coupleValue(p: Parameters<typeof proposalTotals>[0] | null | undefined): number | null {
-  return p ? proposalTotals(p).totalPence : null;
+export const PROPOSAL_MADE_IN = ["editor", "canva"] as const;
+export type ProposalMadeIn = (typeof PROPOSAL_MADE_IN)[number];
+
+/** The way a Proposal is made, as posted: anything but "canva" is the editor. */
+export const readMadeIn = (raw: string): ProposalMadeIn => (raw === "canva" ? "canva" : "editor");
+
+/** A Canva design's link as she pastes it: blank is none, anything else must be a canva.com link. */
+export function readCanvaLink(raw: string): string | null {
+  const url = raw.trim();
+  if (!url) return null;
+  if (!/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(url)) refuse("The design link should be a canva.com link.");
+  return url;
+}
+
+/**
+ * A Couple's Value: its Proposal total as it stands today, or null before there is a
+ * Proposal. A Proposal made in Canva is worth the price she typed for it, or nothing yet.
+ * Never locked (ADR 0007). Sections still waiting for a choice are left out until one is chosen.
+ */
+export function coupleValue(
+  p: (Parameters<typeof proposalTotals>[0] & { madeIn?: ProposalMadeIn; canvaPricePence?: number | null }) | null | undefined,
+): number | null {
+  if (!p) return null;
+  if (p.madeIn === "canva") return p.canvaPricePence ?? null;
+  return proposalTotals(p).totalPence;
 }
 
 /** Most colours a Proposal's palette holds: enough for a florist's palette, few enough to read at a glance. */

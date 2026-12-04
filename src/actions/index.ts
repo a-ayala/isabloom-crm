@@ -5,7 +5,6 @@
  */
 import { z } from "astro/zod";
 import {
-  disconnectCanva,
   addLink,
   addMeeting,
   addNote,
@@ -36,7 +35,6 @@ import { sampleDataHere } from "@/lib/environment";
 import { FOLDER_LABEL, INVOICE_KIND_LABEL, today } from "@/lib/format";
 import { payments } from "@/lib/payments";
 import { clearAll, loadSampleData } from "@/lib/seed";
-import { canva, canvaConfig } from "@/lib/canva";
 import { store } from "@/lib/store";
 import { choice, date, id, optional, optionalDate, pounds, posted, required, richText, text } from "./fields";
 import { gallery } from "./gallery";
@@ -216,12 +214,6 @@ export const server = {
     save: formAction(z.object({ business_name: text(), invoice_email: text(), vat_number: text(), deposit_note: text(), payment_details: text() }), async (v) => {
       await saveSettings(store(), v);
       return { notice: "Settings saved." };
-    }),
-    /** Disconnect Canva: its access is withdrawn at Canva and the sign-in is forgotten. */
-    disconnectCanva: formAction(z.object({}), async () => {
-      const config = canvaConfig() ?? refuse("Canva isn't set up on this site.");
-      await disconnectCanva(store(), canva(config));
-      return { notice: "Canva is disconnected." };
     }),
     gatherInsights: formAction(z.object({}), async () => {
       const { snapshots } = await gatherInsights(today());

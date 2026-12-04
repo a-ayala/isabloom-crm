@@ -3,7 +3,7 @@
  * It reads the shapes the core publishes and owns nothing else in the book. Turning these
  * facts into an Insight the Florist reads comes later; until then they are stored as JSON.
  */
-import { isBooked, proposalTotals, revenue, sectionPrice, type IsoDate, type MoneyInvoice, type ProposalFee, type ProposalSection, type Folder } from "../core";
+import { coupleValue, isBooked, proposalTotals, revenue, sectionPrice, type IsoDate, type MoneyInvoice, type ProposalFee, type ProposalSection, type Folder } from "../core";
 
 /** Bump when the shape of BookedCoupleFacts changes, so old snapshots can still be read. */
 export const FACTS_VERSION = 4;
@@ -25,6 +25,8 @@ export interface CoupleInput {
     sections: readonly ProposalSection[];
     fees: readonly ProposalFee[];
     depositPercent: number;
+    madeIn?: "editor" | "canva";
+    canvaPricePence?: number | null;
   } | null;
 }
 
@@ -89,7 +91,7 @@ export function takesSnapshot(w: CoupleInput["couple"], today: IsoDate, alreadyS
 export function bookedCoupleFacts({ couple: w, invoices, proposal }: CoupleInput): BookedCoupleFacts {
   const sections = proposal?.sections ?? [];
   const totals = proposal ? proposalTotals({ sections, fees: proposal.fees, depositPercent: proposal.depositPercent }) : null;
-  const valuePence = totals?.totalPence ?? null;
+  const valuePence = coupleValue(proposal);
   const money = revenue(invoices);
   // Each Deposit paid: a Stripe Deposit, or a Wedding invoice's Deposit, on the day it was paid.
   const paidDeposits = invoices.flatMap((i) => {

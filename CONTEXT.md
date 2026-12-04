@@ -108,12 +108,16 @@ _Avoid_: Deleted, hidden
 ## Proposals
 
 **Proposal**:
-The one Entry per Couple that describes the flowers and the price. It is living: revised through the Meetings, roughly settled when the Deposit is paid, and still open to change (a new venue, more buttonholes) until the Final balance is paid. It is never locked or versioned. What she sends is its Proposal pages (or, for now, the Canva copy).
+The one Entry per Couple that describes the flowers and the price. It is living: revised through the Meetings, roughly settled when the Deposit is paid, and still open to change (a new venue, more buttonholes) until the Final balance is paid. It is never locked or versioned. Each is made one of two ways: here in the editor, when what she sends is its Proposal pages, or by hand in Canva, when the CRM keeps only the design's link and its price (ADR 0012).
 _Avoid_: Quote, estimate
 
-**Canva copy**:
-The Proposal as the Florist sends it: her own design in Canva, filled from the Proposal and finished by her. Its link is kept on the Proposal. The CRM's Proposal stays the record; the Canva copy is never read back.
-_Avoid_: Proposal PDF, export, template (for the filled design)
+**Made in Canva**:
+A Proposal she designs by hand in Canva instead of in the editor. The CRM keeps its link and the price she types, which is the Couple's Value; it has no Sections, pages or PDF of its own.
+_Avoid_: Canva copy, import, external proposal
+
+**Proposal PDF**:
+The Proposal pages printed to one PDF by Generate and kept with the Proposal for her to download and send. A Proposal keeps one; generating again replaces it.
+_Avoid_: Export, attachment
 
 **Proposal pages**:
 The Proposal as the Florist sends it, laid out by the CRM in the design of her Canva template: a cover, the vision page (Style, Palette, Flowers), the Sections grouped by Part, and the summary, on A4 landscape sheets. Pages are added and dropped to fit what the Proposal holds. Printed or saved as a PDF.
@@ -144,7 +148,7 @@ A charge on a Proposal outside the Sections, such as travel or set-up and breakd
 _Avoid_: Extra, surcharge
 
 **Value**:
-What a Couple's wedding is worth: its Proposal total as it stands today. It is never typed and moves whenever the Proposal does.
+What a Couple's wedding is worth: its Proposal total as it stands today, or the price typed for a Proposal made in Canva. It moves whenever the Proposal does.
 _Avoid_: Price, total (when meaning the agreed amount)
 
 
@@ -157,6 +161,10 @@ _Avoid_: Library, media, assets, uploads
 **Photo**:
 A picture in the Gallery, with a name she gives it and Tags. Shrunk to 2000 pixels on the long side when added, which is plenty for a printed page.
 _Avoid_: Image, asset, file
+
+**Album**:
+A named set of Photos in the Gallery that she makes, such as Flowers, Ceremonies, Bridal bouquets or Buttonholes. A Photo is in one Album or none; Photos in none sit outside the Albums. Taking an Album away keeps its Photos.
+_Avoid_: Folder (that is a drawer of Couples), collection, category
 
 **Tag**:
 A word or two on a Photo saying what it shows, such as bouquet, buttonhole or peony, to find it again. Lower-case, any number per Photo.

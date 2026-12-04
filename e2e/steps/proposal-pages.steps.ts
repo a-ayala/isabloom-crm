@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect, Given, submit, Then, When } from "./fixtures";
+import { addToGallery } from "./gallery.steps";
 
 When("I put {string} under the part {string}", async ({ page }, title: string, part: string) => {
   const sections = page.locator("[data-section]");
@@ -14,7 +15,8 @@ When("I put {string} under the part {string}", async ({ page }, title: string, p
 });
 
 When("I describe the style as {string}", async ({ page }, words: string) => {
-  await page.getByLabel("The style", { exact: true }).fill(words);
+  // A rich text field: type into its editor once it has replaced the text area.
+  await page.locator("#style + .rich .rich-body").fill(words);
 });
 
 When("I see the proposal pages", async ({ page }) => {
@@ -60,9 +62,18 @@ Then("the preview shows {string}", async ({ page }, text: string) => {
 });
 
 Given("the gallery has the photos {string} and {string}", async ({ page }, one: string, two: string) => {
-  await page.goto("/gallery");
-  await page.getByLabel("Photos").setInputFiles([one, two].map((f) => path.join("e2e", "fixtures", f)));
-  await submit(page, page.getByRole("button", { name: "Add photos" }));
+  await addToGallery(page, [one, two]);
+});
+
+When("I add the new photo {string} for {string} from the photo picker", async ({ page }, file: string, title: string) => {
+  const s = page.locator("[data-section]").filter({ has: page.locator(`input[name$="_title"][value="${title}"]`) });
+  const picker = (await s.count()) ? s.locator("[data-photo-picker]") : page.locator("[data-section]").last().locator("[data-photo-picker]");
+  await picker.getByRole("button", { name: "Choose photos" }).click();
+  const dialog = page.locator("#photo-dialog");
+  await dialog.getByLabel("New photos").setInputFiles(path.join("e2e", "fixtures", file));
+  await expect(dialog.locator("[data-dialog-state]")).toContainText("Photo added");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(picker.locator("[data-picked-photo]")).toHaveCount(1);
 });
 
 async function choosePhotos(page: Page, picker: Locator, names: string[]) {
@@ -96,4 +107,27 @@ Then("{string} has {int} photos beside it", async ({ page }, title: string, coun
 
 Then("the flowers have {int} photos", async ({ page }, count: number) => {
   await expect(page.locator("[data-flower-photos] img")).toHaveCount(count);
+});
+
+Then("the page shows {string} at {string}", async ({ page }, title: string, price: string) => {
+  await expect(page.locator(`[data-section="${title}"] .price`)).toHaveText(price);
+});
+
+When("I generate the PDF", async ({ page }) => {
+  await submit(page, page.getByRole("button", { name: "Generate PDF" }));
+});
+
+When("I generate it again", async ({ page }) => {
+  await submit(page, page.getByRole("button", { name: "Generate again" }));
+});
+
+Then("the proposal has one PDF attached", async ({ page }) => {
+  await expect(page.locator("[data-pdf-link]")).toHaveCount(1);
+  await expect(page.getByRole("status").or(page.locator("[role=alert]")).first()).toBeVisible();
+  const link = page.locator("[data-pdf-link]");
+  await expect(link).toContainText("Proposal PDF");
+  const response = await page.request.get((await link.getAttribute("href"))!);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+  expect(response.headers()["content-disposition"]).toContain("Ada & Ben 15th June 2030.pdf");
+  expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
 });

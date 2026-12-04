@@ -1,4 +1,4 @@
-import { ActionError, defineAction } from "astro:actions";
+import { ActionError, defineAction, type ActionAPIContext } from "astro:actions";
 import type { z } from "astro/zod";
 import { Refusal, refuse } from "@/core";
 import { faultSummary } from "@/lib/fault";
@@ -33,8 +33,8 @@ export const formAction = <S extends z.ZodObject>(input: S, run: (input: z.outpu
   });
 
 /** An action for a form with numbered rows (the proposal editor and the day's custom details), read from the raw form. */
-export const rawFormAction = <T>(run: (form: FormData) => Promise<T>) =>
-  defineAction({ accept: "form", handler: (form: FormData) => refusals(() => run(form)) });
+export const rawFormAction = <T>(run: (form: FormData, context: ActionAPIContext) => Promise<T>) =>
+  defineAction({ accept: "form", handler: (form: FormData, context) => refusals(() => run(form, context)) });
 
 /** The plain fields of a raw form, read with a schema; refused with the first field's own sentence. */
 export function readFields<S extends z.ZodObject>(schema: S, form: FormData): z.output<S> {

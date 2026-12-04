@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { memoryStore } from "@/adapters/memory";
 import { standInStripe } from "@/adapters/stand-in-stripe";
+import { memoryFiles } from "@/adapters/memory-files";
+import { standInPdf } from "@/adapters/stand-in-pdf";
 import {
   addLink,
   addMeeting,
@@ -13,6 +15,7 @@ import {
   fileCouple,
   loadBinder,
   loadBook,
+  makeProposalPdf,
   openEnquiry,
   recordDepositPayment,
   recordPayment,
@@ -236,5 +239,31 @@ describe("archiving", () => {
     expect((await loadBook(store)).archived.map((c) => c.id)).toEqual([coupleId]);
     await restoreCouple(store, coupleId);
     expect((await loadBook(store)).couples).toHaveLength(1);
+  });
+});
+
+describe("the proposal PDF", () => {
+  const page = { url: "https://crm.example/proposals/x/pages", signIn: [] };
+
+  it("is made from the proposal pages, kept, and attached to the proposal, replacing the last one", async () => {
+    const files = memoryFiles();
+    const { id } = await createProposal(store, await aCouple());
+    const first = await makeProposalPdf(store, files, standInPdf(), id, page, "2030-01-20T10:00:00.000Z");
+    const second = await makeProposalPdf(store, files, standInPdf(), id, page, "2030-01-21T09:30:00.000Z");
+    const [proposal] = await store.find("proposals", { id });
+    expect([proposal!.pdfKey, proposal!.pdfMadeAt]).toEqual([second.key, "2030-01-21T09:30:00.000Z"]);
+    expect(files.keys()).toEqual([second.key]);
+    expect(first.key).not.toBe(second.key);
+  });
+
+  it("keeps the last one when the browser can't make a new one", async () => {
+    const files = memoryFiles();
+    const { id } = await createProposal(store, await aCouple());
+    const { key } = await makeProposalPdf(store, files, standInPdf(), id, page, "2030-01-20T10:00:00.000Z");
+    const broken = { standIn: false, pdf: async () => Promise.reject(new Error("503")) };
+    await expect(makeProposalPdf(store, files, broken, id, page, "2030-01-21T10:00:00.000Z")).rejects.toThrow("The PDF couldn't be made just now.");
+    const [proposal] = await store.find("proposals", { id });
+    expect(proposal!.pdfKey).toBe(key);
+    expect(files.keys()).toEqual([key]);
   });
 });

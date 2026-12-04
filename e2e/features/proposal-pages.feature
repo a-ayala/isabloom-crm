@@ -1,5 +1,5 @@
 Feature: The proposal pages are laid out in my template's design
-  The proposal I send is set out by the CRM in the design of my Canva
+  The proposal I send is set out by the CRM in the design of my brand
   template, on A4 landscape pages: the cover, the style and palette, the
   sections grouped under their parts, and the summary. Pages come and go
   to fit what the proposal holds, and the editor shows them as I type.
@@ -52,3 +52,27 @@ Feature: The proposal pages are laid out in my template's design
     When I see the proposal pages
     Then "Bridal bouquet" has 2 photos beside it
     And the flowers have 2 photos
+
+  Scenario: A photo added from the photo picker goes into the gallery and is picked
+    When I add a section "Bridal bouquet" with options:
+      | price |
+      | 150   |
+    And I add the new photo "meadow-arch.png" for "Bridal bouquet" from the photo picker
+    Then the proposal is saved
+    When I see the proposal pages
+    Then "Bridal bouquet" has 1 photos beside it
+
+  Scenario: An option priced per unit shows the quantity and the price each
+    When I add a section "Buttonholes" priced per unit at 10 for "9" each
+    Then the proposal is saved
+    When I see the proposal pages
+    Then the page shows "Buttonholes" at "£90 (10 at £9 each)"
+
+  Scenario: Generate makes the PDF from the pages and attaches it, one per proposal
+    When I add a section "Bridal bouquet" with options:
+      | price |
+      | 150   |
+    And I generate the PDF
+    Then the proposal has one PDF attached
+    When I generate it again
+    Then the proposal has one PDF attached

@@ -19,6 +19,7 @@ export async function clearAll() {
     d.delete(t.timeOff),
     d.delete(t.venues),
     d.delete(t.photos),
+    d.delete(t.photoAlbums),
   ]);
 }
 
@@ -75,34 +76,49 @@ export async function loadSampleData(today: IsoDate) {
     },
   ];
 
+  // Proposals with enough in them to fill the pages: long and short descriptions, single prices,
+  // per-unit prices, choices made and still open, and Sections that only describe. The Doyles'
+  // was made by hand in Canva, so only its link and price are kept.
+  const p = (...paragraphs: string[]) => paragraphs.map((t) => `<p>${t}</p>`).join("");
+  const perUnit = (each: number, quantity: number, description = "") => ({ ...option(each, description), quantity });
   const proposals: (typeof t.proposals.$inferInsert)[] = [
     {
-      id: entry(w.hart, "proposal", -175), coupleId: w.hart, canvaUrl: "https://www.canva.com/", names: "Sophie & James", date: on(32), venue: "The Old Rectory, Bath",
-      palette: "White and soft green, garden style", paletteColours: ["#f7f4ec", "#dfe5d3", "#a9b79a", "#6f7f5f"],
+      id: entry(w.hart, "proposal", -175), coupleId: w.hart, names: "Sophie & James", date: on(32), venue: "The Old Rectory, Bath",
+      palette: p("Whites and soft greens, with the odd blush bloom to warm it."), paletteColours: ["#f7f4ec", "#dfe5d3", "#a9b79a", "#6f7f5f", "#e9cfc4"],
+      style: p("Relaxed English garden: loose, airy shapes that look freshly gathered, with plenty of foliage and movement."),
+      flowers: p("Garden roses, sweet peas, astrantia, cosmos, white stocks, scabious, ammi, jasmine trails, olive and eucalyptus"),
+      notes: p("Everything delivered to The Old Rectory by 10am on the morning of the wedding.", "Hired vases and candlesticks collected the following morning."),
       sections: [
-        section("Ceremony", "Arch installation, two pedestals, aisle meadow", [option(2600)]),
-        section("Reception", "12 low table centres, top table garland", [option(1500)]),
-        section("Personal flowers", "Bridal bouquet, 4 bridesmaids, 10 buttonholes", [option(700)]),
+        { ...section("The Bridal Bouquet", p("A loose, hand-tied bouquet with garden roses and sweet peas at its heart, trailing jasmine and fine grasses for movement.", "Stems wrapped in silk ribbon in a soft sage, left long to fall."), [option(220)]), part: "The Bridal Party & Groomsmen" },
+        { ...section("The Bridesmaids Bouquets (4)", p("Smaller, simpler versions of the bridal bouquet, so the party feels of a piece without copying it."), [perUnit(75, 4, "Hand-tied, with ribbon to match the bride's")]), part: "The Bridal Party & Groomsmen" },
+        { ...section("The Buttonholes (10)", p("Single garden rose with a sprig of olive. The groom's has a touch of jasmine so it stands apart."), [perUnit(9, 10, "Bound with twine, fixed with pearl pins")]), part: "The Bridal Party & Groomsmen" },
+        { ...section("The Arch", p("A full meadow-style arch framing the two of you at the end of the aisle, heavier on one side and tumbling down to the grass.", "Built on the venue's own frame, with foliage first and roses, cosmos and grasses worked through."), [option(1450, "Full arch, both sides"), option(950, "Asymmetric: one corner and the base")], 0), part: "The Ceremony" },
+        { ...section("The Aisle", p("Low meadow boxes along both sides of the aisle, which move to the reception afterwards."), [perUnit(45, 8)]), part: "The Ceremony" },
+        { ...section("The Tables (12)", p("Low arrangements in clear glass, kept under eye level so everyone can talk across the table."), [perUnit(65, 12, "Low vase arrangements"), perUnit(48, 12, "Bud vase clusters, three to a table")]), part: "The Reception" },
+        { ...section("The Top Table", p("A long garland of foliage and loose blooms along the front edge, with tea lights in between."), [option(380)]), part: "The Reception" },
+        { ...section("A note on the venue", p("The Old Rectory asks for no open flames in the house; candles are in glass on the lawn only.")), part: "The Reception" },
       ],
-      fees: [{ label: "Set-up and breakdown", pricePence: 15000 }],
+      fees: [{ label: "Delivery and set-up", pricePence: 15000 }, { label: "Collection the next morning", pricePence: 6000 }],
     },
     {
-      id: entry(w.nair, "proposal", -10), coupleId: w.nair, canvaUrl: "https://www.canva.com/", names: "Priya & Tom", date: on(262), venue: "Hampton Barn",
-      palette: "Deep plum, blush and copper", paletteColours: ["#5b2a3c", "#e7c1bd", "#b8734a"],
-      style: "Moody and romantic, with velvety textures and loose, trailing shapes.",
-      flowers: "Dahlias, garden roses, ranunculus, scabious, cosmos and amaranthus",
-      notes: "Everything delivered to Hampton Barn on the morning of the wedding.",
+      id: entry(w.nair, "proposal", -10), coupleId: w.nair, names: "Priya & Tom", date: on(262), venue: "Hampton Barn",
+      palette: p("Deep plum, blush and copper, with dark foliage to ground it."), paletteColours: ["#5b2a3c", "#e7c1bd", "#b8734a", "#2f3a2c"],
+      style: p("Moody and romantic, with velvety textures and loose, trailing shapes. Rich enough to hold its own against the barn's dark beams."),
+      flowers: p("Dahlias, garden roses, ranunculus, scabious, cosmos, amaranthus, smoke bush and copper beech"),
+      notes: p("Everything delivered to Hampton Barn on the morning of the wedding."),
       sections: [
-        { ...section("Bridal bouquet", "Loose and trailing", [option(150, "Large: garden roses, dahlias and ribbon"), option(200, "Extra large, with trailing amaranthus")]), part: "The Bridal Party & Groomsmen" },
-        { ...section("Ceremony installation", "Hanging installation over the barn floor", [option(1800, "Dried and fresh blooms on a suspended frame")]), part: "The Ceremony" },
-        { ...section("Reception centres", "16 tables", [option(2880, "8 tall, 8 low")]), part: "The Reception" },
+        { ...section("The Bridal Bouquet", p("Loose and trailing, with the darkest dahlias at the centre and blush roses towards the edges.", "Amaranthus left long so it sways as you walk."), [option(150, "Large: garden roses, dahlias and ribbon"), option(200, "Extra large, with trailing amaranthus")]), part: "The Bridal Party & Groomsmen" },
+        { ...section("The Buttonholes", p("A single ranunculus with copper beech."), [perUnit(8, 6)]), part: "The Bridal Party & Groomsmen" },
+        { ...section("The Flower Crowns (2)", p("Half crowns for the flower girls, in blush and cream so they're light to wear."), [perUnit(35, 2)]), part: "The Bridal Party & Groomsmen" },
+        { ...section("The Hanging Installation", p("A suspended cloud of dried and fresh blooms over the dance floor, hung from the barn's middle beam.", "Built on site the morning of the wedding; it needs the venue's scissor lift booked from 8am."), [option(1800, "Dried and fresh blooms on a suspended frame")]), part: "The Ceremony" },
+        { ...section("The Tables (16)", p("A mix of tall and low, so the room has height without blocking anyone."), [option(2880, "8 tall, 8 low"), option(2240, "All low")]), part: "The Reception" },
+        { ...section("The Cake", p("A few loose stems tucked into the cake on the day, food-safe and wrapped.")), part: "The Reception" },
       ],
       fees: [{ label: "Travel", pricePence: 4500 }, { label: "Set-up and breakdown", pricePence: 25000 }],
     },
     {
-      id: entry(w.doyle, "proposal", -285), coupleId: w.doyle, canvaUrl: "https://www.canva.com/", names: "Hannah & Mark", date: on(-46), venue: "Longmead Farm",
+      id: entry(w.doyle, "proposal", -285), coupleId: w.doyle, madeIn: "canva", canvaUrl: "https://www.canva.com/", canvaPricePence: 403000, names: "Hannah & Mark", date: on(-46), venue: "Longmead Farm",
       palette: "Peach, cream and dusty sage", paletteColours: ["#f2c4a6", "#f3ead7", "#a3ad94"],
-      sections: [section("All flowers", "Ceremony, reception and personal flowers", [option(4030)])],
     },
   ];
 
@@ -143,6 +159,8 @@ export async function loadSampleData(today: IsoDate) {
     ...chunks(invoices, 5).map((r) => d.insert(t.invoices).values(r)),
     ...chunks(meetings, 10).map((r) => d.insert(t.meetings).values(r)),
     d.insert(t.timeOff).values(timeOff),
+    // The Gallery's Albums, empty: photos are her own, added on the Gallery page.
+    d.insert(t.photoAlbums).values(["Flowers", "Ceremonies", "Bridal bouquets", "Buttonholes"].map((name) => ({ id: id(), name }))),
   ];
   await d.batch(statements as [(typeof statements)[number], ...(typeof statements)[number][]]);
 }

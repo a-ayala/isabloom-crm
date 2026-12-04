@@ -1,18 +1,34 @@
 ---
 import ItemBox from "@/components/app/ItemBox.astro";
 
-/** One option row in the Proposal editor: a price and an optional description. `s` and `o` may be "__S__"/"__O__" inside a template. */
+/**
+ * One option row in the Proposal editor: one price for the option, or a quantity at a price
+ * each, and an optional description. `s` and `o` may be "__S__"/"__O__" inside a template.
+ */
 interface Props {
   s: number | string;
   o: number | string;
   description?: string;
   price?: string;
+  quantity?: number | undefined;
   chosen?: boolean;
 }
-const { s, o, description = "", price = "", chosen = false } = Astro.props;
+const { s, o, description = "", price = "", quantity, chosen = false } = Astro.props;
+const id = `s${s}_o${o}`;
 ---
-<ItemBox class="grid grid-cols-[2rem_7rem_minmax(0,1fr)] items-center gap-2" data-option>
+<ItemBox class="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2 @lg:grid-cols-[2rem_8.5rem_auto_7rem_minmax(0,1fr)]" data-option data-per={quantity ? "unit" : "option"}>
   <label class="flex items-center justify-center" title="Chosen option"><input type="radio" name={`s${s}_chosen`} value={o} checked={chosen} aria-label="Chosen option" /></label>
-  <div><label class="sr-only" for={`s${s}_o${o}_price`}>Price (£)</label><input class="field num" id={`s${s}_o${o}_price`} name={`s${s}_o${o}_price`} inputmode="decimal" value={price} placeholder="£" /></div>
-  <div><label class="sr-only" for={`s${s}_o${o}_desc`}>Description (optional)</label><input class="field" id={`s${s}_o${o}_desc`} name={`s${s}_o${o}_desc`} value={description} placeholder="Description (optional)" /></div>
+  <div><label class="sr-only" for={`${id}_per`}>Priced</label>
+    <select class="field" id={`${id}_per`} name={`${id}_per`} data-per-select>
+      <option value="option" selected={!quantity}>One price</option>
+      <option value="unit" selected={!!quantity}>Per unit</option>
+    </select>
+  </div>
+  <div class="col-start-2 flex items-center gap-2 @lg:col-start-auto" data-qty hidden={!quantity}>
+    <label class="sr-only" for={`${id}_qty`}>Quantity</label>
+    <input class="field num w-16" id={`${id}_qty`} name={`${id}_qty`} inputmode="numeric" value={quantity ?? ""} placeholder="Qty" />
+    <span class="text-sm text-muted-foreground">at</span>
+  </div>
+  <div class="col-start-2 @lg:col-start-auto"><label class="sr-only" for={`${id}_price`} data-price-label>{quantity ? "Price each (£)" : "Price (£)"}</label><input class="field num" id={`${id}_price`} name={`${id}_price`} inputmode="decimal" value={price} placeholder={quantity ? "£ each" : "£"} /></div>
+  <div class="col-start-2 @lg:col-start-auto"><label class="sr-only" for={`${id}_desc`}>Description (optional)</label><input class="field" id={`${id}_desc`} name={`${id}_desc`} value={description} placeholder="Description (optional)" /></div>
 </ItemBox>

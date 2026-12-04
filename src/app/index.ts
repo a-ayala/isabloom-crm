@@ -12,5 +12,5 @@ export * from "./time-off";
 export * from "./couples";
 export { newId, StoreClash, type Change, type Store } from "./store";
 export type { Payments, PaymentRequest } from "./payments";
-export * from "./canva";
-export { addPhotos, photoFile, removePhoto, updatePhoto, type PhotoFiles, type PhotoUpload } from "./photos";
+export type { PdfMaker } from "./pdf";
+export { addAlbum, addPhotos, photoFile, removeAlbum, removePhoto, renameAlbum, updatePhoto, type Files, type PhotoUpload } from "./photos";

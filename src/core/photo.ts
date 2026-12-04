@@ -49,3 +49,41 @@ export function inGallery(photo: { name: string; tags: readonly string[] }, filt
   if (!words) return true;
   return [photo.name.toLowerCase(), ...photo.tags].some((t) => t.includes(words));
 }
+
+/**
+ * An Album's name as she types it: tidied, and refused when empty, too long, or the name of
+ * another Album (in any case). `others` are the Albums it must differ from.
+ */
+export function readAlbumName(raw: string, others: readonly { name: string }[]): string {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name) refuse("Give the album a name.");
+  if (name.length > 40) refuse("Keep an album's name under 40 letters.");
+  if (others.some((a) => a.name.toLowerCase() === name.toLowerCase())) refuse(`There's already an album called "${name}".`);
+  return name;
+}
+
+/** The Albums as the Gallery shows them, A to Z: each with how many Photos it holds and the newest of them as its cover. */
+export function galleryAlbums<A extends { id: string; name: string }>(
+  albums: readonly A[],
+  photos: readonly { id: string; albumId: string | null; createdAt: string }[],
+): (A & { count: number; coverId: string | null })[] {
+  return [...albums]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((a) => {
+      const inside = photos.filter((p) => p.albumId === a.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+      return { ...a, count: inside.length, coverId: inside[0]?.id ?? null };
+    });
+}
+
+/**
+ * The Photos a Gallery page shows. A Tag or words find them in every Album; otherwise it shows
+ * the Album open, or at the top, the Photos in none.
+ */
+export function galleryPhotos<P extends { name: string; tags: readonly string[]; albumId: string | null }>(
+  photos: readonly P[],
+  view: { albumId: string | null; tag?: string | null; search?: string | null },
+): { photos: P[]; finding: boolean } {
+  const finding = Boolean(view.tag || view.search?.trim());
+  const here = finding ? photos : photos.filter((p) => p.albumId === view.albumId);
+  return { photos: here.filter((p) => inGallery(p, view)), finding };
+}

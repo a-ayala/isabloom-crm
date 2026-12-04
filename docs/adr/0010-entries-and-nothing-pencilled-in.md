@@ -6,7 +6,7 @@ ADR 0009 called what is in a Binder its Papers. They are really entries in a cou
 
 The CRM used to show "Check-in due" on the calendar and the Studio a month before a booked wedding, until a Pre-wedding check-in was booked. Verity adds the check-in when she wants to, so the reminder is gone. A check-in is on the calendar only once she adds it as a Meeting.
 
-A Proposal no longer keeps the day it was sent. Nothing depended on it: Folders don't move by themselves (ADR 0009), and the Florist sends the Canva copy herself. Insights snapshots drop the Proposal's sent day from version 4.
+A Proposal no longer keeps the day it was sent. Nothing depended on it: Folders don't move by themselves (ADR 0009), and the Florist sends the Proposal herself. Insights snapshots drop the Proposal's sent day from version 4.
 
 ## Leafing through a binder
 
