@@ -1,10 +1,27 @@
 import { refuse } from "./refusal";
 import type { IsoDate } from "./dates";
 
-/** One price within a Proposal section, with an optional description, such as "£100, a small bouquet". */
+/**
+ * One price within a Proposal section, with an optional description, such as "£100, a small
+ * bouquet". Priced as one price for the option, or, with a quantity, at a price each: 10
+ * buttonholes at £9 each.
+ */
 export interface ProposalOption {
+  /** The option's price, or with a quantity, the price of each. */
   pricePence: number;
   description: string;
+  /** How many, when it is priced per unit. */
+  quantity?: number;
+}
+
+/** What an option costs: its price, or its quantity at its price each. */
+export const optionPrice = (o: ProposalOption): number => o.pricePence * (o.quantity ?? 1);
+
+/** A per-unit option's quantity as typed: a whole number from 1. */
+export function readQuantity(raw: string, what: string): number {
+  const v = raw.trim();
+  if (!/^\d+$/.test(v) || Number(v) < 1) refuse(`Give ${what} a quantity, such as 10.`);
+  return Number(v);
 }
 
 /**
@@ -43,9 +60,9 @@ export const DEFAULT_DEPOSIT_PERCENT = 10;
 /** The price a section adds: its only option, its chosen option, or nothing yet. */
 export function sectionPrice(section: ProposalSection): number | null {
   if (section.options.length === 0) return 0;
-  if (section.options.length === 1) return section.options[0]!.pricePence;
+  if (section.options.length === 1) return optionPrice(section.options[0]!);
   const chosen = section.chosen == null ? undefined : section.options[section.chosen];
-  return chosen ? chosen.pricePence : null;
+  return chosen ? optionPrice(chosen) : null;
 }
 
 /** Totals for the bottom of a Proposal: sections, fees, total and the suggested Deposit. */

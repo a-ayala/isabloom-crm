@@ -1,6 +1,6 @@
 import { addMonths, type IsoDate } from "./dates";
 import { refuse } from "./refusal";
-import { proposalTotals, type ProposalFee, type ProposalSection } from "./proposal";
+import { optionPrice, proposalTotals, type ProposalFee, type ProposalOption, type ProposalSection } from "./proposal";
 
 /**
  * The Canva copy: the Proposal the Florist sends, laid out in her own Canva design. The CRM
@@ -77,7 +77,7 @@ export function canvaCopy(p: CanvaCopyInput): CanvaCopy {
  */
 function sectionBody(s: ProposalSection): string {
   const options = s.options.length > 1 && s.chosen != null && s.options[s.chosen] ? [s.options[s.chosen]!] : s.options;
-  return [plainText(s.description), ...options.flatMap((o) => [plainText(o.description), pounds(o.pricePence)])].filter(Boolean).join("\n\n");
+  return [plainText(s.description), ...options.flatMap((o) => [plainText(o.description), optionPriceWords(o)])].filter(Boolean).join("\n\n");
 }
 
 /** "Janine & Alex" to its two names for the cover; one name stays one. */
@@ -93,6 +93,11 @@ export function splitNames(names: string): string[] {
 export function pounds(pence: number): string {
   const whole = pence % 100 === 0;
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: whole ? 0 : 2 }).format(pence / 100);
+}
+
+/** An option's price as her proposals write it: "£300", or "£90 (10 at £9 each)" when priced per unit. */
+export function optionPriceWords(o: ProposalOption): string {
+  return o.quantity ? `${pounds(optionPrice(o))} (${o.quantity} at ${pounds(o.pricePence)} each)` : pounds(o.pricePence);
 }
 
 /** "7th November 2027", or "7th November, 2027" as her cover writes it. */

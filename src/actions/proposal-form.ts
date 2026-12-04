@@ -1,5 +1,5 @@
 import { cleanRichText } from "@/lib/rich-text";
-import { readPhotoIds, refuse, SECTION_MAX_PHOTOS, type ProposalFee, type ProposalOption, type ProposalSection } from "@/core";
+import { readPhotoIds, readQuantity, refuse, SECTION_MAX_PHOTOS, type ProposalFee, type ProposalOption, type ProposalSection } from "@/core";
 import { posted as str } from "./fields";
 
 const money = (raw: string): number | null => {
@@ -11,7 +11,7 @@ const money = (raw: string): number | null => {
 
 /**
  * Read the Proposal editor's numbered fields: s0_title, s0_desc, s0_o0_price, s0_o0_desc,
- * s0_chosen, s0_part, s0_photo (repeated, in order), s0_remove, and f0_label, f0_price for fees. Blank rows are dropped.
+ * s0_o0_per ("unit" for a quantity at a price each) and s0_o0_qty, s0_chosen, s0_part, s0_photo (repeated, in order), s0_remove, and f0_label, f0_price for fees. Blank rows are dropped.
  * `postedAt` gives the posted number (the `s0` in s0_title) of each section kept.
  */
 export function readProposalForm(f: FormData): { sections: ProposalSection[]; fees: ProposalFee[]; postedAt: number[] } {
@@ -30,7 +30,9 @@ export function readProposalForm(f: FormData): { sections: ProposalSection[]; fe
       if (!title) refuse("Give every section with options a title.");
       if (price == null) refuse(`Give "${description}" in ${title} a price.`);
       if (chosenField === String(j)) chosen = options.length;
-      options.push({ description, pricePence: price });
+      const perUnit = str(f, `s${i}_o${j}_per`) === "unit";
+      const quantity = perUnit ? readQuantity(str(f, `s${i}_o${j}_qty`), description ? `"${description}" in ${title}` : title) : null;
+      options.push({ description, pricePence: price, ...(quantity ? { quantity } : {}) });
     }
     const description = cleanRichText(str(f, `s${i}_desc`)) ?? "";
     if (!title && !description && !f.getAll(`s${i}_photo`).length) continue;

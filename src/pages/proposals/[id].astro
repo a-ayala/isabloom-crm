@@ -205,6 +205,19 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         row.querySelector('input[type="text"], input:not([type])')?.focus();
       });
 
+      // An option priced per unit shows its quantity, and its price is the price each.
+      document.getElementById("proposal-form").addEventListener("change", (e) => {
+        const select = e.target.closest("[data-per-select]");
+        if (!select) return;
+        const row = select.closest("[data-option]");
+        const unit = select.value === "unit";
+        row.dataset.per = select.value;
+        row.querySelector("[data-qty]").hidden = !unit;
+        row.querySelector("[data-price-label]").textContent = unit ? "Price each (£)" : "Price (£)";
+        row.querySelector('input[name$="_price"]').placeholder = unit ? "£ each" : "£";
+        if (unit) row.querySelector('input[name$="_qty"]').focus();
+      });
+
       // Photos: "Choose photos" opens the gallery picker for that place; a click adds or takes out
       // a photo, in the order clicked, up to the place's limit. × takes one out. Both save like any edit.
       const editor = document.getElementById("proposal-form");

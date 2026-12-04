@@ -52,3 +52,9 @@ Feature: The proposal pages are laid out in my template's design
     When I see the proposal pages
     Then "Bridal bouquet" has 2 photos beside it
     And the flowers have 2 photos
+
+  Scenario: An option priced per unit shows the quantity and the price each
+    When I add a section "Buttonholes" priced per unit at 10 for "9" each
+    Then the proposal is saved
+    When I see the proposal pages
+    Then the page shows "Buttonholes" at "£90 (10 at £9 each)"

@@ -46,6 +46,15 @@ When("I add a section {string} with options:", async ({ page }, title: string, t
   }
 });
 
+When("I add a section {string} priced per unit at {int} for {string} each", async ({ page }, title: string, quantity: number, each: string) => {
+  const section = await blankSection(page);
+  await section.locator('input[name$="_title"]').fill(title);
+  const row = section.locator("[data-option]").first();
+  await row.getByLabel("Priced").selectOption("unit");
+  await row.getByLabel("Quantity").fill(String(quantity));
+  await row.getByLabel("Price each (£)").fill(each);
+});
+
 When("I add a section {string} described as {string}", async ({ page }, title: string, description: string) => {
   const section = await blankSection(page);
   await section.locator('input[name$="_title"]').fill(title);

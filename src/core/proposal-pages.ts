@@ -1,5 +1,5 @@
 import { addMonths, type IsoDate } from "./dates";
-import { dateWords, plainText, pounds, splitNames } from "./canva-copy";
+import { dateWords, optionPriceWords, plainText, pounds, splitNames } from "./canva-copy";
 import { proposalTotals, type ProposalFee, type ProposalSection } from "./proposal";
 import { refuse } from "./refusal";
 
@@ -144,7 +144,7 @@ export function proposalPages(p: ProposalPagesInput): ProposalPage[] {
 
 function placeSection(s: ProposalSection): Omit<PageSection, "photos"> {
   const shown = s.options.length > 1 && s.chosen != null && s.options[s.chosen] ? [s.options[s.chosen]!] : s.options;
-  const options = shown.map((o) => ({ description: o.description, price: pounds(o.pricePence) }));
+  const options = shown.map((o) => ({ description: o.description, price: optionPriceWords(o) }));
   const paragraphs = [plainText(s.description), ...options.flatMap((o) => [o.description, o.price])].filter(Boolean).flatMap((t) => t.split(/\n+/));
   const lines = (perLine: number) => paragraphs.reduce((n, t) => n + Math.max(1, Math.ceil(t.length / perLine)), 0) + Math.max(0, paragraphs.length - 1);
   const size = lines(HALF.perLine) <= HALF.lines ? "half" : "whole";

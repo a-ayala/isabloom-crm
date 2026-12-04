@@ -49,6 +49,13 @@ Feature: Proposals are built from priced sections and save as you type
     When I open the couple
     Then the proposal in their binder shows 1 palette colour
 
+  Scenario: An option can be priced per unit
+    When I add a section "Buttonholes" priced per unit at 10 for "9" each
+    Then the proposal total is "£90.00"
+    When I reload the page
+    Then the proposal total is "£90.00"
+    And "Buttonholes" shows "£90.00"
+
   Scenario: As many fees as I need can be added
     When I add a fee "Travel" of "45"
     And I add a fee "Set-up and breakdown" of "120"

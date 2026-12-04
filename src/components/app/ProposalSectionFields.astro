@@ -32,7 +32,7 @@ const options = section.options.length ? section.options.map((o) => ({ ...o, pri
     <fieldset>
       <legend class="label">Options</legend>
       <div class="space-y-2" data-options>
-        {options.map((o, j) => <ProposalOptionRow s={s} o={j} description={o.description} price={o.price} chosen={section.chosen === j} />)}
+        {options.map((o, j) => <ProposalOptionRow s={s} o={j} description={o.description} price={o.price} quantity={"quantity" in o ? o.quantity : undefined} chosen={section.chosen === j} />)}
       </div>
       <button type="button" class="mt-2 text-sm font-medium text-accent-foreground hover:underline" data-add-option>+ Add an option</button>
     </fieldset>

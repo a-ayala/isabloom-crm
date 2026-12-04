@@ -97,3 +97,7 @@ Then("{string} has {int} photos beside it", async ({ page }, title: string, coun
 Then("the flowers have {int} photos", async ({ page }, count: number) => {
   await expect(page.locator("[data-flower-photos] img")).toHaveCount(count);
 });
+
+Then("the page shows {string} at {string}", async ({ page }, title: string, price: string) => {
+  await expect(page.locator(`[data-section="${title}"] .price`)).toHaveText(price);
+});

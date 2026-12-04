@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canvaCopy, canvaDesignTitle, canvaSignInFresh, checkCanvaCopy, templateFieldsOnly, CANVA_SECTION_SLOTS, dateWords, plainText, pounds, type CanvaCopyInput } from "./index";
+import { canvaCopy, canvaDesignTitle, canvaSignInFresh, checkCanvaCopy, templateFieldsOnly, CANVA_SECTION_SLOTS, dateWords, optionPriceWords, plainText, pounds, type CanvaCopyInput } from "./index";
 
 // The example in the base Proposal Template, as the Florist would enter it.
 const tables = {
@@ -120,5 +120,17 @@ describe("the Canva design", () => {
 
   it("sends only the template's own fields", () => {
     expect(templateFieldsOnly({ a: "1", b: "2" }, ["b", "c"])).toEqual({ b: "2" });
+  });
+});
+
+describe("an option's price in words", () => {
+  it("is the price, or the whole with the quantity and price each", () => {
+    expect(optionPriceWords({ description: "", pricePence: 30000 })).toBe("£300");
+    expect(optionPriceWords({ description: "", pricePence: 900, quantity: 10 })).toBe("£90 (10 at £9 each)");
+  });
+
+  it("goes into the Canva copy's section text", () => {
+    const { fields } = canvaCopy({ ...proposal, sections: [{ title: "The Buttonholes", description: "", options: [{ description: "", pricePence: 900, quantity: 10 }], chosen: null }] });
+    expect(fields.section_1_body).toBe("£90 (10 at £9 each)");
   });
 });
