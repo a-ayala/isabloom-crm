@@ -194,3 +194,8 @@ export function checkWeddingInvoice(totalPence: number | null, depositPence: num
   if (depositPence > amountPence) refuse("The deposit can't be more than the total.");
   return { amountPence, depositPence };
 }
+
+/** A Wedding invoice PDF's file name: "Priya Nair & Tom Ellis invoice INV-1005.pdf". */
+export function invoicePdfName(label: string, number: string): string {
+  return `${`${label.trim()} invoice ${number}`.trim().replace(/[\\/:*?"<>|]+/g, "").slice(0, 120)}.pdf`;
+}

@@ -15,6 +15,7 @@ import {
   fileCouple,
   loadBinder,
   loadBook,
+  makeInvoicePdf,
   makeProposalPdf,
   openEnquiry,
   recordDepositPayment,
@@ -264,6 +265,37 @@ describe("the proposal PDF", () => {
     await expect(makeProposalPdf(store, files, broken, id, page, "2030-01-21T10:00:00.000Z")).rejects.toThrow("The PDF couldn't be made just now.");
     const [proposal] = await store.find("proposals", { id });
     expect(proposal!.pdfKey).toBe(key);
+    expect(files.keys()).toEqual([key]);
+  });
+});
+
+describe("the wedding invoice PDF", () => {
+  const page = { url: "https://crm.example/invoices/x/print", signIn: [] };
+  const wedding = { kind: "wedding" as const, description: "Wedding flowers", amountPence: 400000, depositPence: 100000, depositDueOn: null, dueOn: null };
+
+  it("is made from the print page, kept, and attached to the invoice, replacing the last one", async () => {
+    const files = memoryFiles();
+    const coupleId = await aCouple();
+    const { id } = await createInvoice(store, coupleId, wedding);
+    const first = await makeInvoicePdf(store, files, standInPdf(), id, page, "2030-01-20T10:00:00.000Z", coupleId);
+    const second = await makeInvoicePdf(store, files, standInPdf(), id, page, "2030-01-21T09:30:00.000Z", coupleId);
+    const [invoice] = await store.find("invoices", { id });
+    expect([invoice!.pdfKey, invoice!.pdfMadeAt]).toEqual([second.key, "2030-01-21T09:30:00.000Z"]);
+    expect(files.keys()).toEqual([second.key]);
+    expect(first.key).not.toBe(second.key);
+  });
+
+  it("is only for a wedding invoice, and keeps the last one when the browser can't make a new one", async () => {
+    const files = memoryFiles();
+    const coupleId = await aCouple();
+    const stripe = await createInvoice(store, coupleId, { kind: "deposit", description: "Deposit", amountPence: 40000, dueOn: null });
+    await expect(makeInvoicePdf(store, files, standInPdf(), stripe.id, page, "2030-01-20T10:00:00.000Z")).rejects.toThrow("Only a wedding invoice is made into a PDF here.");
+    const { id } = await createInvoice(store, coupleId, wedding);
+    const { key } = await makeInvoicePdf(store, files, standInPdf(), id, page, "2030-01-20T10:00:00.000Z");
+    const broken = { standIn: false, pdf: async () => Promise.reject(new Error("503")) };
+    await expect(makeInvoicePdf(store, files, broken, id, page, "2030-01-21T10:00:00.000Z")).rejects.toThrow("The PDF couldn't be made just now.");
+    const [invoice] = await store.find("invoices", { id });
+    expect(invoice!.pdfKey).toBe(key);
     expect(files.keys()).toEqual([key]);
   });
 });
