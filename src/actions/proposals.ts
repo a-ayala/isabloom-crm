@@ -16,6 +16,9 @@ const proposalFields = z.object({
   venue: optional(),
   depositPercent: text(),
   palette: richText(),
+  style: richText(),
+  flowers: richText(),
+  notes: richText(),
 });
 
 /** Saves the editor's fields. The business logic checks them and works out every figure. */

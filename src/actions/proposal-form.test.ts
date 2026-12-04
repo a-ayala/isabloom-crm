@@ -31,6 +31,17 @@ describe("proposal editor form", () => {
     });
   });
 
+  it("keeps the Part a section sits under on the pages, and leaves it off when blank", () => {
+    const f = form({
+      s0_title: "Ceremony table", s0_desc: "Long and low", s0_part: " The Ceremony ",
+      s1_title: "Arch", s1_desc: "Meadow", s1_part: "",
+    });
+    expect(readProposalForm(f).sections).toEqual([
+      { title: "Ceremony table", description: "Long and low", options: [], chosen: null, part: "The Ceremony" },
+      { title: "Arch", description: "Meadow", options: [], chosen: null },
+    ]);
+  });
+
   it("says which posted section each saved one came from, so the page can show its price in the right place", () => {
     const f = form({
       s0_title: "Old idea", s0_desc: "x", s0_remove: "1",

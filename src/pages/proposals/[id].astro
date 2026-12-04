@@ -10,7 +10,7 @@ import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro"
 import ProposalFeeRow from "@/components/app/ProposalFeeRow.astro";
 import PaletteSwatch from "@/components/app/PaletteSwatch.astro";
 import { loadBinder, loadBook } from "@/app";
-import { PALETTE_MAX_COLOURS, proposalTotals, sectionPrice, type ProposalSection } from "@/core";
+import { PALETTE_MAX_COLOURS, PROPOSAL_PARTS, proposalTotals, sectionPrice, type ProposalSection } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { longDate, money } from "@/lib/format";
 import { store } from "@/lib/store";
@@ -31,6 +31,8 @@ const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
 const canvaConnected = !!canvaConfig() && (await hasCanvaSignIn(store()));
 const canvaReady = canvaConnected && !!canvaConfig()?.brandTemplateId;
+// Parts already used on this proposal, then her template's, offered as she types.
+const parts = [...new Set([...sections.map((s) => s.part ?? "").filter(Boolean), ...PROPOSAL_PARTS])];
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
 <AppLayout title={`Proposal: ${couple.names}`} crumbs={binderCrumbs(couple, { href: `/proposals/${id}`, label: "Proposal" })}>
@@ -57,11 +59,26 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         <div class="mt-4"><label class="label" for="palette">In words</label><textarea class="field" id="palette" name="palette" rows="2" data-rich placeholder="e.g. Peach, cream and dusty sage">{proposal.palette ?? ""}</textarea></div>
       </Panel>
 
+      <Panel title="Style and flowers" mobileClosed>
+        <p class="mb-3 text-sm text-muted-foreground">Shown with the palette on the vision page of the proposal.</p>
+        <div class="space-y-3">
+          <div><label class="label" for="style">The style</label><textarea class="field" id="style" name="style" rows="2" data-rich placeholder="e.g. Rich, dramatic and effortlessly romantic">{proposal.style ?? ""}</textarea></div>
+          <div><label class="label" for="flowers">The flowers</label><textarea class="field" id="flowers" name="flowers" rows="2" data-rich placeholder="e.g. Dahlias, roses, lisianthus, scabious">{proposal.flowers ?? ""}</textarea></div>
+        </div>
+      </Panel>
+
       <p class="text-sm text-muted-foreground">Each section can have options: a price, and a description if it helps. Leave the price off a section that only describes. With several options, pick the one the couple chose.</p>
       <div class="space-y-4" id="sections">
         {sections.map((s, i) => <ProposalSectionFields s={i} section={s} price={sectionPrice(s)} />)}
       </div>
       <button type="button" id="add-section" class="w-full rounded-xl border border-dashed border-border bg-card p-4 text-sm font-medium hover:bg-muted">+ Add a section</button>
+      <Panel title="Preview">
+        <p class="mb-3 text-sm text-muted-foreground">The proposal as it will print, updated as you type.</p>
+        <div class="h-[32rem] overflow-hidden rounded-md border border-border bg-[#e7e5e0]">
+          <iframe id="preview" src={`/proposals/${id}/pages?embed`} title="Proposal preview" class="h-full w-full"></iframe>
+        </div>
+      </Panel>
+      <datalist id="proposal-parts">{parts.map((p) => <option value={p} />)}</datalist>
       <template id="section-template"><ProposalSectionFields s="__S__" /></template>
       <template id="option-template"><ProposalOptionRow s="__S__" o="__O__" /></template>
     </div>
@@ -84,10 +101,15 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
           <button type="button" id="add-fee" class="text-sm font-medium text-accent-foreground hover:underline">+ Add a fee</button>
           <template id="fee-template"><ProposalFeeRow f="__F__" /></template>
           <div><label class="label" for="depositPercent">Deposit (%)</label><input class="field" id="depositPercent" name="depositPercent" inputmode="numeric" value={proposal.depositPercent} /></div>
+          <div><label class="label" for="notes">Notes for the summary</label><textarea class="field" id="notes" name="notes" rows="2" data-rich placeholder="e.g. Everything delivered on the morning of the wedding">{proposal.notes ?? ""}</textarea></div>
         </div>
       </Panel>
       <Panel title="Design">
         <div class="space-y-4">
+          <div>
+            <a href={`/proposals/${id}/pages`} target="_blank" class="inline-flex h-10 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">See the proposal pages ↗</a>
+            <p class="mt-1 text-xs text-muted-foreground">Laid out in your template's design, ready to print or save as a PDF.</p>
+          </div>
           <div>
             <label class="label" for="canvaUrl">Canva design link</label>
             <input class="field" id="canvaUrl" name="canvaUrl" type="url" value={proposal.canvaUrl ?? ""} placeholder="https://www.canva.com/design/…" />
@@ -196,6 +218,8 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
               const p = list.querySelector(`[data-section="${i}"]`)?.closest("section")?.querySelector("[data-price]");
               if (p) p.textContent = text;
             }
+            const preview = document.getElementById("preview");
+            if (preview) preview.src = preview.src;
             if (edits !== at) state.textContent = "Unsaved changes…";
             else state.textContent = r.saved;
           } catch {

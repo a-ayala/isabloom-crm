@@ -170,6 +170,10 @@ export const proposals = sqliteTable(
     // Every Proposal has a colour palette: the colours picked, and a few words about them.
     paletteColours: text("palette_colours", { mode: "json" }).$type<string[]>().notNull().default([]),
     palette: text("palette"),
+    // The words for the Proposal pages' vision page and summary (rich text).
+    style: text("style"),
+    flowers: text("flowers"),
+    notes: text("notes"),
     depositPercent: integer("deposit_percent").notNull().default(10),
     createdAt: createdAt(),
   },

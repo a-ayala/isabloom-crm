@@ -11,7 +11,7 @@ const money = (raw: string): number | null => {
 
 /**
  * Read the Proposal editor's numbered fields: s0_title, s0_desc, s0_o0_price, s0_o0_desc,
- * s0_chosen, s0_remove, and f0_label, f0_price for fees. Blank rows are dropped.
+ * s0_chosen, s0_part, s0_remove, and f0_label, f0_price for fees. Blank rows are dropped.
  * `postedAt` gives the posted number (the `s0` in s0_title) of each section kept.
  */
 export function readProposalForm(f: FormData): { sections: ProposalSection[]; fees: ProposalFee[]; postedAt: number[] } {
@@ -34,7 +34,8 @@ export function readProposalForm(f: FormData): { sections: ProposalSection[]; fe
     }
     const description = cleanRichText(str(f, `s${i}_desc`)) ?? "";
     if (!title && !description) continue;
-    sections.push({ title: title || "Untitled section", description, options, chosen: options.length > 1 ? chosen : null });
+    const part = str(f, `s${i}_part`);
+    sections.push({ title: title || "Untitled section", description, options, chosen: options.length > 1 ? chosen : null, ...(part ? { part } : {}) });
     postedAt.push(i);
   }
   const fees: ProposalFee[] = [];

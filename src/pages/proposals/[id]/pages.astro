@@ -1,0 +1,251 @@
+---
+import { loadBook } from "@/app";
+import { proposalPages, type PageSection } from "@/core";
+import { richTextHtml } from "@/lib/rich-text";
+import { store } from "@/lib/store";
+
+/**
+ * The Proposal pages: the Proposal in the design of her Canva template, one A4 landscape sheet a
+ * page, ready to print or save as a PDF. The core works out what goes on each page; this only
+ * draws it. With ?embed it is the editor's live preview, without the toolbar.
+ */
+const id = Astro.params.id!;
+const book = await loadBook(store());
+const proposal = book.proposals.find((p) => p.id === id);
+if (!proposal) return Astro.redirect("/?error=That+proposal+is+archived+or+no+longer+exists.", 303);
+const embed = Astro.url.searchParams.has("embed");
+const pages = proposalPages({
+  names: proposal.names,
+  date: proposal.date,
+  venue: proposal.venue,
+  style: proposal.style,
+  flowers: proposal.flowers,
+  palette: proposal.palette,
+  paletteColours: proposal.paletteColours,
+  sections: proposal.sections,
+  fees: proposal.fees,
+  depositPercent: proposal.depositPercent,
+  notes: proposal.notes,
+});
+
+// Her fonts and pictures, by file name, from src/assets/proposal (its README lists them). A
+// missing font falls back to the next one in its CSS stack.
+const fontFiles = import.meta.glob("/src/assets/proposal/fonts/*.{woff2,woff,ttf,otf}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+const pictureFiles = import.meta.glob("/src/assets/proposal/*.{svg,png,jpg,webp}", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
+const fileFor = (files: Record<string, string>, name: string) => Object.entries(files).find(([path]) => path.split("/").pop()!.replace(/\.\w+$/, "") === name)?.[1];
+const formats: Record<string, string> = { woff2: "woff2", woff: "woff", ttf: "truetype", otf: "opentype" };
+const faces = [
+  ["P Heading", "heading", 400, "normal"],
+  ["P Body", "body", 400, "normal"],
+  ["P Body", "body-bold", 700, "normal"],
+  ["P Body", "body-italic", 400, "italic"],
+  ["P Names", "names", 400, "normal"],
+  ["P Summary", "summary", 400, "normal"],
+  ["P Summary", "summary-bold", 700, "normal"],
+] as const;
+const fontFaces = faces
+  .map(([family, file, weight, style]) => {
+    const url = fileFor(fontFiles, file);
+    return url ? `@font-face{font-family:"${family}";src:url("${url}") format("${formats[url.split(".").pop()!.split("?")[0]!] ?? "woff2"}");font-weight:${weight};font-style:${style};font-display:block}` : "";
+  })
+  .join("");
+const logo = fileFor(pictureFiles, "logo") ?? "/brand/isabloom-logo.svg";
+const sprig = fileFor(pictureFiles, "sprig");
+const title = `${proposal.names || "Proposal"}: proposal`;
+const sectionHtml = (s: PageSection) => richTextHtml(s.description);
+---
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title}</title>
+    <style set:html={fontFaces}></style>
+    <style is:global>
+      @page { size: 297mm 210mm; margin: 0; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body { background: #e7e5e0; color: #353535; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      body.embed { background: transparent; }
+      .toolbar { position: sticky; top: 0; z-index: 2; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 10px; background: #f6f0e3; border-bottom: 1px solid #ddd5c4; font: 14px system-ui, sans-serif; }
+      .toolbar button, .toolbar a { font: inherit; color: #2f3a2e; padding: 8px 14px; border-radius: 6px; border: 1px solid #c9c0ad; background: #fff; text-decoration: none; cursor: pointer; }
+      .sheets { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 0; zoom: var(--scale, 1); }
+      .embed .sheets { padding: 0; gap: 12px; }
+
+      /* One sheet: her template's 1123 × 794 px page (A4 landscape), with its 79.37 px margin. */
+      .page { position: relative; width: 297mm; height: 210mm; overflow: hidden; background: #fafafa; box-shadow: 0 1px 6px rgb(0 0 0 / 0.15); font-family: "P Body", Lora, Georgia, serif; }
+      .heading { font-family: "P Heading", Alice, Georgia, serif; font-weight: 400; font-size: 26.67px; line-height: 1.4; margin: 0; color: #353535; }
+      .page-heading { position: absolute; top: 16px; left: 16px; right: 16px; text-align: center; }
+      .body { font-size: 13.33px; line-height: 1.4; letter-spacing: 0.2em; }
+      .body p { margin: 0 0 18.67px; }
+      .body p:last-child { margin-bottom: 0; }
+      .body ul, .body ol { margin: 0 0 18.67px; padding-left: 1.4em; }
+      .price { font-weight: 700; }
+      .sprig { position: absolute; width: 79.37px; height: 139.26px; }
+      .sprig.top { left: 26.16px; top: -29.94px; transform: rotate(90deg); }
+      .sprig.bottom { left: 1016.99px; top: 684.39px; transform: rotate(-90deg); }
+      .maker { position: absolute; left: 16px; top: 768.6px; font-size: 8px; font-style: italic; letter-spacing: 0.2em; opacity: 0.5; }
+
+      /* Each kind of page is a fixed CSS grid, measured on her template; the content drops into its areas. */
+
+      /* The cover: one centred column */
+      .cover .grid { position: absolute; inset: 0; padding-top: 99.9px; display: grid; justify-items: center; text-align: center;
+        grid-template-rows: 262px 65px 61px 38px 68px 59px auto;
+        grid-template-areas: "logo" "kicker" "name1" "amp" "name2" "date" "venue"; }
+      .cover .grid > * { margin: 0; }
+      .cover .logo { grid-area: logo; width: 446.9px; height: 218.8px; object-fit: contain; }
+      .cover .kicker { grid-area: kicker; font-family: "P Heading", Alice, Georgia, serif; font-size: 18.67px; letter-spacing: 0.2em; text-transform: uppercase; color: #545454; }
+      .cover .name { font-family: "P Names", "Alex Brush", cursive; font-size: 41.64px; line-height: 1.4; color: #000; }
+      .cover .name.one { grid-area: name1; }
+      .cover .name.two { grid-area: name2; }
+      .cover .name.only { grid-area: name1 / name1 / name2 / name2; align-self: center; }
+      .cover .amp { grid-area: amp; font-family: "P Heading", Alice, Georgia, serif; font-size: 22.42px; color: #000; }
+      .cover .date { grid-area: date; font-family: "P Heading", Alice, Georgia, serif; font-size: 22.42px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #000; }
+      .cover .venue { grid-area: venue; font-family: "P Heading", Alice, Georgia, serif; font-size: 19.22px; letter-spacing: 0.2em; text-transform: uppercase; color: #000; }
+
+      /* The vision page: the Style and the Colour Palette side by side, the Flowers beneath */
+      .vision .grid { position: absolute; inset: 79.37px; display: grid; column-gap: 21px;
+        grid-template-columns: 538px 1fr; grid-template-rows: 392.4px 1fr;
+        grid-template-areas: "style palette" "flowers flowers"; }
+      .vision .style { grid-area: style; }
+      .vision .palette { grid-area: palette; }
+      .vision .flowers { grid-area: flowers; }
+      .vision .body { margin-top: 7px; }
+      .swatches { display: flex; flex-wrap: wrap; margin-top: 12px; }
+      .swatch { width: 77.32px; height: 74.48px; }
+
+      /* Sections: two halves of a page, or one whole page */
+      .slots { position: absolute; left: 79.37px; right: 79.37px; top: 79.37px; bottom: 79.37px; display: grid; gap: 24px; }
+      .slots.halves { grid-template-rows: 1fr 1fr; }
+      .slot { display: grid; gap: 24px; min-height: 0; }
+      .slot.half { grid-template-columns: minmax(0, 460px) 1fr; }
+      .slot.half.text-right { grid-template-columns: 1fr minmax(0, 460px); }
+      .slot.half.text-right .words { grid-column: 2; }
+      .slot.whole { grid-template-columns: 367px 1fr; }
+      .slot .words .body { margin-top: 10px; }
+      .too-long { display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: 4px; background: #fbebeb; color: #8a1c1c; font: 12px system-ui, sans-serif; letter-spacing: 0; }
+
+      /* The summary: the sums, the terms, the notes, the logo and the small print, one under another */
+      .summary { font-family: "P Summary", Arial, Helvetica, sans-serif; }
+      .summary .grid { position: absolute; left: 79.37px; right: 79.37px; top: 196px; bottom: 0; display: grid;
+        grid-template-rows: auto auto auto 1fr auto; row-gap: 20px; padding-bottom: 40px;
+        grid-template-areas: "sums" "terms" "notes" "logo" "small"; }
+      .summary table { grid-area: sums; align-self: start; border-collapse: collapse; font-size: 15px; line-height: 2; }
+      .summary td { padding: 0; vertical-align: top; }
+      .summary td.label { width: 320.6px; }
+      .summary td.amount { width: 160px; }
+      .summary td.note { font-style: italic; }
+      .summary tr.total td { font-weight: 700; padding-top: 4px; }
+      .summary .terms { grid-area: terms; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; font-style: italic; }
+      .summary .notes { grid-area: notes; font-family: "P Body", Lora, serif; letter-spacing: 0.2em; line-height: 1.4; }
+      .summary .notes h3 { margin: 0; font-size: 13.47px; font-weight: 700; }
+      .summary .notes .body { font-size: 12.25px; font-style: italic; }
+      .summary .logo { grid-area: logo; justify-self: center; align-self: end; width: 446.9px; height: 218.8px; object-fit: contain; }
+      .summary .small-print { grid-area: small; margin: 0 0 0 86px; font-family: "P Body", Lora, serif; font-size: 10.67px; line-height: 1.68; font-style: italic; letter-spacing: 0.2em; }
+
+      @media print {
+        body { background: none; }
+        .toolbar, .screen-only { display: none !important; }
+        .sheets { zoom: 1; padding: 0; gap: 0; display: block; }
+        .page { box-shadow: none; break-after: page; }
+        .page:last-child { break-after: auto; }
+      }
+    </style>
+  </head>
+  <body class:list={[{ embed }]}>
+    {!embed && (
+      <div class="toolbar">
+        <a href={`/proposals/${id}`}>Back to the proposal</a>
+        <button type="button" onclick="window.print()">Print or save as a PDF</button>
+      </div>
+    )}
+    <div class="sheets">
+      {pages.map((page) => (
+        <section class:list={["page", page.kind]} data-page={page.kind}>
+          {sprig && <img class="sprig top" src={sprig} alt="" />}
+          {sprig && <img class="sprig bottom" src={sprig} alt="" />}
+
+          {page.kind === "cover" && (
+            <div class="grid">
+              <img class="logo" src={logo} alt="Isabloom Floral Design" />
+              <p class="kicker">Wedding Proposal</p>
+              {page.names[0] && <p class:list={["name", page.names[1] ? "one" : "only"]}>{page.names[0]}</p>}
+              {page.names[1] && <p class="amp">&amp;</p>}
+              {page.names[1] && <p class="name two">{page.names[1]}</p>}
+              {page.date && <p class="date">{page.date}</p>}
+              {page.venue && <p class="venue">{page.venue}</p>}
+            </div>
+          )}
+
+          {page.kind === "vision" && (
+            <>
+              <div class="grid">
+                <div class="style"><h2 class="heading">The Style</h2>{page.style && <div class="body" set:html={richTextHtml(page.style)} />}</div>
+                <div class="palette">
+                  <h2 class="heading">The Colour Palette</h2>
+                  {page.palette && <div class="body" set:html={richTextHtml(page.palette)} />}
+                  {page.colours.length > 0 && <div class="swatches" data-swatches>{page.colours.map((c) => <span class="swatch" style={`background:${c}`} title={c} />)}</div>}
+                </div>
+                <div class="flowers"><h2 class="heading">The Flowers</h2>{page.flowers && <div class="body" set:html={richTextHtml(page.flowers)} />}</div>
+              </div>
+              <p class="maker">Isabloom Floral Design</p>
+            </>
+          )}
+
+          {page.kind === "sections" && (
+            <>
+              {page.heading && <h1 class="heading page-heading">{page.heading}</h1>}
+              <div class:list={["slots", { halves: page.sections[0]?.size === "half" }]}>
+                {page.sections.map((s) => (
+                  <div class:list={["slot", s.size, `text-${s.textSide}`]} data-section={s.title}>
+                    <div class="words">
+                      <h2 class="heading">{s.title}</h2>
+                      <div class="body">
+                        <Fragment set:html={sectionHtml(s)} />
+                        {s.options.map((o) => (
+                          <>
+                            {o.description && <p>{o.description}</p>}
+                            <p class="price">{o.price}</p>
+                          </>
+                        ))}
+                      </div>
+                      {s.tooLong && <p class="too-long screen-only">Too long to fit on a page: shorten the words.</p>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p class="maker">Isabloom Floral Design</p>
+            </>
+          )}
+
+          {page.kind === "summary" && (
+            <>
+              <h1 class="heading page-heading">The Summary</h1>
+              <div class="grid">
+                <table>
+                  <tbody>
+                    {page.rows.map((r) => (
+                      <tr><td class="label">{r.label}</td><td class="amount">{r.price}</td><td class="note">{r.note && `*${r.note}`}</td></tr>
+                    ))}
+                    <tr class="total"><td class="label">Total</td><td class="amount" data-total>{page.total}</td><td></td></tr>
+                  </tbody>
+                </table>
+                <ul class="terms">{page.terms.map((t) => <li>* {t}</li>)}</ul>
+                {page.notes && <div class="notes"><h3>Notes</h3><div class="body" set:html={richTextHtml(page.notes)} /></div>}
+                <img class="logo" src={logo} alt="Isabloom Floral Design" />
+                <p class="small-print">* All imagery used is an example of what we will aim to create for your wedding day<br />* This proposal is the property of Isabloom Floral Design and should not be redistributed without permission</p>
+              </div>
+            </>
+          )}
+        </section>
+      ))}
+    </div>
+    <script is:inline>
+      // On screen, shrink the sheets to fit the window; print and the PDF always use the full size.
+      const fit = () => document.querySelector(".sheets").style.setProperty("--scale", String(Math.min(1, (document.documentElement.clientWidth - 24) / 1123)));
+      fit();
+      addEventListener("resize", fit);
+    </script>
+  </body>
+</html>
