@@ -115,3 +115,7 @@ export const ENTRY_PLURAL: Record<EntryKind, string> = {
   day: "Day sheet",
   link: "Links",
 };
+
+/** A moment as she reads it, in UK time: "4 Dec, 13:05". */
+export const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });

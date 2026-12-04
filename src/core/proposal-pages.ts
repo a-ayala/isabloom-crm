@@ -174,3 +174,9 @@ function summary(p: ProposalPagesInput): ProposalPage {
 }
 
 const filled = (rich: string | null) => (plainText(rich) ? rich : null);
+
+/** The PDF's file name, as she names her proposals: "Priya & Tom 23rd August 2027.pdf". */
+export function proposalPdfName(names: string | null, date: IsoDate | null): string {
+  const name = [names?.trim() || "Proposal", date ? dateWords(date) : ""].filter(Boolean).join(" ");
+  return `${name.replace(/[\\/:*?"<>|]+/g, "").slice(0, 120)}.pdf`;
+}

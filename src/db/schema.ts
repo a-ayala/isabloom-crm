@@ -177,6 +177,9 @@ export const proposals = sqliteTable(
     // Gallery Photos for the vision page, in order.
     stylePhotos: text("style_photos", { mode: "json" }).$type<string[]>().notNull().default([]),
     flowerPhotos: text("flower_photos", { mode: "json" }).$type<string[]>().notNull().default([]),
+    // The last PDF made of the Proposal pages, kept in R2 (FILES) under pdfKey, and when.
+    pdfKey: text("pdf_key"),
+    pdfMadeAt: text("pdf_made_at"),
     depositPercent: integer("deposit_percent").notNull().default(10),
     createdAt: createdAt(),
   },
@@ -222,7 +225,7 @@ export const timeOff = sqliteTable("time_off", {
   createdAt: createdAt(),
 });
 
-// A Photo in the Florist's Gallery. The file itself is in R2 (the PHOTOS bucket) under `key`.
+// A Photo in the Florist's Gallery. The file itself is in R2 (the FILES bucket) under `key`.
 export const photos = sqliteTable("photos", {
   id: id(),
   name: text("name").notNull(),

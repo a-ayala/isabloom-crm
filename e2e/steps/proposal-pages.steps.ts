@@ -101,3 +101,22 @@ Then("the flowers have {int} photos", async ({ page }, count: number) => {
 Then("the page shows {string} at {string}", async ({ page }, title: string, price: string) => {
   await expect(page.locator(`[data-section="${title}"] .price`)).toHaveText(price);
 });
+
+When("I generate the PDF", async ({ page }) => {
+  await submit(page, page.getByRole("button", { name: "Generate PDF" }));
+});
+
+When("I generate it again", async ({ page }) => {
+  await submit(page, page.getByRole("button", { name: "Generate again" }));
+});
+
+Then("the proposal has one PDF attached", async ({ page }) => {
+  await expect(page.locator("[data-pdf-link]")).toHaveCount(1);
+  await expect(page.getByRole("status").or(page.locator("[role=alert]")).first()).toBeVisible();
+  const link = page.locator("[data-pdf-link]");
+  await expect(link).toContainText("Proposal PDF");
+  const response = await page.request.get((await link.getAttribute("href"))!);
+  expect(response.headers()["content-type"]).toBe("application/pdf");
+  expect(response.headers()["content-disposition"]).toContain("Ada & Ben 15th June 2030.pdf");
+  expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
+});

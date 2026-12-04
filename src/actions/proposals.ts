@@ -1,8 +1,10 @@
 import { z } from "astro/zod";
-import { makeCanvaCopy, updateProposal } from "@/app";
+import { makeCanvaCopy, makeProposalPdf, updateProposal } from "@/app";
 import { proposalTotals, readDepositPercent, readPaletteColours, readPhotoIds, refuse, sectionPrice, STYLE_MAX_PHOTOS } from "@/core";
 import { money, sectionPriceLabel } from "@/lib/format";
 import { canva, canvaConfig } from "@/lib/canva";
+import { files } from "@/lib/files";
+import { pdfMaker } from "@/lib/pdf";
 import { store } from "@/lib/store";
 import { id, optional, optionalDate, richText, text } from "./fields";
 import { readProposalForm } from "./proposal-form";
@@ -45,6 +47,20 @@ export const proposals = {
       ? `Canva copy made. Add these by hand, as the template has no room: ${leftOut.join(", ")}.`
       : "Canva copy made. Add the photos and swatches in Canva.";
     return { to: `/proposals/${proposalId}`, notice };
+  }),
+
+  /**
+   * Make the PDF: saves the editor first, then has the headless browser print the Proposal pages,
+   * with her sign-in so it can open them, and attaches the PDF to the Proposal.
+   */
+  makePdf: rawFormAction(async (f, context) => {
+    await save(f);
+    const { proposalId } = readFields(z.object({ proposalId: id() }), f);
+    const url = new URL(`/proposals/${proposalId}/pages`, context.url).toString();
+    // Cloudflare Access's sign-in cookie; there is none in development or staging's open mode.
+    const access = context.cookies.get("CF_Authorization")?.value;
+    await makeProposalPdf(store(), files(), pdfMaker(), proposalId, { url, signIn: access ? [{ name: "CF_Authorization", value: access }] : [] }, new Date().toISOString());
+    return { to: `/proposals/${proposalId}`, notice: "PDF generated and attached to the proposal." };
   }),
 
   save: rawFormAction(async (f) => {

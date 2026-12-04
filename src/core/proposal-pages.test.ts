@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { proposalPages, readPhotoIds, squareGrid, type ProposalPage, type ProposalPagesInput, type ProposalSection } from "./index";
+import { proposalPages, proposalPdfName, readPhotoIds, squareGrid, type ProposalPage, type ProposalPagesInput, type ProposalSection } from "./index";
 
 const section = (title: string, over: Partial<ProposalSection> = {}): ProposalSection => ({
   title,
@@ -150,5 +150,13 @@ describe("a grid of squares", () => {
     expect(squareGrid(1, 964, 150, 4)).toEqual({ columns: 1, size: 150 });
     expect(squareGrid(12, 964, 150, 4)).toEqual({ columns: 12, size: 76 });
     expect(squareGrid(24, 964, 150, 4)).toEqual({ columns: 12, size: 73 });
+  });
+});
+
+describe("the proposal PDF's file name", () => {
+  it("is the names and the date, as she names her proposals", () => {
+    expect(proposalPdfName("Priya & Tom", "2027-08-23")).toBe("Priya & Tom 23rd August 2027.pdf");
+    expect(proposalPdfName(null, null)).toBe("Proposal.pdf");
+    expect(proposalPdfName("A/B: C", null)).toBe("AB C.pdf");
   });
 });

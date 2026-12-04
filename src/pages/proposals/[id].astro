@@ -14,9 +14,10 @@ import PhotoPicker from "@/components/app/PhotoPicker.astro";
 import { loadBinder, loadBook } from "@/app";
 import { PALETTE_MAX_COLOURS, PROPOSAL_PARTS, STYLE_MAX_PHOTOS, proposalTotals, sectionPrice, type ProposalSection } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
-import { longDate, money } from "@/lib/format";
+import { dateTime, longDate, money } from "@/lib/format";
 import { store } from "@/lib/store";
 import { canvaConfig } from "@/lib/canva";
+import { pdfMaker } from "@/lib/pdf";
 import { canvaConnected as hasCanvaSignIn } from "@/app";
 
 const id = Astro.params.id!;
@@ -31,6 +32,7 @@ const sections: ProposalSection[] = saved.length ? saved : [{ title: "", descrip
 // Saved fees, and one blank row to add another; "+ Add a fee" adds more.
 const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
+const pdfStandIn = pdfMaker().standIn;
 const canvaConnected = !!canvaConfig() && (await hasCanvaSignIn(store()));
 const canvaReady = canvaConnected && !!canvaConfig()?.brandTemplateId;
 // Parts already used on this proposal, then her template's, offered as she types.
@@ -115,9 +117,15 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
       </Panel>
       <Panel title="Design">
         <div class="space-y-4">
-          <div>
-            <a href={`/proposals/${id}/pages`} target="_blank" class="inline-flex h-10 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">See the proposal pages ↗</a>
-            <p class="mt-1 text-xs text-muted-foreground">Laid out in your template's design, ready to print or save as a PDF.</p>
+          <div class="space-y-2" data-pdf>
+            <button type="submit" formaction={actions.proposals.makePdf} class="h-10 w-full rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">{proposal.pdfKey ? "Generate again" : "Generate PDF"}</button>
+            {proposal.pdfKey && proposal.pdfMadeAt && (
+              <a href={`/proposals/${id}/pdf`} target="_blank" class="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm hover:bg-muted" data-pdf-link>
+                <span>Proposal PDF</span><span class="text-xs text-muted-foreground">made {dateTime(proposal.pdfMadeAt)}</span>
+              </a>
+            )}
+            <a href={`/proposals/${id}/pages`} target="_blank" class="block text-center text-sm text-accent-foreground hover:underline">See the proposal pages ↗</a>
+            <p class="text-xs text-muted-foreground">Makes the PDF from the pages as they stand and keeps it with the proposal. Generating again replaces it.{pdfStandIn && " Here in development it is a one-page stand-in."}</p>
           </div>
           <div>
             <label class="label" for="canvaUrl">Canva design link</label>

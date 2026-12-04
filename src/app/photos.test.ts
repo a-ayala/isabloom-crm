@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { memoryStore } from "@/adapters/memory";
-import { memoryPhotos } from "@/adapters/memory-photos";
+import { memoryFiles } from "@/adapters/memory-files";
 import { addPhotos, removePhoto, updatePhoto } from "./index";
 
 const file = (name: string, type = "image/jpeg", size = 1000) => ({ name, type, size, arrayBuffer: async () => new ArrayBuffer(size) });
@@ -8,7 +8,7 @@ const file = (name: string, type = "image/jpeg", size = 1000) => ({ name, type, 
 describe("the gallery", () => {
   it("keeps each photo's file and names it from the file", async () => {
     const store = memoryStore();
-    const files = memoryPhotos();
+    const files = memoryFiles();
     const { ids } = await addPhotos(store, files, [file("blush-peony_bouquet.jpg"), file("arch.png", "image/png")]);
     const photos = await store.find("photos", {});
     expect(photos.map((p) => [p.name, p.tags, p.contentType])).toEqual([
@@ -20,7 +20,7 @@ describe("the gallery", () => {
 
   it("keeps none of a batch when one file isn't a photo", async () => {
     const store = memoryStore();
-    const files = memoryPhotos();
+    const files = memoryFiles();
     await expect(addPhotos(store, files, [file("a.jpg"), file("notes.pdf", "application/pdf")])).rejects.toThrow("isn't a photo");
     expect(await store.find("photos", {})).toEqual([]);
     expect(files.keys()).toEqual([]);
@@ -28,7 +28,7 @@ describe("the gallery", () => {
 
   it("renames a photo and sets its tags", async () => {
     const store = memoryStore();
-    const { ids } = await addPhotos(store, memoryPhotos(), [file("IMG_1.jpg")]);
+    const { ids } = await addPhotos(store, memoryFiles(), [file("IMG_1.jpg")]);
     await updatePhoto(store, ids[0]!, { name: " Garden rose  buttonhole ", tags: "Buttonhole, rose" });
     const [photo] = await store.find("photos", {});
     expect([photo!.name, photo!.tags]).toEqual(["Garden rose buttonhole", ["buttonhole", "rose"]]);
@@ -36,7 +36,7 @@ describe("the gallery", () => {
 
   it("takes a photo and its file out of the gallery", async () => {
     const store = memoryStore();
-    const files = memoryPhotos();
+    const files = memoryFiles();
     const { ids } = await addPhotos(store, files, [file("a.jpg")]);
     await removePhoto(store, files, ids[0]!);
     expect(await store.find("photos", {})).toEqual([]);
