@@ -25,7 +25,7 @@ const options = section.options.length ? section.options.map((o) => ({ ...o, pri
       <div><label class="label" for={`s${s}_desc`}>Description</label><textarea class="field" id={`s${s}_desc`} name={`s${s}_desc`} rows="2" data-rich>{section.description}</textarea></div>
     </div>
     <fieldset>
-      <legend class="label">Options: a price, and a description if it helps. Leave the price off a section that only describes. With several options, pick the one the couple chose.</legend>
+      <legend class="label">Options</legend>
       <div class="space-y-2" data-options>
         {options.map((o, j) => <ProposalOptionRow s={s} o={j} description={o.description} price={o.price} chosen={section.chosen === j} />)}
       </div>

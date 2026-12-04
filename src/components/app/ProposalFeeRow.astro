@@ -9,7 +9,7 @@ interface Props {
 }
 const { f, label = "", price = "" } = Astro.props;
 ---
-<ItemBox class="grid grid-cols-[minmax(0,1fr)_6rem] gap-2" data-fee>
+<ItemBox class="grid grid-cols-[minmax(0,1fr)_5rem] gap-2" data-fee>
   <div><label class="sr-only" for={`f${f}_label`}>Fee</label><input class="field" id={`f${f}_label`} name={`f${f}_label`} value={label} placeholder="e.g. Travel" /></div>
   <div><label class="sr-only" for={`f${f}_price`}>Amount (£)</label><input class="field num" id={`f${f}_price`} name={`f${f}_price`} inputmode="decimal" value={price} placeholder="£" /></div>
 </ItemBox>
