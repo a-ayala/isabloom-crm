@@ -147,6 +147,21 @@ _Avoid_: Extra, surcharge
 What a Couple's wedding is worth: its Proposal total as it stands today. It is never typed and moves whenever the Proposal does.
 _Avoid_: Price, total (when meaning the agreed amount)
 
+
+## Gallery
+
+**Gallery**:
+The Florist's own photos, kept in the CRM to illustrate Proposals: past work, flowers, ideas. Each is a Photo.
+_Avoid_: Library, media, assets, uploads
+
+**Photo**:
+A picture in the Gallery, with a name she gives it and Tags. Shrunk to 2000 pixels on the long side when added, which is plenty for a printed page.
+_Avoid_: Image, asset, file
+
+**Tag**:
+A word or two on a Photo saying what it shows, such as bouquet, buttonhole or peony, to find it again. Lower-case, any number per Photo.
+_Avoid_: Label, category
+
 ## Money
 
 **Invoice**:

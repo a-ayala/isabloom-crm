@@ -13,3 +13,4 @@ export * from "./couples";
 export { newId, StoreClash, type Change, type Store } from "./store";
 export type { Payments, PaymentRequest } from "./payments";
 export * from "./canva";
+export { addPhotos, photoFile, removePhoto, updatePhoto, type PhotoFiles, type PhotoUpload } from "./photos";

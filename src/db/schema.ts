@@ -219,6 +219,17 @@ export const timeOff = sqliteTable("time_off", {
   createdAt: createdAt(),
 });
 
+// A Photo in the Florist's Gallery. The file itself is in R2 (the PHOTOS bucket) under `key`.
+export const photos = sqliteTable("photos", {
+  id: id(),
+  name: text("name").notNull(),
+  tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
+  key: text("key").notNull(),
+  contentType: text("content_type").notNull(),
+  bytes: integer("bytes").notNull(),
+  createdAt: createdAt(),
+});
+
 // Insights context: facts gathered about booked Couples, kept as JSON for later analysis.
 // It reads the rest of the book but nothing else reads or writes these rows.
 export const insightSnapshots = sqliteTable(

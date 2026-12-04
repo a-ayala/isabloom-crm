@@ -1,0 +1,101 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import { actions } from "astro:actions";
+import { Button } from "@/components/ui/button";
+import { galleryTags, inGallery } from "@/core";
+import { store } from "@/lib/store";
+
+/** The Gallery: her photos, each with a name and tags, to pick from for a Proposal. */
+const all = (await store().find("photos", {})).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const tag = Astro.url.searchParams.get("tag");
+const search = Astro.url.searchParams.get("q") ?? "";
+const photos = all.filter((p) => inGallery(p, { tag, search }));
+const tags = galleryTags(all);
+const href = (t: string | null) => {
+  const u = new URLSearchParams();
+  if (t) u.set("tag", t);
+  if (search) u.set("q", search);
+  return `/gallery${u.size ? `?${u}` : ""}`;
+};
+---
+<AppLayout title="Gallery">
+  <PageHeader title="Gallery" subtitle="Your photos, named and tagged, to add to proposals." />
+
+  <Panel title="Add photos">
+    <form method="post" action={actions.gallery.add} enctype="multipart/form-data" class="flex flex-wrap items-center gap-3" data-add-photos>
+      <label class="label sr-only" for="photos">Photos</label>
+      <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple class="text-sm" />
+      <Button type="submit">Add photos</Button>
+      <p class="w-full text-xs text-muted-foreground" data-add-state>Large photos are shrunk to 2000 pixels before they are sent, which is plenty for a printed page.</p>
+    </form>
+  </Panel>
+
+  <div class="mt-6 flex flex-wrap items-center gap-2" aria-label="Tags">
+    <a href={href(null)} aria-current={!tag ? "page" : undefined} class:list={["rounded-full border px-3 py-1 text-sm", !tag ? "border-foreground bg-secondary" : "border-border hover:bg-muted"]}>All <span class="text-muted-foreground">{all.length}</span></a>
+    {tags.map((t) => (
+      <a href={href(t.tag)} aria-current={tag === t.tag ? "page" : undefined} class:list={["rounded-full border px-3 py-1 text-sm", tag === t.tag ? "border-foreground bg-secondary" : "border-border hover:bg-muted"]}>{t.tag} <span class="text-muted-foreground">{t.count}</span></a>
+    ))}
+    <form method="get" action="/gallery" class="ml-auto flex gap-2">
+      {tag && <input type="hidden" name="tag" value={tag} />}
+      <label class="sr-only" for="q">Find</label>
+      <input class="field w-48" id="q" name="q" value={search} placeholder="Find by name or tag" />
+    </form>
+  </div>
+
+  {photos.length === 0 ? (
+    <p class="mt-8 text-sm text-muted-foreground" data-gallery-empty>{all.length === 0 ? "No photos yet. Add some above." : "No photos match. Try another tag or word."}</p>
+  ) : (
+    <ul class="mt-6 grid gap-4 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]" data-gallery>
+      {photos.map((p) => (
+        <li class="overflow-hidden rounded-xl border border-border bg-card" data-photo={p.name}>
+          <img src={`/photos/${p.id}`} alt={p.name} loading="lazy" class="aspect-square w-full object-cover" />
+          <form method="post" action={actions.gallery.update} class="space-y-2 p-3">
+            <input type="hidden" name="photoId" value={p.id} />
+            <div><label class="label" for={`name-${p.id}`}>Name</label><input class="field" id={`name-${p.id}`} name="name" value={p.name} /></div>
+            <div><label class="label" for={`tags-${p.id}`}>Tags</label><input class="field" id={`tags-${p.id}`} name="tags" value={p.tags.join(", ")} placeholder="e.g. bouquet, peony" /></div>
+            <div class="flex items-center justify-between gap-2">
+              <Button type="submit" variant="outline">Save</Button>
+              <button type="submit" formaction={actions.gallery.remove.toString()} class="text-sm text-muted-foreground hover:text-destructive hover:underline" data-remove-photo>Remove</button>
+            </div>
+          </form>
+        </li>
+      ))}
+    </ul>
+  )}
+
+  <script is:inline>
+    // Shrink photos to 2000 pixels on the long side before sending them, so phone photos upload
+    // quickly and the proposal PDFs stay small. A photo already small enough goes as it is.
+    (() => {
+      const form = document.querySelector("[data-add-photos]");
+      const input = form.querySelector('input[type="file"]');
+      const state = form.querySelector("[data-add-state]");
+      let ready = false;
+      const MAX = 2000;
+      const shrink = async (file) => {
+        const bitmap = await createImageBitmap(file).catch(() => null);
+        if (!bitmap) return file;
+        const scale = Math.min(1, MAX / Math.max(bitmap.width, bitmap.height));
+        if (scale === 1 && file.size < 1_500_000) return file;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+        return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+      };
+      form.addEventListener("submit", async (e) => {
+        if (ready || !input.files.length) return;
+        e.preventDefault();
+        state.textContent = "Getting your photos ready…";
+        const list = new DataTransfer();
+        for (const f of input.files) list.items.add(await shrink(f));
+        input.files = list.files;
+        ready = true;
+        form.requestSubmit();
+      });
+    })();
+  </script>
+</AppLayout>

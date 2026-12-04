@@ -69,3 +69,4 @@ export { studioFolders, type BinderInFolder, type FolderBook, type FolderFigures
 export { binderEntries, filterBinder, linkTitle, linkUrl, noteTitle, ENTRY_KINDS, type BinderEntry, type Entry, type EntryBook, type EntryKind, type KindInBinder } from "./entries";
 export { canvaCopy, canvaDesignTitle, canvaSignInFresh, checkCanvaCopy, templateFieldsOnly, CANVA_SECTION_SLOTS, dateWords, plainText, pounds, splitNames, type CanvaCopy, type CanvaCopyInput } from "./canva-copy";
 export { proposalPages, PROPOSAL_PARTS, type PageSection, type ProposalPage, type ProposalPagesInput } from "./proposal-pages";
+export { checkPhotoFile, galleryTags, inGallery, photoName, readTags, PHOTO_MAX_BYTES, PHOTO_TYPES } from "./photo";

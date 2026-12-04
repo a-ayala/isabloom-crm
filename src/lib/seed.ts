@@ -18,6 +18,7 @@ export async function clearAll() {
     d.delete(t.couples),
     d.delete(t.timeOff),
     d.delete(t.venues),
+    d.delete(t.photos),
   ]);
 }
 
