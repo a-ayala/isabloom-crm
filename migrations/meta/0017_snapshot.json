@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "715c937c-3734-4d87-b877-a4ac890294bf",
+  "id": "31179716-569a-4ffe-9a1e-f3c332deb03d",
   "prevId": "1ebb3e8a-8f65-4846-8392-01789b0c4379",
   "tables": {
     "couples": {
@@ -515,27 +515,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "deposit_pence": {
-          "name": "deposit_pence",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "deposit_due_on": {
-          "name": "deposit_due_on",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "deposit_paid_at": {
-          "name": "deposit_paid_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -935,6 +914,27 @@
         },
         "palette": {
           "name": "palette",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "style": {
+          "name": "style",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "flowers": {
+          "name": "flowers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

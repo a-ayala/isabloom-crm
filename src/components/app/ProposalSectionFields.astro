@@ -1,7 +1,8 @@
 ---
 import Panel from "@/components/app/Panel.astro";
+import PhotoPicker from "@/components/app/PhotoPicker.astro";
 import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
-import type { ProposalSection } from "@/core";
+import { SECTION_MAX_PHOTOS, type ProposalSection } from "@/core";
 import { sectionPriceLabel } from "@/lib/format";
 
 /** One section of the Proposal editor. `s` is "__S__" inside the Add section template. */
@@ -10,20 +11,24 @@ interface Props {
   section?: ProposalSection;
   /** The section's price from the business logic: null when an option is still to be chosen. */
   price?: number | null;
+  /** Its Photos, in order, as the gallery names them. */
+  photos?: readonly { id: string; name: string }[];
 }
-const { s, section = { title: "", description: "", options: [], chosen: null }, price } = Astro.props;
+const { s, section = { title: "", description: "", options: [], chosen: null }, price, photos = [] } = Astro.props;
 const pounds = (p: number) => (p / 100).toFixed(2);
 const saved = !!(section.title || section.description);
 // A saved option always has a price, £0 included; the blank row of a new section has none.
 const options = section.options.length ? section.options.map((o) => ({ ...o, price: pounds(o.pricePence) })) : [{ description: "", price: "" }];
 ---
-<Panel title={section.title || "New section"}>
+<Panel title={section.title || "New section"} note={section.part || undefined}>
   <span slot="action" class="text-sm text-muted-foreground num" data-price>{saved ? sectionPriceLabel(price ?? null) : ""}</span>
-  <div class="space-y-3" data-section={s}>
-    <div class="grid gap-3 @3xl:grid-cols-[14rem_minmax(0,1fr)]">
-      <div><label class="label" for={`s${s}_title`}>Section title</label><input class="field" id={`s${s}_title`} name={`s${s}_title`} value={section.title} placeholder="e.g. Bridal bouquet" /></div>
-      <div><label class="label" for={`s${s}_desc`}>Description</label><textarea class="field" id={`s${s}_desc`} name={`s${s}_desc`} rows="2" data-rich>{section.description}</textarea></div>
+  <div class="space-y-4" data-section={s}>
+    <div class="grid gap-3 @xl:grid-cols-[minmax(0,1fr)_16rem]">
+      <div><label class="label" for={`s${s}_title`}>Section title</label><input class="field" id={`s${s}_title`} name={`s${s}_title`} value={section.title} placeholder="e.g. The Bridal Bouquet" /></div>
+      <div><label class="label" for={`s${s}_part`}>Part</label><input class="field" id={`s${s}_part`} name={`s${s}_part`} value={section.part ?? ""} list="proposal-parts" placeholder="e.g. The Ceremony" /></div>
     </div>
+    <div><label class="label" for={`s${s}_desc`}>Description</label><textarea class="field" id={`s${s}_desc`} name={`s${s}_desc`} rows="3" data-rich>{section.description}</textarea></div>
+    <PhotoPicker name={`s${s}_photo`} label="Photos" photos={photos} max={SECTION_MAX_PHOTOS} />
     <fieldset>
       <legend class="label">Options</legend>
       <div class="space-y-2" data-options>
@@ -32,6 +37,8 @@ const options = section.options.length ? section.options.map((o) => ({ ...o, pri
       <button type="button" class="mt-2 text-sm font-medium text-accent-foreground hover:underline" data-add-option>+ Add an option</button>
     </fieldset>
     <input type="hidden" name={`s${s}_remove`} value="" data-remove-field />
-    <button type="button" class="text-sm text-muted-foreground hover:text-destructive hover:underline" data-remove-section>Remove section</button>
+    <div class="border-t border-border pt-3 text-right">
+      <button type="button" class="text-sm text-muted-foreground hover:text-destructive hover:underline" data-remove-section>Remove section</button>
+    </div>
   </div>
 </Panel>

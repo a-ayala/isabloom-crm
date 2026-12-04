@@ -18,6 +18,7 @@ export async function clearAll() {
     d.delete(t.couples),
     d.delete(t.timeOff),
     d.delete(t.venues),
+    d.delete(t.photos),
   ]);
 }
 
@@ -88,10 +89,13 @@ export async function loadSampleData(today: IsoDate) {
     {
       id: entry(w.nair, "proposal", -10), coupleId: w.nair, canvaUrl: "https://www.canva.com/", names: "Priya & Tom", date: on(262), venue: "Hampton Barn",
       palette: "Deep plum, blush and copper", paletteColours: ["#5b2a3c", "#e7c1bd", "#b8734a"],
+      style: "Moody and romantic, with velvety textures and loose, trailing shapes.",
+      flowers: "Dahlias, garden roses, ranunculus, scabious, cosmos and amaranthus",
+      notes: "Everything delivered to Hampton Barn on the morning of the wedding.",
       sections: [
-        section("Ceremony installation", "Hanging installation over the barn floor", [option(1800, "Dried and fresh blooms on a suspended frame")]),
-        section("Bridal bouquet", "Loose and trailing", [option(150, "Large: garden roses, dahlias and ribbon"), option(200, "Extra large, with trailing amaranthus")]),
-        section("Reception centres", "16 tables", [option(2880, "8 tall, 8 low")]),
+        { ...section("Bridal bouquet", "Loose and trailing", [option(150, "Large: garden roses, dahlias and ribbon"), option(200, "Extra large, with trailing amaranthus")]), part: "The Bridal Party & Groomsmen" },
+        { ...section("Ceremony installation", "Hanging installation over the barn floor", [option(1800, "Dried and fresh blooms on a suspended frame")]), part: "The Ceremony" },
+        { ...section("Reception centres", "16 tables", [option(2880, "8 tall, 8 low")]), part: "The Reception" },
       ],
       fees: [{ label: "Travel", pricePence: 4500 }, { label: "Set-up and breakdown", pricePence: 25000 }],
     },

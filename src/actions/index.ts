@@ -39,6 +39,7 @@ import { clearAll, loadSampleData } from "@/lib/seed";
 import { canva, canvaConfig } from "@/lib/canva";
 import { store } from "@/lib/store";
 import { choice, date, id, optional, optionalDate, pounds, posted, required, richText, text } from "./fields";
+import { gallery } from "./gallery";
 import { proposals } from "./proposals";
 import { formAction, rawFormAction, readFields } from "./run";
 
@@ -240,6 +241,7 @@ export const server = {
   },
 
   proposals,
+  gallery,
 };
 
 function checkWipe(confirm: string) {

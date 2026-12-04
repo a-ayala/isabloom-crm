@@ -36,6 +36,7 @@ export const TABLES = [
   "invoices",
   "settings",
   "timeOff",
+  "photos",
 ] as const;
 export type TableName = (typeof TABLES)[number];
 

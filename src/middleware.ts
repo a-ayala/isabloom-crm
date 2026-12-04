@@ -37,8 +37,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.user = identity;
   context.locals.openAccess = open;
   const response = (await formAction(context)) ?? (await next());
-  response.headers.set("cache-control", "private, no-store");
-  response.headers.set("x-frame-options", "DENY");
+  // Pages are never cached; a route that is safe to keep (a Gallery photo) says so itself.
+  if (!response.headers.has("cache-control")) response.headers.set("cache-control", "private, no-store");
+  // Only the CRM itself may frame its pages: the proposal editor previews the Proposal pages.
+  response.headers.set("x-frame-options", "SAMEORIGIN");
   response.headers.set("referrer-policy", "same-origin");
   response.headers.set("x-content-type-options", "nosniff");
   return response;

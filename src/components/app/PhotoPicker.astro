@@ -1,0 +1,29 @@
+---
+/**
+ * Photos picked from the Gallery for one place on a Proposal (a Section, the Style, the Flowers):
+ * small squares in order, each with a hidden field, and a button that opens the gallery picker
+ * (PhotoDialog). `max` is how many fit, or none for any number.
+ */
+interface Props {
+  name: string;
+  label: string;
+  photos?: readonly { id: string; name: string }[];
+  max?: number | undefined;
+}
+const { name, label, photos = [], max } = Astro.props;
+---
+<div data-photo-picker data-name={name} data-max={max ?? ""} data-label={label}>
+  <span class="label">{label}{max ? <span class="font-normal text-muted-foreground"> (up to {max})</span> : null}</span>
+  <ul class="flex flex-wrap gap-2" data-picked>
+    {photos.map((p) => (
+      <li class="relative" data-picked-photo={p.id}>
+        <img src={`/photos/${p.id}`} alt={p.name} class="size-16 rounded-md object-cover" />
+        <input type="hidden" name={name} value={p.id} />
+        <button type="button" data-unpick aria-label={`Take out ${p.name}`} class="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border border-border bg-card text-xs leading-none text-muted-foreground hover:text-destructive">×</button>
+      </li>
+    ))}
+    <li>
+      <button type="button" data-pick class="grid size-16 place-items-center rounded-md border border-dashed border-border text-center text-xs leading-tight text-muted-foreground hover:bg-muted">Choose photos</button>
+    </li>
+  </ul>
+</div>
