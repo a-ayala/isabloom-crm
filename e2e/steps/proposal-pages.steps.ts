@@ -15,7 +15,8 @@ When("I put {string} under the part {string}", async ({ page }, title: string, p
 });
 
 When("I describe the style as {string}", async ({ page }, words: string) => {
-  await page.getByLabel("The style", { exact: true }).fill(words);
+  // A rich text field: type into its editor once it has replaced the text area.
+  await page.locator("#style + .rich .rich-body").fill(words);
 });
 
 When("I see the proposal pages", async ({ page }) => {
