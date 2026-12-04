@@ -91,8 +91,13 @@ export function bookedCoupleFacts({ couple: w, invoices, proposal }: CoupleInput
   const totals = proposal ? proposalTotals({ sections, fees: proposal.fees, depositPercent: proposal.depositPercent }) : null;
   const valuePence = totals?.totalPence ?? null;
   const money = revenue(invoices);
-  const paidDeposits = invoices.filter((i) => i.kind === "deposit" && i.status === "paid");
-  const depositPaidOn = paidDeposits.map((i) => (i.paidAt ? day(i.paidAt) : null)).filter((d): d is IsoDate => !!d).sort()[0] ?? null;
+  // Each Deposit paid: a Stripe Deposit, or a Wedding invoice's Deposit, on the day it was paid.
+  const paidDeposits = invoices.flatMap((i) => {
+    if (i.kind === "deposit" && i.status === "paid") return [{ on: i.paidAt ? day(i.paidAt) : null, pence: i.amountPence }];
+    if (i.kind === "wedding" && i.status !== "void" && i.depositPaidAt) return [{ on: day(i.depositPaidAt), pence: i.depositPence ?? 0 }];
+    return [];
+  });
+  const depositPaidOn = paidDeposits.map((p) => p.on).filter((d): d is IsoDate => !!d).sort()[0] ?? null;
   const enquiredOn = day(w.createdAt);
   return {
     version: FACTS_VERSION,
@@ -112,7 +117,7 @@ export function bookedCoupleFacts({ couple: w, invoices, proposal }: CoupleInput
     money: {
       invoicedPence: money.invoicedPence,
       paidPence: money.paidPence,
-      depositPaidPence: paidDeposits.reduce((sum, i) => sum + i.amountPence, 0),
+      depositPaidPence: paidDeposits.reduce((sum, p) => sum + p.pence, 0),
     },
     timeline: {
       enquiredOn,

@@ -1,6 +1,6 @@
 import { addDays, addMonths, type IsoDate } from "./dates";
 import type { MeetingPurpose } from "./meeting";
-import type { MoneyInvoice } from "./money";
+import { hasFinalBalance, type MoneyInvoice } from "./money";
 import { refuse } from "./refusal";
 import { isBooked, type Folder } from "./couple";
 
@@ -87,7 +87,7 @@ export function calendarItems(input: CalendarInput, range: DateRange): CalendarI
     const booked = isBooked(w);
     if (w.folder === "booked") {
       const before = addMonths(w.date, -MONTHS_BEFORE);
-      if (!input.invoices.some((i) => i.coupleId === w.id && i.kind === "final" && i.status !== "void")) add({ date: before, kind: "final_due", title: w.names, coupleId: w.id });
+      if (!hasFinalBalance(input.invoices.filter((i) => i.coupleId === w.id))) add({ date: before, kind: "final_due", title: w.names, coupleId: w.id });
     }
     add({ date: w.date, kind: "wedding", title: w.names, coupleId: w.id, ...(booked ? {} : { tentative: true as const }) });
   }

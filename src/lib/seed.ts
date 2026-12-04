@@ -110,6 +110,8 @@ export async function loadSampleData(today: IsoDate) {
     inv({ coupleId: w.hart, label: "Sophie & James Hart", kind: "deposit", description: "Wedding deposit", amountPence: 50000, status: "paid", issuedOn: on(-150), dueOn: on(-136), paidAt: on(-148), stripeInvoiceId: "in_standin_inv1002" }),
     inv({ coupleId: w.doyle, label: "Hannah & Mark Doyle", kind: "final", description: "Final balance", amountPence: 360000, status: "paid", issuedOn: on(-76), dueOn: on(-62), paidAt: on(-61), stripeInvoiceId: "in_standin_inv1003" }),
     inv({ coupleId: w.doyle, label: "Hannah & Mark Doyle", kind: "extra", description: "Two extra buttonholes", amountPence: 3000, status: "sent", issuedOn: on(-40), dueOn: on(-26), stripeInvoiceId: "in_standin_inv1004" }),
+    // Her own Wedding invoice, sent herself, with the Deposit in and the balance still to come.
+    inv({ coupleId: w.nair, label: "Priya Nair & Tom Ellis", kind: "wedding", description: "Wedding flowers", amountPence: 480000, depositPence: 120000, status: "sent", issuedOn: on(-5), depositDueOn: on(9), depositPaidAt: on(-2), dueOn: on(232) }),
   ];
 
   type Meeting = typeof t.meetings.$inferInsert;

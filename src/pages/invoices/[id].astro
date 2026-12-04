@@ -6,7 +6,7 @@ import { ENTRY_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { loadBinder, loadBook } from "@/app";
-import { invoiceActions, invoiceState } from "@/core";
+import { invoiceActions, invoiceDueOn, invoiceState, invoiceType, weddingInvoiceFigures } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { INVOICE_KIND_LABEL, INVOICE_STATE_LABEL, longDate, money, today } from "@/lib/format";
 import { payments } from "@/lib/payments";
@@ -14,18 +14,24 @@ import { store } from "@/lib/store";
 
 // One Invoice, opened from the folder as the bill itself: who it is to, the line and the total,
 // stamped with its state. Sending, paying and voiding sit under it, as the business logic allows.
+// A Wedding invoice also shows its Deposit and balance, each marked paid on its own, and prints.
 const id = Astro.params.id!;
 const book = await loadBook(store());
 const i = book.invoices.find((x) => x.id === id);
 const w = i && book.couples.find((x) => x.id === i.coupleId);
 if (!i || !w) return Astro.redirect("/invoices?error=That+invoice+no+longer+exists.", 303);
 const state = invoiceState(i, today());
-const can = invoiceActions(i.status);
-const standIn = payments().standIn;
+const can = invoiceActions(i);
+const wedding = invoiceType(i.kind) === "wedding";
+const figures = wedding ? weddingInvoiceFigures(i) : null;
+const standIn = payments().standIn && !wedding;
+// Before the Deposit is in, marking a Wedding invoice paid pays the whole of it.
+const paidWord = !wedding ? "Paid" : can.includes("deposit_paid") ? "Paid in full" : "Balance paid";
 const binder = await loadBinder(store(), w.id);
 const stamp: Record<typeof state, string> = {
   draft: "text-muted-foreground border-muted-foreground",
   unpaid: "text-steel border-steel",
+  deposit_paid: "text-forest border-forest",
   overdue: "text-destructive border-destructive",
   paid: "text-forest border-forest",
   void: "text-muted-foreground border-muted-foreground",
@@ -43,7 +49,7 @@ const stamp: Record<typeof state, string> = {
         <div><dt class="text-muted-foreground">For</dt><dd class="mt-0.5 font-medium">{i.label}</dd></div>
         <div>
           <dt class="text-muted-foreground">{i.status === "paid" ? "Paid" : i.issuedOn ? "Sent" : "Due"}</dt>
-          <dd class="mt-0.5 font-medium num">{i.status === "paid" ? longDate(i.paidAt) : i.issuedOn ? `${longDate(i.issuedOn)}, due ${longDate(i.dueOn)}` : longDate(i.dueOn)}</dd>
+          <dd class="mt-0.5 font-medium num">{i.status === "paid" ? longDate(i.paidAt) : i.issuedOn ? `${longDate(i.issuedOn)}, due ${longDate(invoiceDueOn(i))}` : longDate(invoiceDueOn(i))}</dd>
         </div>
       </dl>
       <table class="mt-8 w-full text-sm">
@@ -51,12 +57,26 @@ const stamp: Record<typeof state, string> = {
         <tbody><tr class="border-b border-dashed border-border"><td class="py-3"><span class="font-medium">{i.description}</span> <span class="text-muted-foreground">· {INVOICE_KIND_LABEL[i.kind]}</span></td><td class="num py-3 text-right">{money(i.amountPence)}</td></tr></tbody>
         <tfoot><tr><th class="pt-4 text-left font-display text-lg font-medium">Total</th><td class="num pt-4 text-right font-display text-2xl font-semibold">{money(i.amountPence)}</td></tr></tfoot>
       </table>
+      {figures && (
+        <dl class="mt-6 grid gap-3 text-sm @md:grid-cols-2" data-wedding-payments>
+          <div class="rounded-md border border-border px-3.5 py-3" data-payment="deposit">
+            <dt class="text-muted-foreground">Deposit</dt>
+            <dd class="mt-0.5 font-medium num">{money(figures.depositPence)}</dd>
+            <dd class="text-xs text-muted-foreground num" data-payment-state>{figures.depositPaid ? `Paid ${longDate(i.depositPaidAt)}` : i.depositDueOn ? `Due ${longDate(i.depositDueOn)}` : "Not paid yet"}</dd>
+          </div>
+          <div class="rounded-md border border-border px-3.5 py-3" data-payment="balance">
+            <dt class="text-muted-foreground">Balance</dt>
+            <dd class="mt-0.5 font-medium num">{money(figures.balancePence)}</dd>
+            <dd class="text-xs text-muted-foreground num" data-payment-state>{figures.balancePaid ? `Paid ${longDate(i.paidAt)}` : i.dueOn ? `Due ${longDate(i.dueOn)}` : "Not paid yet"}</dd>
+          </div>
+        </dl>
+      )}
       {i.stripeInvoiceId && <p class="mt-6 text-xs text-muted-foreground">Stripe {i.stripeUrl ? <a class="underline" href={i.stripeUrl}>{i.stripeInvoiceId}</a> : i.stripeInvoiceId}{standIn && " (stand-in)"}</p>}
     </div>
     {can.includes("sent") && (
       <form slot="after" method="post" action={actions.invoices.send}>
         <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
-        <Button type="submit">Send</Button>
+        <Button type="submit">{wedding ? "Mark sent" : "Send"}</Button>
       </form>
     )}
     {can.includes("paid") && standIn && (
@@ -65,13 +85,26 @@ const stamp: Record<typeof state, string> = {
         <Button type="submit" variant="outline">Simulate payment</Button>
       </form>
     )}
+    {wedding && (
+      <a slot="after" href={`/invoices/${id}/print`} class="text-sm text-muted-foreground underline hover:text-foreground">Print or save as PDF</a>
+    )}
+    {can.includes("deposit_paid") && (
+      <details slot="after" class="relative">
+        <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Deposit paid on…</summary>
+        <form method="post" action={actions.invoices.payDeposit} class="absolute right-0 z-10 mt-2 flex items-end gap-2 rounded-lg border border-border bg-popover p-3 shadow-lg">
+          <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
+          <div><label class="label" for={`deposit-${id}`}>Deposit paid on</label><input class="field" id={`deposit-${id}`} name="paidOn" type="date" value={today()} /></div>
+          <Button type="submit" variant="outline">Mark deposit paid</Button>
+        </form>
+      </details>
+    )}
     {can.includes("paid") && (
       <details slot="after" class="relative">
-        <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Paid on…</summary>
+        <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">{paidWord} on…</summary>
         <form method="post" action={actions.invoices.pay} class="absolute right-0 z-10 mt-2 flex items-end gap-2 rounded-lg border border-border bg-popover p-3 shadow-lg">
           <input type="hidden" name="invoiceId" value={id} /><input type="hidden" name="coupleId" value={w.id} />
-          <div><label class="label" for={`paid-${id}`}>Paid on</label><input class="field" id={`paid-${id}`} name="paidOn" type="date" value={today()} /></div>
-          <Button type="submit" variant="outline">Mark paid</Button>
+          <div><label class="label" for={`paid-${id}`}>{paidWord} on</label><input class="field" id={`paid-${id}`} name="paidOn" type="date" value={today()} /></div>
+          <Button type="submit" variant="outline">{paidWord === "Balance paid" ? "Mark balance paid" : "Mark paid"}</Button>
         </form>
       </details>
     )}

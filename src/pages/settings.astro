@@ -35,6 +35,11 @@ const insights = await insightsSummary();
         <div><label class="label" for="invoice_email">Email on invoices</label><input class="field" id="invoice_email" name="invoice_email" type="email" value={s.invoice_email ?? ""} /></div>
         <div><label class="label" for="vat_number">VAT number</label><input class="field" id="vat_number" name="vat_number" value={s.vat_number ?? ""} placeholder="Leave blank if not VAT registered" /></div>
         <div>
+          <label class="label" for="payment_details">How to pay, on wedding invoices</label>
+          <textarea class="field min-h-24" id="payment_details" name="payment_details" rows="4" placeholder="Bank name, account name, sort code and account number">{s.payment_details ?? ""}</textarea>
+          <p class="mt-1 text-xs text-muted-foreground">Shown at the bottom of every wedding invoice, with its number as the reference.</p>
+        </div>
+        <div>
           <label class="label" for="deposit_note">Usual wedding deposit</label>
           <input class="field" id="deposit_note" name="deposit_note" value={s.deposit_note ?? "25%"} />
           <p class="mt-1 text-xs text-muted-foreground">A reminder only. You type the deposit amount on each invoice.</p>

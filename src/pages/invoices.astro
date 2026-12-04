@@ -5,7 +5,7 @@ import Panel from "@/components/app/Panel.astro";
 import Empty from "@/components/app/Empty.astro";
 import InvoiceRow from "@/components/app/InvoiceRow.astro";
 import { loadBook } from "@/app";
-import { byInvoiceNumber, inInvoiceView, INVOICE_VIEWS, liveTotalPence, type InvoiceView } from "@/core";
+import { byInvoiceNumber, inInvoiceView, INVOICE_VIEWS, liveTotalPence, revenue, type InvoiceView } from "@/core";
 import { money, today } from "@/lib/format";
 import { payments } from "@/lib/payments";
 import { store } from "@/lib/store";
@@ -17,12 +17,14 @@ const raw = Astro.url.searchParams.get("status") as Filter | null;
 const filter: Filter = raw && filters.includes(raw) ? raw : "all";
 const book = await loadBook(store());
 const list = byInvoiceNumber(book.invoices.filter((i) => inInvoiceView(i, filter, t)), "newest first");
-const total = liveTotalPence(list);
+const owing = filter === "unpaid" || filter === "overdue";
+// Still to be paid takes off a Wedding invoice's Deposit once that is in.
+const total = owing ? revenue(list).outstandingPence : liveTotalPence(list);
 const standIn = payments().standIn;
 const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
 ---
 <AppLayout title="Invoices">
-  <PageHeader title="Invoices" subtitle="Every invoice is labelled with the couple it is for. Send them through Stripe; a payment marks them paid." />
+  <PageHeader title="Invoices" subtitle="Every invoice is labelled with the couple it is for. A Stripe payment marks its invoice paid; you mark your wedding invoices' deposit and balance paid yourself." />
   <nav aria-label="Invoice status" class="mb-6 flex flex-wrap gap-2">
     {filters.map((f) => (
       <a href={f === "all" ? "/invoices" : `/invoices?status=${f}`} aria-current={f === filter ? "page" : undefined}
@@ -33,7 +35,7 @@ const label = (f: Filter) => f.charAt(0).toUpperCase() + f.slice(1);
     {list.length === 0 ? <Empty message="No invoices here." /> : (
       <>
         <ul class="space-y-2">{list.map((i) => <InvoiceRow invoice={i} today={t} showCouple standIn={standIn} />)}</ul>
-        <p class="mt-4 text-sm text-muted-foreground">{list.length} invoices · <span class="num font-medium text-foreground">{money(total)}</span> {filter === "unpaid" || filter === "overdue" ? "still to be paid" : "excluding voided"}</p>
+        <p class="mt-4 text-sm text-muted-foreground">{list.length} invoices · <span class="num font-medium text-foreground">{money(total)}</span> {owing ? "still to be paid" : "excluding voided"}</p>
       </>
     )}
   </Panel>

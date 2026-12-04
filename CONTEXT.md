@@ -138,15 +138,19 @@ _Avoid_: Price, total (when meaning the agreed amount)
 ## Money
 
 **Invoice**:
-An Entry asking for payment: a Deposit, the Final balance, or an Extra. Each one names the Couple it is for and carries their names as its label ("Sophie & James Hart"), so the money figures never need to know what kind of work it was. It is created and sent through Stripe and marked paid when Stripe says so; until Stripe is connected, a stand-in answers instead and the Florist simulates the payment.
+An Entry asking for payment: a Wedding invoice, or through Stripe a Deposit, the Final balance, or an Extra. Each one names the Couple it is for and carries their names as its label ("Sophie & James Hart"), so the money figures never need to know what kind of work it was. A Stripe one is created and sent through Stripe and marked paid when Stripe says so; until Stripe is connected, a stand-in answers instead and the Florist simulates the payment.
 _Avoid_: Bill
 
+**Wedding invoice**:
+The Florist's own Invoice for a Couple's wedding, on her own layout rather than Stripe's: one document with the total, the Deposit inside it, and the balance, each with its due date. She sends it herself, prints it or saves it as a PDF, and marks the Deposit and the balance paid separately as each comes in. It counts as both the Deposit and the Final balance, so only Extras follow it. Offered first while nothing has booked the date.
+_Avoid_: Manual invoice, PDF invoice
+
 **Unpaid**:
-An Invoice that has been sent and not yet paid. It is Overdue once its due date has passed.
+An Invoice that has been sent and not yet paid. It is Overdue once its due date has passed. A Wedding invoice with only its Deposit paid shows as Deposit paid, still counted as unpaid, and is Overdue if either due date passes unpaid.
 _Avoid_: Outstanding (used for the amount), pending
 
 **Deposit**:
-The Invoice that books the date. The Florist types its amount.
+The Invoice that books the date, or the part of a Wedding invoice that does. The Florist types a Stripe Deposit's amount; a Wedding invoice suggests the Proposal's deposit share.
 
 **Final balance**:
 The Invoice for the Value less everything already invoiced, worked out when the Florist creates it and editable before it is sent. It is contracted to be paid a month before the day; "Final balance due" shows from about six weeks out.
