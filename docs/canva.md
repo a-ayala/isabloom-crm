@@ -51,26 +51,23 @@ The CRM signs in to Canva as Aidan, and the template and the filled designs live
 
 The base design is Aidan's "Proposal Template" (8 landscape A4 pages): a cover; The Style, The Colour Palette and The Flowers; four pages of Sections under headings (The Bridal Party & Groomsmen, The Ceremony, The Reception), one or two to a page with photos; The Mood Board; and The Summary.
 
-Defined in `src/core/canva-copy.ts`. All are text, and each is one text box, because a box keeps one style (the prices are bold, so they get their own).
+Defined in `src/core/canva-copy.ts`. All are text, and each is one text box. Autofill gives a box one style, so a Section's prices sit in its body as plain text: a separate price box can't move down when the description is longer than the template's, and would overlap it.
 
 | Field | Filled with | In the template |
 | --- | --- | --- |
-| `name_1`, `name_2` | The headline names, split at "&" or "and" | "Couple name one", "Couple name two" |
+| `name_1`, `name_2` | The headline names, split at "&" or "and" | "Couple name one", "Couple name two" (cover) |
 | `date` | "6th October, 2026" | Cover date |
-| `venue` | The Venue | "venue name" |
-| `palette` | The Palette's words | The Colour Palette's text |
-| `section_1_title` … `section_8_title` | Each Section's title, in order | "Section One", "The Flower Girl" … |
-| `section_N_description` | Its description as plain text | The paragraph under the title |
-| `section_N_option_1_description` … `_option_3_description` | Each Option's words; once one is chosen, only that one | The paragraph above each price, as in The Tables (4) |
-| `section_N_option_1_price` … `_option_3_price` | "£240" | The bold price line |
-| `fee_1_label` … `fee_4_label`, `fee_1_price` … `fee_4_price` | Each Fee | "Delivery + Set up £75" |
-| `arrangements` | The Sections already settled | "Arrangements £850" |
-| `arrangements_note` | "*excluding The Tables (4)" while a choice is open, else blank | "*excluding any table arrangements" |
-| `total` | Proposal total, or "TBC" while a choice is open | "Total" |
-| `deposit_percent` | "10%" | "A deposit of 10% is payable…" |
-| `balance_due` | A month before the day, "6th September 2026" | "…due on or before 22nd September 2026" |
+| `venue` | The Venue | "venue name" (cover) |
+| `palette` | The Colour palette's words ("In words") | The Colour Palette's text (page 2) |
+| `section_1_title` … `section_6_title` | Each Section's title, in order | "Section One", "The Bridesmaids Bouquets (4)", "The Flower Girl", "The Buttonholes (5)", "The Ceremony Table", "The Tables (4)" |
+| `section_1_body` … `section_6_body` | Its description, then each Option's words and price, a blank line between each; once one is chosen, only that one | The text under each title |
+| `summary_items` | Each Fee's label, then "Arrangements", one a line | Summary, first column |
+| `summary_prices` | Each Fee's price, then the Sections already settled, one a line | Summary, second column |
+| `summary_notes` | "*excluding The Tables (4)" on the Arrangements line while a choice is open, else blank | Summary, third column |
+| `total` | Proposal total, or "TBC" while a choice is open | Next to "Total" |
+| `payment_terms` | "* A deposit of 10% is payable to secure your booking", then "* The remaining balance would be due on or before 6th September 2026" (a month before the day) | Under the total |
 
-Sections past the eighth are named back (`leftOut`) so the page can tell her to add them by hand.
+The three summary columns are anchored to their bottom edge, so extra Fees grow up towards the heading and the rows stay level with "Total". Sections past the sixth are named back (`leftOut`) so the page can tell her to add them by hand.
 
 ### Left as they are in the template, for now
 
@@ -79,5 +76,5 @@ The CRM doesn't hold these yet, so they stay as the template has them for the Fl
 - **The Style** and **The Flowers** text on page 2.
 - **Page headings** that group Sections (The Ceremony, The Reception).
 - **The per-item price** in brackets, "£300 (£75 per bridesmaid)": an Option has no quantity.
-- **Footnotes** under a price ("*can be moved to reception table") and the summary's **Notes**.
-- Photos, the mood board and the swatch colours.
+- The summary's **Notes**. A footnote under a price ("*can be moved to reception table") can go in the Option's words.
+- Photos, the mood board and the swatch colours. Swatches are shapes, and autofill fills only text and images.
