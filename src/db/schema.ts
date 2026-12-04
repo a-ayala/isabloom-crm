@@ -174,6 +174,9 @@ export const proposals = sqliteTable(
     style: text("style"),
     flowers: text("flowers"),
     notes: text("notes"),
+    // Gallery Photos for the vision page, in order.
+    stylePhotos: text("style_photos", { mode: "json" }).$type<string[]>().notNull().default([]),
+    flowerPhotos: text("flower_photos", { mode: "json" }).$type<string[]>().notNull().default([]),
     depositPercent: integer("deposit_percent").notNull().default(10),
     createdAt: createdAt(),
   },

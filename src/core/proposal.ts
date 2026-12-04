@@ -19,6 +19,8 @@ export interface ProposalSection {
   chosen: number | null;
   /** The Part it sits under on the Proposal pages, such as "The Ceremony". Blank for none. */
   part?: string;
+  /** Gallery Photos shown beside it on the Proposal pages, in order: up to SECTION_MAX_PHOTOS. */
+  photos?: string[];
 }
 
 /** A service charge added beneath the sections, such as travel or set-up. */

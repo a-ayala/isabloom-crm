@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { proposalPages, type ProposalPage, type ProposalPagesInput, type ProposalSection } from "./index";
+import { proposalPages, readPhotoIds, squareGrid, type ProposalPage, type ProposalPagesInput, type ProposalSection } from "./index";
 
 const section = (title: string, over: Partial<ProposalSection> = {}): ProposalSection => ({
   title,
@@ -21,6 +21,9 @@ const base: ProposalPagesInput = {
   fees: [{ label: "Delivery + Set up", pricePence: 7500 }],
   depositPercent: 10,
   notes: null,
+  stylePhotos: [],
+  flowerPhotos: [],
+  gallery: ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"],
 };
 
 const kinds = (pages: ProposalPage[]) => pages.map((p) => p.kind);
@@ -38,7 +41,7 @@ describe("the proposal pages", () => {
 
   it("show the style, the palette's colours and the flowers on the vision page", () => {
     const pages = proposalPages({ ...base, style: "<p>Rich and romantic.</p>", paletteColours: ["#a70402", "#640003"] });
-    expect(pages[1]).toEqual({ kind: "vision", style: "<p>Rich and romantic.</p>", palette: null, colours: ["#a70402", "#640003"], flowers: null });
+    expect(pages[1]).toMatchObject({ kind: "vision", style: "<p>Rich and romantic.</p>", palette: null, colours: ["#a70402", "#640003"], flowers: null });
   });
 
   it("put two short sections on a page, the second mirrored", () => {
@@ -117,5 +120,35 @@ describe("the proposal pages", () => {
     const tables = section("The Tables (4)", { options: [{ pricePence: 24000, description: "Vases" }, { pricePence: 19200, description: "Bud vases" }] });
     const summary = proposalPages({ ...base, sections: [section("The Bridal Bouquet"), tables] }).at(-1);
     expect(summary).toMatchObject({ rows: [{ label: "Delivery + Set up" }, { label: "Arrangements", price: "£100", note: "excluding The Tables (4)" }], total: "TBC" });
+  });
+
+  it("show a section's photos, leaving out any taken out of the gallery since", () => {
+    const [page] = sectionPages(proposalPages({ ...base, sections: [section("Buttonholes", { photos: ["p1", "gone", "p2"] })] }));
+    expect(page).toMatchObject({ sections: [{ photos: ["p1", "p2"] }] });
+  });
+
+  it("show the style's photos and every flower photo on the vision page, the flowers as squares that fit", () => {
+    const vision = proposalPages({ ...base, stylePhotos: ["p1", "p2"], flowerPhotos: ["p3", "p4", "p5", "p6", "p7", "p8"] })[1];
+    expect(vision).toMatchObject({ stylePhotos: ["p1", "p2"], flowerPhotos: ["p3", "p4", "p5", "p6", "p7", "p8"], flowerGrid: { columns: 6, size: 150 } });
+    const many = proposalPages({ ...base, flowerPhotos: base.gallery })[1];
+    expect(many).toMatchObject({ flowerGrid: { columns: 10, size: 92 } });
+  });
+});
+
+describe("photos picked for a proposal", () => {
+  it("are kept in order, each once", () => {
+    expect(readPhotoIds(["p2", "p1", "p2", ""], 4, "A section")).toEqual(["p2", "p1"]);
+  });
+
+  it("are refused past the most that fit", () => {
+    expect(() => readPhotoIds(["a", "b", "c", "d", "e"], 4, "Buttonholes")).toThrow("Buttonholes can have up to 4 photos.");
+  });
+});
+
+describe("a grid of squares", () => {
+  it("fits squares as large as they can be in a box", () => {
+    expect(squareGrid(1, 964, 150, 4)).toEqual({ columns: 1, size: 150 });
+    expect(squareGrid(12, 964, 150, 4)).toEqual({ columns: 12, size: 76 });
+    expect(squareGrid(24, 964, 150, 4)).toEqual({ columns: 12, size: 73 });
   });
 });

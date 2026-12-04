@@ -39,3 +39,16 @@ Feature: The proposal pages are laid out in my template's design
       | 70    |
     Then the proposal is saved
     And the preview shows "Buttonholes"
+
+  Scenario: Photos from the gallery go beside a section and under the flowers
+    Given the gallery has the photos "blush-peony_bouquet.jpg" and "meadow-arch.png"
+    And I open the proposal
+    When I add a section "Bridal bouquet" with options:
+      | price |
+      | 150   |
+    And I choose the photos "Meadow arch" and "Blush peony bouquet" for "Bridal bouquet"
+    And I choose the photos "Blush peony bouquet" and "Meadow arch" for the flowers
+    Then the proposal is saved
+    When I see the proposal pages
+    Then "Bridal bouquet" has 2 photos beside it
+    And the flowers have 2 photos

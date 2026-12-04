@@ -42,6 +42,16 @@ describe("proposal editor form", () => {
     ]);
   });
 
+  it("keeps a section's photos in order, up to four", () => {
+    const f = new FormData();
+    f.set("s0_title", "Buttonholes");
+    f.set("s0_desc", "");
+    for (const id of ["p2", "p1"]) f.append("s0_photo", id);
+    expect(readProposalForm(f).sections[0]).toMatchObject({ photos: ["p2", "p1"] });
+    for (const id of ["p3", "p4", "p5"]) f.append("s0_photo", id);
+    expect(() => readProposalForm(f)).toThrow("Buttonholes can have up to 4 photos.");
+  });
+
   it("says which posted section each saved one came from, so the page can show its price in the right place", () => {
     const f = form({
       s0_title: "Old idea", s0_desc: "x", s0_remove: "1",

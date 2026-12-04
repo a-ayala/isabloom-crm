@@ -1,6 +1,6 @@
 import { z } from "astro/zod";
 import { makeCanvaCopy, updateProposal } from "@/app";
-import { proposalTotals, readDepositPercent, readPaletteColours, refuse, sectionPrice } from "@/core";
+import { proposalTotals, readDepositPercent, readPaletteColours, readPhotoIds, refuse, sectionPrice, STYLE_MAX_PHOTOS } from "@/core";
 import { money, sectionPriceLabel } from "@/lib/format";
 import { canva, canvaConfig } from "@/lib/canva";
 import { store } from "@/lib/store";
@@ -27,8 +27,10 @@ async function save(f: FormData) {
   if (canvaUrl && !/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(canvaUrl)) refuse("The design link should be a canva.com link.");
   const deposit = readDepositPercent(depositPercent);
   const paletteColours = readPaletteColours(f.getAll("palette_colour").map(String));
+  const stylePhotos = readPhotoIds(f.getAll("style_photo").map(String), STYLE_MAX_PHOTOS, "The style");
+  const flowerPhotos = readPhotoIds(f.getAll("flower_photo").map(String), null, "The flowers");
   const { sections, fees, postedAt } = readProposalForm(f);
-  await updateProposal(store(), proposalId, { ...fields, canvaUrl: canvaUrl || null, depositPercent: deposit, paletteColours, sections, fees });
+  await updateProposal(store(), proposalId, { ...fields, canvaUrl: canvaUrl || null, depositPercent: deposit, paletteColours, stylePhotos, flowerPhotos, sections, fees });
   return { sections, fees, deposit, postedAt };
 }
 

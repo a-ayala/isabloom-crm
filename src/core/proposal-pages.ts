@@ -1,6 +1,7 @@
 import { addMonths, type IsoDate } from "./dates";
 import { dateWords, plainText, pounds, splitNames } from "./canva-copy";
 import { proposalTotals, type ProposalFee, type ProposalSection } from "./proposal";
+import { refuse } from "./refusal";
 
 /**
  * The Proposal pages: the Proposal as the Florist sends it, laid out by the CRM in the design of
@@ -26,13 +27,50 @@ export interface ProposalPagesInput {
   depositPercent: number;
   /** The summary's notes, rich text. */
   notes: string | null;
+  /** Gallery Photos for the Style (up to STYLE_MAX_PHOTOS) and the Flowers (any number). */
+  stylePhotos: readonly string[];
+  flowerPhotos: readonly string[];
+  /** Every Photo still in the Gallery: one taken out since is left off the pages. */
+  gallery: readonly string[];
 }
+
+/** Photos beside a Section: 1 fills its space, 2 sit side by side, 3 are one large and two stacked, 4 are a 2 × 2 grid. */
+export const SECTION_MAX_PHOTOS = 4;
+/** Photos under the Style on the vision page, as in her template. */
+export const STYLE_MAX_PHOTOS = 2;
+
+/** Photo ids as the editor posts them, in order and each once; refused past the most that fit. */
+export function readPhotoIds(raw: readonly string[], max: number | null, where: string): string[] {
+  const ids = [...new Set(raw.map((r) => r.trim()).filter(Boolean))];
+  if (max != null && ids.length > max) refuse(`${where} can have up to ${max} photo${max === 1 ? "" : "s"}.`);
+  return ids;
+}
+
+/**
+ * Square photos in a box: how many columns, and how big each square is, so that n squares fit
+ * the box as large as they can. The Flowers' photos use it to always fit on the vision page.
+ */
+export function squareGrid(n: number, width: number, height: number, gap: number): { columns: number; size: number } {
+  let best = { columns: Math.max(1, n), size: 0 };
+  for (let rows = 1; rows <= Math.max(1, n); rows++) {
+    const columns = Math.ceil(n / rows);
+    const size = Math.floor(Math.min((width - gap * (columns - 1)) / columns, (height - gap * (rows - 1)) / rows));
+    if (size > best.size) best = { columns, size };
+  }
+  return best;
+}
+
+// The Flowers' photos sit in a box the width of the page's content and 150 px tall, at most
+// 152 px a square, as in her template.
+const FLOWERS_BOX = { width: 964, height: 150, gap: 4, max: 152 };
 
 export interface PageSection {
   title: string;
   /** Rich text, as the editor keeps it. */
   description: string;
   options: { description: string; price: string }[];
+  /** Gallery Photo ids, at most SECTION_MAX_PHOTOS. */
+  photos: string[];
   /** Half a page, beside another Section, or a whole page. */
   size: "half" | "whole";
   /** Which side its words sit on; photos take the other. */
@@ -43,7 +81,17 @@ export interface PageSection {
 
 export type ProposalPage =
   | { kind: "cover"; names: string[]; date: string | null; venue: string | null }
-  | { kind: "vision"; style: string | null; palette: string | null; colours: string[]; flowers: string | null }
+  | {
+      kind: "vision";
+      style: string | null;
+      stylePhotos: string[];
+      palette: string | null;
+      colours: string[];
+      flowers: string | null;
+      flowerPhotos: string[];
+      /** The Flowers' photos as squares that fit the page however many there are. */
+      flowerGrid: { columns: number; size: number };
+    }
   | { kind: "sections"; heading: string | null; sections: PageSection[] }
   | { kind: "summary"; rows: { label: string; price: string; note: string | null }[]; total: string; terms: string[]; notes: string | null };
 
@@ -65,13 +113,25 @@ export function proposalPages(p: ProposalPagesInput): ProposalPage[] {
   const style = filled(p.style);
   const palette = filled(p.palette);
   const flowers = filled(p.flowers);
-  pages.push({ kind: "vision", style, palette, colours: [...p.paletteColours], flowers });
+  const kept = (ids: readonly string[] | undefined) => (ids ?? []).filter((id) => p.gallery.includes(id));
+  const flowerPhotos = kept(p.flowerPhotos);
+  const grid = squareGrid(flowerPhotos.length, FLOWERS_BOX.width, FLOWERS_BOX.height, FLOWERS_BOX.gap);
+  pages.push({
+    kind: "vision",
+    style,
+    stylePhotos: kept(p.stylePhotos).slice(0, STYLE_MAX_PHOTOS),
+    palette,
+    colours: [...p.paletteColours],
+    flowers,
+    flowerPhotos,
+    flowerGrid: { columns: grid.columns, size: Math.min(grid.size, FLOWERS_BOX.max) },
+  });
 
   let page: Extract<ProposalPage, { kind: "sections" }> | null = null;
   let part: string | null | undefined;
   for (const s of p.sections) {
     const heading = s.part?.trim() || null;
-    const placed = placeSection(s);
+    const placed = { ...placeSection(s), photos: kept(s.photos).slice(0, SECTION_MAX_PHOTOS) };
     const sharing = page && heading === part && placed.size === "half" && page.sections.length === 1 && page.sections[0]!.size === "half";
     if (sharing) page!.sections.push({ ...placed, textSide: "right" });
     else pages.push((page = { kind: "sections", heading, sections: [placed] }));
@@ -82,7 +142,7 @@ export function proposalPages(p: ProposalPagesInput): ProposalPage[] {
   return pages;
 }
 
-function placeSection(s: ProposalSection): PageSection {
+function placeSection(s: ProposalSection): Omit<PageSection, "photos"> {
   const shown = s.options.length > 1 && s.chosen != null && s.options[s.chosen] ? [s.options[s.chosen]!] : s.options;
   const options = shown.map((o) => ({ description: o.description, price: pounds(o.pricePence) }));
   const paragraphs = [plainText(s.description), ...options.flatMap((o) => [o.description, o.price])].filter(Boolean).flatMap((t) => t.split(/\n+/));

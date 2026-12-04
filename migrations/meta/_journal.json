@@ -134,6 +134,13 @@
       "when": 1796346958181,
       "tag": "0018_gallery_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796347181738,
+      "tag": "0019_proposal_photos",
+      "breakpoints": true
     }
   ]
 }
