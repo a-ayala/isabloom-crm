@@ -15,6 +15,8 @@ export default defineConfig({
   integrations: [react()],
   // Cloudflare Access handles sign-in, so Astro sessions (and their KV binding) are not needed.
   session: false,
+  // Gallery photos go up one per request, each at most 15 MB (checkPhotoFile), so an action takes up to 16 MB.
+  security: { actionBodySizeLimit: 16 * 1024 * 1024 },
   vite: {
     plugins: [tailwindcss()],
     // Icons render on the server through React. Bundling lucide-react with React up front stops a

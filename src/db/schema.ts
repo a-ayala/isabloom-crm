@@ -226,9 +226,21 @@ export const timeOff = sqliteTable("time_off", {
 });
 
 // A Photo in the Florist's Gallery. The file itself is in R2 (the FILES bucket) under `key`.
+// A named set of Photos in the Gallery (Flowers, Ceremonies…). A Photo is in one Album or none.
+export const photoAlbums = sqliteTable(
+  "photo_albums",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("photo_albums_name_idx").on(t.name)],
+);
+
 export const photos = sqliteTable("photos", {
   id: id(),
   name: text("name").notNull(),
+  albumId: text("album_id"),
   tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
   key: text("key").notNull(),
   contentType: text("content_type").notNull(),

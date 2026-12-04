@@ -9,7 +9,7 @@ The Proposal pages (`/proposals/<id>/pages`) are drawn in the design of the Flor
 | `fonts/names.woff2` | The couple's names on the cover (Canva font `YAE2gr0Mbng`) | Alex Brush |
 | `fonts/summary.woff2`, `fonts/summary-bold.woff2` | The summary's rows and total (Canva font `YACgEZ1cb1Q`) | Not known yet: Arial, from the computer |
 | `logo.svg` or `logo.png` | The logo on the cover and the summary | `public/brand/isabloom-logo.svg` |
-| `sprig.svg` or `sprig.png` | The botanical sprig in the corners of every page | None: left out |
+| `sprig.svg` or `sprig.png` | The sage-green sprig in the top-left and bottom-right corners of every page, and the bottom-left of the summary, placed and turned as in the Canva template | The Isabloom foliage, upright with the stem at the bottom |
 
 To change a font, replace the file of the same name (`.woff2`, `.woff`, `.ttf` or `.otf` all work) and deploy. The licence must allow embedding the font in a PDF.
 

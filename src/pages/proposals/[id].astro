@@ -38,7 +38,8 @@ const canvaReady = canvaConnected && !!canvaConfig()?.brandTemplateId;
 // Parts already used on this proposal, then her template's, offered as she types.
 const parts = [...new Set([...sections.map((s) => s.part ?? "").filter(Boolean), ...PROPOSAL_PARTS])];
 // The gallery, for the photo pickers: newest first, and by id for the photos already picked.
-const gallery = (await store().find("photos", {})).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const { photos: gallery, photoAlbums } = await store().load(["photos", "photoAlbums"]);
+gallery.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 const byId = new Map(gallery.map((p) => [p.id, p]));
 const picked = (ids: readonly string[] | undefined) => (ids ?? []).flatMap((i) => (byId.has(i) ? [byId.get(i)!] : []));
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
@@ -90,7 +91,7 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
       </Panel>
       <datalist id="proposal-parts">{parts.map((p) => <option value={p} />)}</datalist>
       <template id="section-template"><ProposalSectionFields s="__S__" /></template>
-      <PhotoDialog photos={gallery} />
+      <PhotoDialog photos={gallery} albums={photoAlbums} />
       <template id="option-template"><ProposalOptionRow s="__S__" o="__O__" /></template>
     </div>
 
@@ -264,13 +265,6 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
       });
       dialog.addEventListener("click", (e) => {
         if (e.target.closest("[data-dialog-done]")) { dialog.close(); return; }
-        const tagButton = e.target.closest("[data-dialog-tag]");
-        if (tagButton) {
-          dialog.querySelectorAll("[data-dialog-tag]").forEach((b) => b.classList.toggle("bg-secondary", b === tagButton));
-          dialog.querySelectorAll("[data-dialog-tag]").forEach((b) => b.classList.toggle("border-foreground", b === tagButton));
-          filterDialog();
-          return;
-        }
         const li = e.target.closest("[data-dialog-photo]");
         if (!li || !picker) return;
         const id = li.dataset.dialogPhoto;
@@ -282,16 +276,6 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         showOrder();
         editor.dispatchEvent(new Event("change"));
       });
-      const filterDialog = () => {
-        const tag = dialog.querySelector("[data-dialog-tag].bg-secondary")?.dataset.dialogTag ?? "";
-        const words = dialog.querySelector("[data-dialog-search]").value.trim().toLowerCase();
-        dialog.querySelectorAll("[data-dialog-photo]").forEach((li) => {
-          const tags = li.dataset.tags ? li.dataset.tags.split(",") : [];
-          const hit = (!tag || tags.includes(tag)) && (!words || [li.dataset.name.toLowerCase(), ...tags].some((t) => t.includes(words)));
-          li.hidden = !hit;
-        });
-      };
-      dialog.querySelector("[data-dialog-search]").addEventListener("input", filterDialog);
 
       // Autosave: post the form a moment after typing stops, then show the server's figures.
       // `edits` counts changes; `saved` is the count the last good save covered, so "saved"

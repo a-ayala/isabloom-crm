@@ -89,6 +89,7 @@ const sectionHtml = (s: PageSection) => richTextHtml(s.description);
       .sprig { position: absolute; width: 79.37px; height: 139.26px; }
       .sprig.top { left: 26.16px; top: -29.94px; transform: rotate(90deg); }
       .sprig.bottom { left: 1016.99px; top: 684.39px; transform: rotate(-90deg); }
+      .sprig.bottom-left { left: 25.71px; top: 684.39px; transform: rotate(90deg); }
       .maker { position: absolute; left: 16px; top: 768.6px; font-size: 8px; font-style: italic; letter-spacing: 0.2em; opacity: 0.5; }
 
       /* Each kind of page is a fixed CSS grid, measured on her template; the content drops into its areas. */
@@ -183,6 +184,7 @@ const sectionHtml = (s: PageSection) => richTextHtml(s.description);
         <section class:list={["page", page.kind]} data-page={page.kind}>
           {sprig && <img class="sprig top" src={sprig} alt="" />}
           {sprig && <img class="sprig bottom" src={sprig} alt="" />}
+          {sprig && page.kind === "summary" && <img class="sprig bottom-left" src={sprig} alt="" />}
 
           {page.kind === "cover" && (
             <div class="grid">

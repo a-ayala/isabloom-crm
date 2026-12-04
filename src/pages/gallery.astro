@@ -1,101 +1,192 @@
 ---
 import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
-import Panel from "@/components/app/Panel.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { galleryTags, inGallery } from "@/core";
+import { galleryAlbums, galleryTags, inGallery } from "@/core";
 import { store } from "@/lib/store";
 
-/** The Gallery: her photos, each with a name and tags, to pick from for a Proposal. */
-const all = (await store().find("photos", {})).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+/**
+ * The Gallery: her photos, each with a name and Tags, filed in Albums she makes or in none, to
+ * pick from for a Proposal. The top shows the Albums and the photos in none; an Album shows its
+ * own; a Tag or words find photos wherever they are.
+ */
+const { photos: all, photoAlbums } = await store().load(["photos", "photoAlbums"]);
+all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const albums = galleryAlbums(photoAlbums, all);
+const albumId = Astro.url.searchParams.get("album");
+const album = albums.find((a) => a.id === albumId) ?? null;
 const tag = Astro.url.searchParams.get("tag");
 const search = Astro.url.searchParams.get("q") ?? "";
-const photos = all.filter((p) => inGallery(p, { tag, search }));
-const tags = galleryTags(all);
-const href = (t: string | null) => {
+const finding = Boolean(tag || search.trim());
+const here = finding ? all : all.filter((p) => p.albumId === (album?.id ?? null));
+const photos = here.filter((p) => inGallery(p, { tag, search }));
+const tags = galleryTags(album ? all.filter((p) => p.albumId === album.id) : all);
+const unfiled = all.filter((p) => p.albumId === null).length;
+const href = (to: { tag?: string | null; album?: string | null }) => {
   const u = new URLSearchParams();
-  if (t) u.set("tag", t);
-  if (search) u.set("q", search);
+  const a = to.album === undefined ? album?.id : to.album;
+  if (a) u.set("album", a);
+  if (to.tag) u.set("tag", to.tag);
   return `/gallery${u.size ? `?${u}` : ""}`;
 };
+const albumName = (id: string | null) => albums.find((a) => a.id === id)?.name;
+const heading = finding ? "Photos found" : album ? "Photos in this album" : albums.length ? "Not in an album" : "Photos";
+const chip = "rounded-full border px-3 py-1 text-sm transition-colors";
 ---
-<AppLayout title="Gallery">
-  <PageHeader title="Gallery" subtitle="Your photos, named and tagged, to add to proposals." />
+<AppLayout title={album ? `${album.name}: Gallery` : "Gallery"}>
+  <PageHeader
+    title={album ? album.name : "Gallery"}
+    subtitle={album ? `${album.count} ${album.count === 1 ? "photo" : "photos"}` : "Your photos, filed in albums and tagged, to add to proposals."}
+    back={album ? { href: "/gallery", label: "Gallery" } : undefined}
+  >
+    {album && (
+      <details class="relative" data-album-settings>
+        <summary class="inline-flex h-10 cursor-pointer list-none items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted [&::-webkit-details-marker]:hidden">Album settings</summary>
+        <div class="absolute right-0 z-10 mt-2 w-72 space-y-3 rounded-xl border border-border bg-card p-4 shadow-lg">
+          <form method="post" action={actions.gallery.renameAlbum} class="space-y-2">
+            <input type="hidden" name="albumId" value={album.id} />
+            <label class="label" for="album-name">Album name</label>
+            <div class="flex gap-2"><input class="field" id="album-name" name="name" value={album.name} required /><Button type="submit" variant="outline">Rename</Button></div>
+          </form>
+          <form method="post" action={actions.gallery.removeAlbum} class="border-t border-border pt-3">
+            <input type="hidden" name="albumId" value={album.id} />
+            <button type="submit" class="text-sm text-muted-foreground hover:text-destructive hover:underline">Take this album away</button>
+            <p class="mt-1 text-xs text-muted-foreground">Its photos stay in the gallery, in no album.</p>
+          </form>
+        </div>
+      </details>
+    )}
+  </PageHeader>
 
-  <Panel title="Add photos">
-    <form method="post" action={actions.gallery.add} enctype="multipart/form-data" class="flex flex-wrap items-center gap-3" data-add-photos>
-      <label class="label sr-only" for="photos">Photos</label>
-      <input id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple class="text-sm" />
-      <Button type="submit">Add photos</Button>
-      <p class="w-full text-xs text-muted-foreground" data-add-state>Large photos are shrunk to 2000 pixels before they are sent, which is plenty for a printed page.</p>
-    </form>
-  </Panel>
+  <section class="rounded-xl border border-dashed border-border bg-card p-4 transition-colors data-[over]:border-primary data-[over]:bg-secondary md:p-5" data-add-photos data-album={album?.id ?? ""}>
+    <div class="flex flex-wrap items-center gap-3">
+      <label class="inline-flex h-10 cursor-pointer items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-within:ring-[3px] focus-within:ring-ring/50">
+        Add photos
+        <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" aria-label="Photos" />
+      </label>
+      <p class="text-sm text-muted-foreground" data-add-state aria-live="polite">
+        {album ? <>Or drop them here. They go in <strong class="font-medium text-foreground">{album.name}</strong>.</> : "Or drop them here. Big photos are shrunk to 2000 pixels, plenty for a printed page."}
+      </p>
+      <form method="get" action="/gallery" class="ml-auto w-full sm:w-auto">
+        {album && <input type="hidden" name="album" value={album.id} />}
+        {tag && <input type="hidden" name="tag" value={tag} />}
+        <label class="sr-only" for="q">Find</label>
+        <input class="field sm:w-56" id="q" name="q" type="search" value={search} placeholder="Find by name or tag" />
+      </form>
+    </div>
+  </section>
 
-  <div class="mt-6 flex flex-wrap items-center gap-2" aria-label="Tags">
-    <a href={href(null)} aria-current={!tag ? "page" : undefined} class:list={["rounded-full border px-3 py-1 text-sm", !tag ? "border-foreground bg-secondary" : "border-border hover:bg-muted"]}>All <span class="text-muted-foreground">{all.length}</span></a>
-    {tags.map((t) => (
-      <a href={href(t.tag)} aria-current={tag === t.tag ? "page" : undefined} class:list={["rounded-full border px-3 py-1 text-sm", tag === t.tag ? "border-foreground bg-secondary" : "border-border hover:bg-muted"]}>{t.tag} <span class="text-muted-foreground">{t.count}</span></a>
-    ))}
-    <form method="get" action="/gallery" class="ml-auto flex gap-2">
-      {tag && <input type="hidden" name="tag" value={tag} />}
-      <label class="sr-only" for="q">Find</label>
-      <input class="field w-48" id="q" name="q" value={search} placeholder="Find by name or tag" />
-    </form>
-  </div>
-
-  {photos.length === 0 ? (
-    <p class="mt-8 text-sm text-muted-foreground" data-gallery-empty>{all.length === 0 ? "No photos yet. Add some above." : "No photos match. Try another tag or word."}</p>
-  ) : (
-    <ul class="mt-6 grid gap-4 grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]" data-gallery>
-      {photos.map((p) => (
-        <li class="overflow-hidden rounded-xl border border-border bg-card" data-photo={p.name}>
-          <img src={`/photos/${p.id}`} alt={p.name} loading="lazy" class="aspect-square w-full object-cover" />
-          <form method="post" action={actions.gallery.update} class="space-y-2 p-3">
-            <input type="hidden" name="photoId" value={p.id} />
-            <div><label class="label" for={`name-${p.id}`}>Name</label><input class="field" id={`name-${p.id}`} name="name" value={p.name} /></div>
-            <div><label class="label" for={`tags-${p.id}`}>Tags</label><input class="field" id={`tags-${p.id}`} name="tags" value={p.tags.join(", ")} placeholder="e.g. bouquet, peony" /></div>
-            <div class="flex items-center justify-between gap-2">
-              <Button type="submit" variant="outline">Save</Button>
-              <button type="submit" formaction={actions.gallery.remove.toString()} class="text-sm text-muted-foreground hover:text-destructive hover:underline" data-remove-photo>Remove</button>
-            </div>
+  {!album && !finding && (
+    <section class="mt-8" aria-labelledby="albums-heading">
+      <h2 id="albums-heading" class="mb-3 text-lg font-semibold">Albums</h2>
+      <ul class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4" data-albums>
+        {albums.map((a) => (
+          <li data-album={a.name}>
+            <a href={href({ album: a.id })} class="group block overflow-hidden rounded-xl border border-border bg-card hover:border-foreground/30">
+              {a.coverId ? (
+                <img src={`/photos/${a.coverId}`} alt="" loading="lazy" class="aspect-[4/3] w-full object-cover transition-transform group-hover:scale-[1.02]" />
+              ) : (
+                <span class="grid aspect-[4/3] place-items-center bg-muted text-sm text-muted-foreground">Empty</span>
+              )}
+              <span class="block px-3 py-2">
+                <span class="block truncate font-medium">{a.name}</span>
+                <span class="block text-xs text-muted-foreground">{a.count} {a.count === 1 ? "photo" : "photos"}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+        <li>
+          <form method="post" action={actions.gallery.addAlbum} class="flex h-full flex-col justify-center gap-2 rounded-xl border border-dashed border-border p-3">
+            <label class="label" for="new-album">New album</label>
+            <input class="field" id="new-album" name="name" placeholder="e.g. Buttonholes" required />
+            <Button type="submit" variant="outline">Make album</Button>
           </form>
         </li>
-      ))}
-    </ul>
+      </ul>
+    </section>
   )}
 
-  <script is:inline>
-    // Shrink photos to 2000 pixels on the long side before sending them, so phone photos upload
-    // quickly and the proposal PDFs stay small. A photo already small enough goes as it is.
-    (() => {
-      const form = document.querySelector("[data-add-photos]");
-      const input = form.querySelector('input[type="file"]');
-      const state = form.querySelector("[data-add-state]");
-      let ready = false;
-      const MAX = 2000;
-      const shrink = async (file) => {
-        const bitmap = await createImageBitmap(file).catch(() => null);
-        if (!bitmap) return file;
-        const scale = Math.min(1, MAX / Math.max(bitmap.width, bitmap.height));
-        if (scale === 1 && file.size < 1_500_000) return file;
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
-        return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-      };
-      form.addEventListener("submit", async (e) => {
-        if (ready || !input.files.length) return;
-        e.preventDefault();
-        state.textContent = "Getting your photos ready…";
-        const list = new DataTransfer();
-        for (const f of input.files) list.items.add(await shrink(f));
-        input.files = list.files;
-        ready = true;
-        form.requestSubmit();
+  <section class="mt-8" aria-labelledby="photos-heading">
+    <div class="mb-3 flex flex-wrap items-center gap-2" aria-label="Tags">
+      <h2 id="photos-heading" class="mr-2 text-lg font-semibold">{heading}{!finding && !album && albums.length > 0 && <span class="ml-2 text-sm font-normal text-muted-foreground">{unfiled}</span>}</h2>
+      {tags.length > 0 && (
+        <>
+          <a href={href({ tag: null })} aria-current={!tag ? "page" : undefined} class:list={[chip, !tag ? "border-foreground bg-secondary" : "border-border hover:bg-muted"]}>All</a>
+          {tags.map((t) => (
+            <a href={href({ tag: t.tag })} aria-current={tag === t.tag ? "page" : undefined} class:list={[chip, tag === t.tag ? "border-foreground bg-secondary" : "border-border hover:bg-muted"]}>{t.tag} <span class="text-muted-foreground">{t.count}</span></a>
+          ))}
+        </>
+      )}
+    </div>
+
+    {photos.length === 0 ? (
+      <p class="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground" data-gallery-empty>
+        {finding ? "No photos match. Try another tag or word." : album ? "No photos in this album yet. Add some above, or move them in from the gallery." : all.length === 0 ? "No photos yet. Add some above." : "Every photo is in an album."}
+      </p>
+    ) : (
+      <ul class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-4" data-gallery>
+        {photos.map((p) => (
+          <li class="flex flex-col overflow-hidden rounded-xl border border-border bg-card" data-photo={p.name}>
+            <div class="relative">
+              <img src={`/photos/${p.id}`} alt={p.name} loading="lazy" class="aspect-square w-full object-cover" />
+              {finding && p.albumId && <span class="absolute left-2 top-2 rounded-full bg-card/90 px-2 py-0.5 text-xs">{albumName(p.albumId)}</span>}
+            </div>
+            <form method="post" action={actions.gallery.update} class="flex flex-1 flex-col gap-2 p-3">
+              <input type="hidden" name="photoId" value={p.id} />
+              <div><label class="label" for={`name-${p.id}`}>Name</label><input class="field" id={`name-${p.id}`} name="name" value={p.name} /></div>
+              <div><label class="label" for={`tags-${p.id}`}>Tags</label><input class="field" id={`tags-${p.id}`} name="tags" value={p.tags.join(", ")} placeholder="e.g. bouquet, peony" /></div>
+              <div>
+                <label class="label" for={`album-${p.id}`}>Album</label>
+                <select class="field" id={`album-${p.id}`} name="albumId">
+                  <option value="" selected={!p.albumId}>None</option>
+                  {albums.map((a) => <option value={a.id} selected={p.albumId === a.id}>{a.name}</option>)}
+                </select>
+              </div>
+              <div class="mt-auto flex items-center justify-between gap-2 pt-1">
+                <Button type="submit" variant="outline">Save</Button>
+                <button type="submit" formaction={actions.gallery.remove.toString()} class="text-sm text-muted-foreground hover:text-destructive hover:underline" data-remove-photo>Remove</button>
+              </div>
+            </form>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
+
+  <script>
+    import { addPhotos, addedWords } from "@/scripts/add-photos";
+
+    const zone = document.querySelector<HTMLElement>("[data-add-photos]")!;
+    const input = zone.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const state = zone.querySelector<HTMLElement>("[data-add-state]")!;
+    let busy = false;
+
+    const add = async (files: File[]) => {
+      if (busy || files.length === 0) return;
+      busy = true;
+      const { added, problems } = await addPhotos(files, zone.dataset.album ?? "", (done, of) => {
+        state.textContent = done < of ? `Adding photo ${done + 1} of ${of}…` : "Done.";
       });
-    })();
+      const { notice, error } = addedWords(added.length, files.length, problems);
+      const to = new URL(location.href);
+      to.searchParams.delete("notice");
+      to.searchParams.delete("error");
+      if (notice) to.searchParams.set("notice", notice);
+      if (error) to.searchParams.set("error", error);
+      location.assign(to);
+    };
+
+    input.addEventListener("change", () => add([...(input.files ?? [])]));
+    zone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      zone.dataset.over = "";
+    });
+    zone.addEventListener("dragleave", () => delete zone.dataset.over);
+    zone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      delete zone.dataset.over;
+      add([...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/")));
+    });
   </script>
 </AppLayout>

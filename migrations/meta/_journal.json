@@ -148,6 +148,13 @@
       "when": 1796347695824,
       "tag": "0020_proposal_pdf",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796348637776,
+      "tag": "0021_photo_albums",
+      "breakpoints": true
     }
   ]
 }
