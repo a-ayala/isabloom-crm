@@ -8,15 +8,13 @@ import { proposalTotals, type ProposalFee, type ProposalSection } from "./propos
  * brand template names its fields to match these, so the names below are the contract
  * between the two (docs/canva.md lists them for setting up the template).
  *
- * Autofill cannot add pages, so the template holds a fixed number of Section, Option and Fee
- * slots. Slots past the last are filled with blanks for her to delete, and Sections that don't
- * fit are named so the page can say so. Swatch colours and photos can't come from the CRM:
- * only the Palette's words do.
+ * Autofill cannot add pages, so the template holds a fixed number of Section slots. Slots past
+ * the last are filled with blanks for her to delete, and Sections that don't fit are named so
+ * the page can say so. Swatch colours and photos can't come from the CRM: only the Palette's
+ * words do.
  */
-export const CANVA_SECTION_SLOTS = 8;
-/** Options shown per Section: her template offers up to three, as for table arrangements. */
-export const CANVA_OPTION_SLOTS = 3;
-export const CANVA_FEE_SLOTS = 4;
+/** Sections her template has room for: two on the bridal party pages, then one a page. */
+export const CANVA_SECTION_SLOTS = 6;
 
 export interface CanvaCopyInput {
   names: string | null;
@@ -47,40 +45,39 @@ export function canvaCopy(p: CanvaCopyInput): CanvaCopy {
     palette: plainText(p.palette),
   };
 
-  for (let n = 1; n <= CANVA_SECTION_SLOTS; n++) fillSection(fields, n, p.sections[n - 1] ?? null);
-
-  for (let n = 1; n <= CANVA_FEE_SLOTS; n++) {
-    const fee = p.fees[n - 1];
-    fields[`fee_${n}_label`] = fee?.label ?? "";
-    fields[`fee_${n}_price`] = fee ? pounds(fee.pricePence) : "";
+  for (let n = 1; n <= CANVA_SECTION_SLOTS; n++) {
+    const s = p.sections[n - 1];
+    fields[`section_${n}_title`] = s?.title ?? "";
+    fields[`section_${n}_body`] = s ? sectionBody(s) : "";
   }
 
-  // Her summary adds up the Sections already settled and notes those still open
-  // ("*excluding any table arrangements"); the total waits until every choice is made.
+  // Her summary is three columns, one line a row: each Fee, then the Sections already settled
+  // as "Arrangements", noting those still open ("*excluding any table arrangements"). The
+  // columns are separate text boxes, so each is the same number of lines. The total waits
+  // until every choice is made.
   const open = totals.undecided.length > 0;
-  fields.arrangements = pounds(totals.sectionsPence);
-  fields.arrangements_note = open ? `*excluding ${totals.undecided.join(", ")}` : "";
+  fields.summary_items = [...p.fees.map((f) => f.label), "Arrangements"].join("\n");
+  fields.summary_prices = [...p.fees.map((f) => pounds(f.pricePence)), pounds(totals.sectionsPence)].join("\n");
+  fields.summary_notes = open ? "\n".repeat(p.fees.length) + `*excluding ${totals.undecided.join(", ")}` : "";
   fields.total = open ? "TBC" : pounds(totals.totalPence);
-  fields.deposit_percent = `${p.depositPercent}%`;
-  fields.balance_due = p.date ? dateWords(addMonths(p.date, -1)) : "";
+  fields.payment_terms = [
+    `* A deposit of ${p.depositPercent}% is payable to secure your booking`,
+    p.date ? `* The remaining balance would be due on or before ${dateWords(addMonths(p.date, -1))}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   return { fields, leftOut: p.sections.slice(CANVA_SECTION_SLOTS).map((s) => s.title) };
 }
 
 /**
- * A Section's title and description, then each Option as its own description and price, as her
- * pages set them (the price is bold, so it needs its own text box). Once the couple has chosen,
- * only the chosen Option is shown.
+ * A Section as her pages set it, in one text box: its description, then each Option's words and
+ * price, a blank line between each. Once the couple has chosen, only the chosen Option is shown.
+ * Autofill gives a box one style, so the prices are no longer bold.
  */
-function fillSection(fields: Record<string, string>, n: number, s: ProposalSection | null) {
-  fields[`section_${n}_title`] = s?.title ?? "";
-  fields[`section_${n}_description`] = s ? plainText(s.description) : "";
-  const options = !s ? [] : s.options.length > 1 && s.chosen != null && s.options[s.chosen] ? [s.options[s.chosen]!] : s.options;
-  for (let m = 1; m <= CANVA_OPTION_SLOTS; m++) {
-    const o = options[m - 1];
-    fields[`section_${n}_option_${m}_description`] = o ? plainText(o.description) : "";
-    fields[`section_${n}_option_${m}_price`] = o ? pounds(o.pricePence) : "";
-  }
+function sectionBody(s: ProposalSection): string {
+  const options = s.options.length > 1 && s.chosen != null && s.options[s.chosen] ? [s.options[s.chosen]!] : s.options;
+  return [plainText(s.description), ...options.flatMap((o) => [plainText(o.description), pounds(o.pricePence)])].filter(Boolean).join("\n\n");
 }
 
 /** "Janine & Alex" to its two names for the cover; one name stays one. */
