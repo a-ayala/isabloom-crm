@@ -193,9 +193,16 @@ export const invoices = sqliteTable(
       .notNull()
       .references(() => couples.id),
     label: text("label").notNull(),
-    kind: text("kind", { enum: ["deposit", "final", "extra"] }).notNull(),
+    // Through Stripe: a Deposit, Final balance or Extra. Or her own Wedding invoice, with the Deposit and balance in one.
+    kind: text("kind", { enum: ["deposit", "final", "extra", "wedding"] }).notNull(),
     description: text("description").notNull(),
+    // A Wedding invoice's total.
     amountPence: integer("amount_pence").notNull(),
+    // A Wedding invoice's Deposit, inside its total: what it is, when it is due and when it was paid.
+    // Its `dueOn` is when the balance is due, and `paidAt` when the whole of it was paid.
+    depositPence: integer("deposit_pence"),
+    depositDueOn: text("deposit_due_on"),
+    depositPaidAt: text("deposit_paid_at"),
     status: text("status", { enum: ["draft", "sent", "paid", "void"] }).notNull().default("draft"),
     issuedOn: text("issued_on"),
     dueOn: text("due_on"),

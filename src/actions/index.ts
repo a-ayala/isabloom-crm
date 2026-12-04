@@ -17,6 +17,7 @@ import {
   deleteNote,
   deleteTimeOff,
   fileCouple,
+  recordDepositPayment,
   recordPayment,
   removeLink,
   removeMeeting,
@@ -29,7 +30,7 @@ import {
   updateMeeting,
   voidInvoice,
 } from "@/app";
-import { addDays, FOLDERS, INVOICE_KINDS, LOST_REASONS, MEETING_FORMATS, MEETING_PURPOSES, refuse, SOURCES } from "@/core";
+import { addDays, DEPOSIT_DUE_DAYS, FOLDERS, INVOICE_KINDS, LOST_REASONS, MEETING_FORMATS, MEETING_PURPOSES, refuse, SOURCES } from "@/core";
 import { gatherInsights } from "@/insights/gather";
 import { sampleDataHere } from "@/lib/environment";
 import { FOLDER_LABEL, INVOICE_KIND_LABEL, today } from "@/lib/format";
@@ -159,21 +160,33 @@ export const server = {
         amount: pounds("Enter an amount in pounds, like 1200 or 1,200.50."),
         description: text(),
         dueOn: optionalDate(),
+        // A Wedding invoice's Deposit, inside the amount, and when it is due.
+        deposit: pounds(),
+        depositDueOn: optionalDate(),
       }),
-      async ({ coupleId, amount, description, dueOn, kind }) => {
-        const i = await createInvoice(store(), coupleId, { kind, description: description || INVOICE_KIND_LABEL[kind], amountPence: amount, dueOn: dueOn ?? addDays(today(), 14) });
+      async ({ coupleId, amount, description, dueOn, kind, deposit, depositDueOn }) => {
+        const values =
+          kind === "wedding"
+            ? { kind, description: description || INVOICE_KIND_LABEL[kind], amountPence: amount, depositPence: deposit, depositDueOn: depositDueOn ?? addDays(today(), DEPOSIT_DUE_DAYS), dueOn }
+            : { kind, description: description || INVOICE_KIND_LABEL[kind], amountPence: amount, dueOn: dueOn ?? addDays(today(), 14) };
+        const i = await createInvoice(store(), coupleId, values);
         return { to: `/invoices/${i.id}`, notice: "Draft invoice created." };
       },
     ),
     /** From the Invoice itself (only that Couple's can change) or the Invoices page. */
     send: formAction(z.object({ coupleId: optional(), invoiceId: id() }), async (v) => {
-      await sendInvoice(store(), payments(), v.invoiceId, today(), v.coupleId ?? undefined);
-      return { notice: "Invoice sent." };
+      const sent = await sendInvoice(store(), payments(), v.invoiceId, today(), v.coupleId ?? undefined);
+      return { notice: sent.through === "stripe" ? "Invoice sent." : "Invoice marked sent." };
     }),
     /** Marked paid by hand on a day (backfilling), or "Simulate payment" while Stripe is the stand-in. */
     pay: formAction(z.object({ coupleId: optional(), invoiceId: id(), paidOn: optionalDate() }), async (v) => {
       await recordPayment(store(), v.invoiceId, v.paidOn ?? today(), v.coupleId ?? undefined);
       return { notice: "Invoice marked paid." };
+    }),
+    /** A Wedding invoice's Deposit, paid on a day. */
+    payDeposit: formAction(z.object({ coupleId: optional(), invoiceId: id(), paidOn: optionalDate() }), async (v) => {
+      await recordDepositPayment(store(), v.invoiceId, v.paidOn ?? today(), v.coupleId ?? undefined);
+      return { notice: "Deposit marked paid." };
     }),
     void: formAction(z.object({ coupleId: optional(), invoiceId: id() }), async (v) => {
       await voidInvoice(store(), v.invoiceId, today(), v.coupleId ?? undefined);
@@ -200,7 +213,7 @@ export const server = {
   },
 
   settings: {
-    save: formAction(z.object({ business_name: text(), invoice_email: text(), vat_number: text(), deposit_note: text() }), async (v) => {
+    save: formAction(z.object({ business_name: text(), invoice_email: text(), vat_number: text(), deposit_note: text(), payment_details: text() }), async (v) => {
       await saveSettings(store(), v);
       return { notice: "Settings saved." };
     }),

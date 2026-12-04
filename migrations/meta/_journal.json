@@ -141,6 +141,13 @@
       "when": 1796347181738,
       "tag": "0019_proposal_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796347608824,
+      "tag": "0020_wedding_invoices",
+      "breakpoints": true
     }
   ]
 }

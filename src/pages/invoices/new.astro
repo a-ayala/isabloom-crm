@@ -6,18 +6,26 @@ import { ENTRY_BAND } from "@/components/app/folder-tone";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import { loadBinder, loadBook } from "@/app";
-import { addDays, INVOICE_KINDS, suggestInvoice } from "@/core";
+import { addDays, INVOICE_TYPES, STRIPE_INVOICE_KINDS, suggestInvoice, suggestInvoiceType, suggestWeddingInvoice, type InvoiceType } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
-import { INVOICE_KIND_LABEL, today } from "@/lib/format";
+import { INVOICE_KIND_LABEL, INVOICE_TYPE_LABEL, today } from "@/lib/format";
 import { store } from "@/lib/store";
 
-// A new Invoice for a couple's folder, from + New, filled in as the business logic suggests the next one.
+// A new Invoice for a couple's folder, from + New: her own Wedding invoice or one through Stripe,
+// filled in as the business logic suggests the next one.
 const coupleId = Astro.url.searchParams.get("couple") ?? "";
 const book = await loadBook(store());
 const w = book.couples.find((x) => x.id === coupleId);
 if (!w) return Astro.redirect("/?error=That+couple+is+archived+or+no+longer+exists.", 303);
-const suggestion = suggestInvoice(w.valuePence, book.invoices.filter((i) => i.coupleId === coupleId));
-const amount = suggestion.amountPence != null ? (suggestion.amountPence / 100).toFixed(2) : "";
+const invoices = book.invoices.filter((i) => i.coupleId === coupleId);
+const asked = Astro.url.searchParams.get("type");
+const type: InvoiceType = INVOICE_TYPES.find((t) => t === asked) ?? suggestInvoiceType(invoices);
+const suggestion = suggestInvoice(w.valuePence, invoices);
+const proposal = book.proposals.find((p) => p.coupleId === coupleId);
+const wedding = suggestWeddingInvoice({ valuePence: w.valuePence, depositPercent: proposal?.depositPercent ?? null, date: w.date }, invoices, today());
+const pounds = (pence: number | null) => (pence != null ? (pence / 100).toFixed(2) : "");
+const amount = pounds(suggestion.amountPence);
+const chip = "inline-flex items-center rounded-full border px-3 py-1 text-sm";
 const binder = await loadBinder(store(), w.id);
 ---
 <AppLayout title={`${w.names}: new invoice`} crumbs={binderCrumbs(w, { href: `/invoices/new?couple=${coupleId}`, label: "New invoice" })}>
@@ -27,15 +35,39 @@ const binder = await loadBinder(store(), w.id);
       <input type="hidden" name="coupleId" value={coupleId} />
       <p class="text-xs uppercase tracking-[0.14em] text-accent-foreground">New invoice</p>
       <h1 class="mt-1 mb-6 font-display text-3xl font-medium md:text-4xl">{w.names}</h1>
-      <div class="grid gap-3 @md:grid-cols-2">
-        <div><label class="label" for="kind">Type</label><select class="field" id="kind" name="kind">{INVOICE_KINDS.map((k) => <option value={k} selected={k === suggestion.kind}>{INVOICE_KIND_LABEL[k]}</option>)}</select></div>
-        <div><label class="label" for="description">Description</label><input class="field" id="description" name="description" value={suggestion.kind === "deposit" ? "Wedding deposit" : INVOICE_KIND_LABEL[suggestion.kind]} /></div>
-        <div><label class="label" for="amount">Amount (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" required value={amount} /></div>
-        <div><label class="label" for="dueOn">Due</label><input class="field" id="dueOn" name="dueOn" type="date" value={addDays(today(), 14)} /></div>
-      </div>
-      <p class="mt-3 text-sm text-muted-foreground">
-        {suggestion.kind === "deposit" ? "Type the deposit amount." : suggestion.kind === "final" ? "The final balance is the proposal total less everything already invoiced. Change it before sending if you need to." : "An extra covers a change after the final balance."}
-      </p>
+      <nav aria-label="Invoice type" class="mb-5 flex flex-wrap items-center gap-2" data-invoice-type>
+        <span class="text-sm text-muted-foreground">Type</span>
+        {INVOICE_TYPES.map((t) => (
+          <a href={`/invoices/new?couple=${coupleId}&type=${t}`} aria-current={t === type ? "page" : undefined} class:list={[chip, t === type ? "border-foreground/30 bg-background/70 font-medium" : "border-border hover:bg-muted"]}>{INVOICE_TYPE_LABEL[t]}</a>
+        ))}
+      </nav>
+      {type === "wedding" ? (
+        <>
+          <input type="hidden" name="kind" value="wedding" />
+          <div class="grid gap-3 @md:grid-cols-2">
+            <div class="@md:col-span-2"><label class="label" for="description">Description</label><input class="field" id="description" name="description" value="Wedding flowers" /></div>
+            <div><label class="label" for="amount">Total (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" required value={pounds(wedding.totalPence)} /></div>
+            <div><label class="label" for="deposit">Deposit (£)</label><input class="field" id="deposit" name="deposit" inputmode="decimal" required value={pounds(wedding.depositPence)} /></div>
+            <div><label class="label" for="depositDueOn">Deposit due</label><input class="field" id="depositDueOn" name="depositDueOn" type="date" value={wedding.depositDueOn} /></div>
+            <div><label class="label" for="dueOn">Balance due</label><input class="field" id="dueOn" name="dueOn" type="date" value={wedding.dueOn ?? ""} /></div>
+          </div>
+          <p class="mt-3 text-sm text-muted-foreground">
+            Your own invoice, with the total, the deposit and the balance on one page. The total is the proposal less anything already invoiced, and the deposit is the proposal's share of it. You send it yourself, and mark the deposit and the balance paid as each comes in.
+          </p>
+        </>
+      ) : (
+        <>
+          <div class="grid gap-3 @md:grid-cols-2">
+            <div><label class="label" for="kind">For</label><select class="field" id="kind" name="kind">{STRIPE_INVOICE_KINDS.map((k) => <option value={k} selected={k === suggestion.kind}>{INVOICE_KIND_LABEL[k]}</option>)}</select></div>
+            <div><label class="label" for="description">Description</label><input class="field" id="description" name="description" value={suggestion.kind === "deposit" ? "Wedding deposit" : INVOICE_KIND_LABEL[suggestion.kind]} /></div>
+            <div><label class="label" for="amount">Amount (£)</label><input class="field" id="amount" name="amount" inputmode="decimal" required value={amount} /></div>
+            <div><label class="label" for="dueOn">Due</label><input class="field" id="dueOn" name="dueOn" type="date" value={addDays(today(), 14)} /></div>
+          </div>
+          <p class="mt-3 text-sm text-muted-foreground">
+            {suggestion.kind === "deposit" ? "Type the deposit amount." : suggestion.kind === "final" ? "The final balance is the proposal total less everything already invoiced. Change it before sending if you need to." : "An extra covers a change after the final balance."}
+          </p>
+        </>
+      )}
       <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
         <Button type="submit">Create draft invoice</Button>
       </div>

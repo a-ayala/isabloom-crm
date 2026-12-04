@@ -1,9 +1,10 @@
 Feature: Invoices carry the money for each couple
-  A couple is invoiced as a deposit I type, then the final balance, which is
-  the proposal's total less everything already invoiced, and any extras after
-  that. Invoices are sent through Stripe, which is a stand-in for now, so a
-  sent invoice offers to simulate the payment. A sent invoice is unpaid, and
-  overdue once its due date has passed.
+  A couple is invoiced with my own wedding invoice, which carries the total
+  with the deposit and the balance, each marked paid as it comes in. Or through
+  Stripe: a deposit I type, then the final balance, which is the proposal's
+  total less everything already invoiced, and any extras after that. Stripe is
+  a stand-in for now, so a sent Stripe invoice offers to simulate the payment.
+  A sent invoice is unpaid, and overdue once its due date has passed.
 
   Background:
     Given the studio book is empty
@@ -13,6 +14,31 @@ Feature: Invoices carry the money for each couple
       | price |
       | 4000  |
     And the proposal is saved
+
+  Scenario: A wedding invoice is filled in from the proposal
+    Then a new invoice offers a wedding invoice of "4000.00" with a deposit of "400.00"
+
+  Scenario: A wedding invoice's deposit and balance are marked paid separately
+    When I create a draft wedding invoice for "4000" with a deposit of "1000" due "2030-01-31" and the balance due "2030-05-15"
+    Then the couple's invoice for "£4,000.00" is "Draft"
+    When I mark the invoice "marked sent"
+    Then the couple's invoice for "£4,000.00" is "Unpaid"
+    And the invoice's "Deposit" shows "Due 31 Jan 2030"
+    And the printed invoice shows "£1,000.00" due now
+    When I mark the invoice "deposit paid"
+    Then the couple's invoice for "£4,000.00" is "Deposit paid"
+    And the couple's "Paid" is "£1,000.00"
+    And the printed invoice shows "£3,000.00" due now
+    When I mark the invoice "balance paid"
+    Then the couple's invoice for "£4,000.00" is "Paid"
+    And the invoice's "Balance" is marked paid
+    And the couple's "Paid" is "£4,000.00"
+    And the suggested invoice is a "Extra" with no amount filled in
+
+  Scenario: A wedding invoice whose deposit is late is overdue
+    When I create a draft wedding invoice for "4000" with a deposit of "1000" due "2020-01-31" and the balance due "2030-05-15"
+    And I mark the invoice "marked sent"
+    Then the couple's invoice for "£4,000.00" is "Overdue"
 
   Scenario: A deposit is sent through Stripe and paid, and the couple stays where I filed them
     Then the suggested invoice is a "Deposit" with no amount filled in

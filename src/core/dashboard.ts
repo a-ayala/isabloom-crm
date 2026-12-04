@@ -1,6 +1,6 @@
 import { addDays, type IsoDate } from "./dates";
-import { invoiceState, type InvoiceStatus } from "./invoice";
-import { expectedIncome, finalBalancePence, revenue, unbilled, type InvoiceKind, type MoneyInvoice } from "./money";
+import { invoiceDueOn, invoiceState, type InvoiceStatus } from "./invoice";
+import { expectedIncome, finalBalancePence, hasFinalBalance, paidBetween, paidPenceOf, revenue, unbilled, type InvoiceKind, type MoneyInvoice } from "./money";
 import { isLost, type Folder } from "./couple";
 
 /** Days before the wedding that "Final balance due" starts to show, about six weeks. */
@@ -19,6 +19,7 @@ export interface DashboardInvoice extends MoneyInvoice {
   coupleId: string;
   label: string;
   dueOn: IsoDate | null;
+  depositDueOn?: IsoDate | null;
   paidAt: string | null;
 }
 
@@ -29,11 +30,11 @@ export interface DashboardBook {
 
 /**
  * Whether a Couple's Final balance is due to be invoiced: it is Booked, the day is at most six
- * weeks away, and no Final balance Invoice exists yet. The CRM only shows it.
+ * weeks away, and no Final balance or Wedding invoice exists yet. The CRM only shows it.
  */
 export function finalDue(w: DashboardCouple, invoices: readonly MoneyInvoice[], today: IsoDate): boolean {
   if (w.folder !== "booked" || !w.date || today < addDays(w.date, -FINAL_DUE_DAYS)) return false;
-  return !invoices.some((i) => i.kind === "final" && i.status !== "void");
+  return !hasFinalBalance(invoices);
 }
 
 export type Attention =
@@ -53,7 +54,7 @@ export function dashboard(book: DashboardBook, today: IsoDate) {
   const attention: Attention[] = [];
 
   for (const i of book.invoices) {
-    if (invoiceState(i, today) === "overdue") attention.push({ kind: "overdue", coupleId: i.coupleId, label: i.label, pence: i.amountPence, date: i.dueOn });
+    if (invoiceState(i, today) === "overdue") attention.push({ kind: "overdue", coupleId: i.coupleId, label: i.label, pence: i.amountPence - paidPenceOf(i), date: invoiceDueOn(i) });
   }
   for (const w of book.couples) {
     const mine = invoicesOf(w.id);
@@ -64,8 +65,7 @@ export function dashboard(book: DashboardBook, today: IsoDate) {
   }
   attention.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
 
-  const paidOn = (from: IsoDate) =>
-    revenue(book.invoices.filter((i) => i.status === "paid" && i.paidAt && i.paidAt.slice(0, 10) >= from && i.paidAt.slice(0, 10) <= today)).paidPence;
+  const paidOn = (from: IsoDate) => paidBetween(book.invoices, from, today);
   const money = {
     paidThisMonthPence: paidOn(`${today.slice(0, 7)}-01`),
     paidThisYearPence: paidOn(`${today.slice(0, 4)}-01-01`),

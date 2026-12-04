@@ -1,6 +1,8 @@
 import {
   changeInvoiceStatus,
   checkInvoiceAmount,
+  checkWeddingInvoice,
+  invoiceType,
   nextInvoiceNumber,
   refuse,
   type InvoiceKind,
@@ -11,12 +13,15 @@ import { newEntry, touched } from "./entries";
 import type { Payments } from "./payments";
 import { newId, StoreClash, type Store } from "./store";
 
-export type InvoiceValues = { kind: InvoiceKind; description: string; amountPence: number | null; dueOn: IsoDate | null };
+export type InvoiceValues =
+  | { kind: Exclude<InvoiceKind, "wedding">; description: string; amountPence: number | null; dueOn: IsoDate | null }
+  /** A Wedding invoice: its total, the Deposit inside it and when that is due, and `dueOn` for the balance. */
+  | { kind: "wedding"; description: string; amountPence: number | null; depositPence: number | null; depositDueOn: IsoDate | null; dueOn: IsoDate | null };
 
 /** Add a draft Invoice to a Couple, numbered next and labelled with the Couple's names. */
 export async function createInvoice(store: Store, coupleId: string, values: InvoiceValues) {
   const w = await findCouple(store, coupleId);
-  const amountPence = checkInvoiceAmount(values.amountPence);
+  const amounts = values.kind === "wedding" ? checkWeddingInvoice(values.amountPence, values.depositPence) : { amountPence: checkInvoiceAmount(values.amountPence) };
   // Two Invoices made at once can take the same number; the second tries once more.
   for (let attempt = 0; ; attempt++) {
     const { invoices } = await store.load(["invoices"]);
@@ -24,7 +29,7 @@ export async function createInvoice(store: Store, coupleId: string, values: Invo
     try {
       await store.commit([
         newEntry(id, coupleId, "invoice"),
-        { insert: "invoices", row: { ...values, amountPence, id, coupleId, label: w.names, number: nextInvoiceNumber(invoices.map((i) => i.number)), status: "draft" } },
+        { insert: "invoices", row: { ...values, ...amounts, id, coupleId, label: w.names, number: nextInvoiceNumber(invoices.map((i) => i.number)), status: "draft" } },
       ]);
       return { id };
     } catch (e) {
@@ -36,10 +41,17 @@ export async function createInvoice(store: Store, coupleId: string, values: Invo
 const findInvoice = (store: Store, id: string, coupleId?: string) =>
   one(store, "invoices", { id, ...(coupleId ? { coupleId } : {}) }, "That invoice no longer exists.");
 
-/** Send a draft Invoice to the couple through the payments port, keeping Stripe's id for it. */
+/**
+ * Send a draft Invoice to the couple through the payments port, keeping Stripe's id for it.
+ * A Wedding invoice is hers to send, so it is only marked sent.
+ */
 export async function sendInvoice(store: Store, payments: Payments, id: string, on: IsoDate, coupleId?: string) {
   const inv = await findInvoice(store, id, coupleId);
   const change = changeInvoiceStatus(inv, "sent", on);
+  if (invoiceType(inv.kind) === "wedding") {
+    await store.commit([touched(id), { update: "invoices", where: { id }, set: change }]);
+    return { through: "her" as const };
+  }
   const couple = await findCouple(store, inv.coupleId);
   const sent = await payments.send({
     number: inv.number,
@@ -49,6 +61,7 @@ export async function sendInvoice(store: Store, payments: Payments, id: string, 
     billTo: { name: couple.payer || couple.names, email: couple.email },
   });
   await store.commit([touched(id), { update: "invoices", where: { id }, set: { ...change, ...sent } }]);
+  return { through: "stripe" as const };
 }
 
 /**
@@ -58,6 +71,12 @@ export async function sendInvoice(store: Store, payments: Payments, id: string, 
 export async function recordPayment(store: Store, id: string, on: IsoDate, coupleId?: string) {
   const inv = await findInvoice(store, id, coupleId);
   await store.commit([touched(id), { update: "invoices", where: { id }, set: changeInvoiceStatus(inv, "paid", on) }]);
+}
+
+/** Record a Wedding invoice's Deposit paid on a day. The rest stays owed until she marks it paid. */
+export async function recordDepositPayment(store: Store, id: string, on: IsoDate, coupleId?: string) {
+  const inv = await findInvoice(store, id, coupleId);
+  await store.commit([touched(id), { update: "invoices", where: { id }, set: changeInvoiceStatus(inv, "deposit_paid", on) }]);
 }
 
 export async function voidInvoice(store: Store, id: string, on: IsoDate, coupleId?: string) {

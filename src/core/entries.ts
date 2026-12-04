@@ -48,7 +48,7 @@ export interface EntryBook {
   enquiries: readonly { id: string; message: string | null }[];
   notes: readonly { id: string; body: string | null }[];
   proposals: readonly { id: string; paletteColours: readonly string[] }[];
-  invoices: readonly { id: string; number: string; kind: InvoiceKind; status: InvoiceStatus; amountPence: number; dueOn: IsoDate | null }[];
+  invoices: readonly { id: string; number: string; kind: InvoiceKind; status: InvoiceStatus; amountPence: number; dueOn: IsoDate | null; depositDueOn?: IsoDate | null; depositPaidAt?: string | null }[];
   daySheets: readonly { id: string; ceremonyTime: string | null }[];
   links: readonly { id: string; url: string }[];
 }
@@ -59,7 +59,7 @@ export type BinderEntry = Envelope &
     | { kind: "enquiry"; message: string | null }
     | { kind: "note"; title: string; body: string | null }
     | { kind: "proposal"; paletteColours: readonly string[] }
-    | { kind: "invoice"; number: string; invoiceKind: InvoiceKind; status: InvoiceStatus; amountPence: number; dueOn: IsoDate | null }
+    | { kind: "invoice"; number: string; invoiceKind: InvoiceKind; status: InvoiceStatus; amountPence: number; dueOn: IsoDate | null; depositDueOn: IsoDate | null; depositPaidAt: string | null }
     | { kind: "day"; ceremonyTime: string | null }
     | { kind: "link"; title: string; url: string }
   );
@@ -94,7 +94,7 @@ export function binderEntries(coupleId: string, book: EntryBook): BinderEntry[] 
       }
       case "invoice": {
         const i = of(book.invoices);
-        if (i) out.push({ ...envelope, kind: "invoice", number: i.number, invoiceKind: i.kind, status: i.status, amountPence: i.amountPence, dueOn: i.dueOn });
+        if (i) out.push({ ...envelope, kind: "invoice", number: i.number, invoiceKind: i.kind, status: i.status, amountPence: i.amountPence, dueOn: i.dueOn, depositDueOn: i.depositDueOn ?? null, depositPaidAt: i.depositPaidAt ?? null });
         break;
       }
       case "day": {
