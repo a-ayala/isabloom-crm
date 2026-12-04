@@ -9,8 +9,10 @@ import ProposalOptionRow from "@/components/app/ProposalOptionRow.astro";
 import ProposalSectionFields from "@/components/app/ProposalSectionFields.astro";
 import ProposalFeeRow from "@/components/app/ProposalFeeRow.astro";
 import PaletteSwatch from "@/components/app/PaletteSwatch.astro";
+import PhotoDialog from "@/components/app/PhotoDialog.astro";
+import PhotoPicker from "@/components/app/PhotoPicker.astro";
 import { loadBinder, loadBook } from "@/app";
-import { PALETTE_MAX_COLOURS, proposalTotals, sectionPrice, type ProposalSection } from "@/core";
+import { PALETTE_MAX_COLOURS, PROPOSAL_PARTS, STYLE_MAX_PHOTOS, proposalTotals, sectionPrice, type ProposalSection } from "@/core";
 import { binderCrumbs } from "@/lib/crumbs";
 import { longDate, money } from "@/lib/format";
 import { store } from "@/lib/store";
@@ -31,6 +33,12 @@ const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
 const canvaConnected = !!canvaConfig() && (await hasCanvaSignIn(store()));
 const canvaReady = canvaConnected && !!canvaConfig()?.brandTemplateId;
+// Parts already used on this proposal, then her template's, offered as she types.
+const parts = [...new Set([...sections.map((s) => s.part ?? "").filter(Boolean), ...PROPOSAL_PARTS])];
+// The gallery, for the photo pickers: newest first, and by id for the photos already picked.
+const gallery = (await store().find("photos", {})).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const byId = new Map(gallery.map((p) => [p.id, p]));
+const picked = (ids: readonly string[] | undefined) => (ids ?? []).flatMap((i) => (byId.has(i) ? [byId.get(i)!] : []));
 const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "");
 ---
 <AppLayout title={`Proposal: ${couple.names}`} crumbs={binderCrumbs(couple, { href: `/proposals/${id}`, label: "Proposal" })}>
@@ -57,12 +65,30 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         <div class="mt-4"><label class="label" for="palette">In words</label><textarea class="field" id="palette" name="palette" rows="2" data-rich placeholder="e.g. Peach, cream and dusty sage">{proposal.palette ?? ""}</textarea></div>
       </Panel>
 
+      <Panel title="Style and flowers" mobileClosed>
+        <p class="mb-3 text-sm text-muted-foreground">Shown with the palette on page 2 of the proposal. The flowers can have any number of photos: they shrink to fit.</p>
+        <div class="space-y-3">
+          <div><label class="label" for="style">The style</label><textarea class="field" id="style" name="style" rows="2" data-rich placeholder="e.g. Rich, dramatic and effortlessly romantic">{proposal.style ?? ""}</textarea></div>
+          <PhotoPicker name="style_photo" label="Photos for the style" photos={picked(proposal.stylePhotos)} max={STYLE_MAX_PHOTOS} />
+          <div><label class="label" for="flowers">The flowers</label><textarea class="field" id="flowers" name="flowers" rows="2" data-rich placeholder="e.g. Dahlias, roses, lisianthus, scabious">{proposal.flowers ?? ""}</textarea></div>
+          <PhotoPicker name="flower_photo" label="Photos of the flowers" photos={picked(proposal.flowerPhotos)} />
+        </div>
+      </Panel>
+
       <p class="text-sm text-muted-foreground">Each section can have options: a price, and a description if it helps. Leave the price off a section that only describes. With several options, pick the one the couple chose.</p>
       <div class="space-y-4" id="sections">
-        {sections.map((s, i) => <ProposalSectionFields s={i} section={s} price={sectionPrice(s)} />)}
+        {sections.map((s, i) => <ProposalSectionFields s={i} section={s} price={sectionPrice(s)} photos={picked(s.photos)} />)}
       </div>
       <button type="button" id="add-section" class="w-full rounded-xl border border-dashed border-border bg-card p-4 text-sm font-medium hover:bg-muted">+ Add a section</button>
+      <Panel title="Preview">
+        <p class="mb-3 text-sm text-muted-foreground">The proposal as it will print, updated as you type.</p>
+        <div class="h-[32rem] overflow-hidden rounded-md border border-border bg-[#e7e5e0]">
+          <iframe id="preview" src={`/proposals/${id}/pages?embed`} title="Proposal preview" class="h-full w-full"></iframe>
+        </div>
+      </Panel>
+      <datalist id="proposal-parts">{parts.map((p) => <option value={p} />)}</datalist>
       <template id="section-template"><ProposalSectionFields s="__S__" /></template>
+      <PhotoDialog photos={gallery} />
       <template id="option-template"><ProposalOptionRow s="__S__" o="__O__" /></template>
     </div>
 
@@ -84,10 +110,15 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
           <button type="button" id="add-fee" class="text-sm font-medium text-accent-foreground hover:underline">+ Add a fee</button>
           <template id="fee-template"><ProposalFeeRow f="__F__" /></template>
           <div><label class="label" for="depositPercent">Deposit (%)</label><input class="field" id="depositPercent" name="depositPercent" inputmode="numeric" value={proposal.depositPercent} /></div>
+          <div><label class="label" for="notes">Notes for the summary</label><textarea class="field" id="notes" name="notes" rows="2" data-rich placeholder="e.g. Everything delivered on the morning of the wedding">{proposal.notes ?? ""}</textarea></div>
         </div>
       </Panel>
       <Panel title="Design">
         <div class="space-y-4">
+          <div>
+            <a href={`/proposals/${id}/pages`} target="_blank" class="inline-flex h-10 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">See the proposal pages ↗</a>
+            <p class="mt-1 text-xs text-muted-foreground">Laid out in your template's design, ready to print or save as a PDF.</p>
+          </div>
           <div>
             <label class="label" for="canvaUrl">Canva design link</label>
             <input class="field" id="canvaUrl" name="canvaUrl" type="url" value={proposal.canvaUrl ?? ""} placeholder="https://www.canva.com/design/…" />
@@ -174,6 +205,73 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
         row.querySelector('input[type="text"], input:not([type])')?.focus();
       });
 
+      // Photos: "Choose photos" opens the gallery picker for that place; a click adds or takes out
+      // a photo, in the order clicked, up to the place's limit. × takes one out. Both save like any edit.
+      const editor = document.getElementById("proposal-form");
+      const dialog = document.getElementById("photo-dialog");
+      let picker = null;
+      const pickedIds = (p) => [...p.querySelectorAll('input[type="hidden"]')].map((i) => i.value);
+      const showOrder = () => {
+        const ids = pickedIds(picker);
+        dialog.querySelectorAll("[data-dialog-photo]").forEach((li) => {
+          const n = ids.indexOf(li.dataset.dialogPhoto);
+          li.querySelector("button").setAttribute("aria-pressed", String(n >= 0));
+          li.querySelector("[data-order]").textContent = n >= 0 ? String(n + 1) : "";
+        });
+        const max = Number(picker.dataset.max) || 0;
+        dialog.querySelector("[data-dialog-note]").textContent = `${picker.dataset.label}: ${ids.length} chosen${max ? ` of up to ${max}` : ""}.`;
+      };
+      const addPhoto = (p, id, name) => {
+        const li = document.createElement("li");
+        li.className = "relative";
+        li.dataset.pickedPhoto = id;
+        const img = document.createElement("img");
+        img.src = `/photos/${id}`; img.alt = name; img.className = "size-16 rounded-md object-cover";
+        const input = document.createElement("input");
+        input.type = "hidden"; input.name = p.dataset.name; input.value = id;
+        const x = document.createElement("button");
+        x.type = "button"; x.dataset.unpick = ""; x.setAttribute("aria-label", `Take out ${name}`); x.textContent = "×";
+        x.className = "absolute -right-1 -top-1 grid size-5 place-items-center rounded-full border border-border bg-card text-xs leading-none text-muted-foreground hover:text-destructive";
+        li.append(img, input, x);
+        p.querySelector("[data-pick]").closest("li").before(li);
+      };
+      editor.addEventListener("click", (e) => {
+        const open = e.target.closest("[data-pick]");
+        if (open) { picker = open.closest("[data-photo-picker]"); showOrder(); dialog.showModal(); return; }
+        const x = e.target.closest("[data-unpick]");
+        if (x) { x.closest("[data-picked-photo]").remove(); editor.dispatchEvent(new Event("change")); }
+      });
+      dialog.addEventListener("click", (e) => {
+        if (e.target.closest("[data-dialog-done]")) { dialog.close(); return; }
+        const tagButton = e.target.closest("[data-dialog-tag]");
+        if (tagButton) {
+          dialog.querySelectorAll("[data-dialog-tag]").forEach((b) => b.classList.toggle("bg-secondary", b === tagButton));
+          dialog.querySelectorAll("[data-dialog-tag]").forEach((b) => b.classList.toggle("border-foreground", b === tagButton));
+          filterDialog();
+          return;
+        }
+        const li = e.target.closest("[data-dialog-photo]");
+        if (!li || !picker) return;
+        const id = li.dataset.dialogPhoto;
+        const existing = picker.querySelector(`[data-picked-photo="${id}"]`);
+        const max = Number(picker.dataset.max) || 0;
+        if (existing) existing.remove();
+        else if (max && pickedIds(picker).length >= max) { dialog.querySelector("[data-dialog-note]").textContent = `${picker.dataset.label} can have up to ${max}. Take one out first.`; return; }
+        else addPhoto(picker, id, li.dataset.name);
+        showOrder();
+        editor.dispatchEvent(new Event("change"));
+      });
+      const filterDialog = () => {
+        const tag = dialog.querySelector("[data-dialog-tag].bg-secondary")?.dataset.dialogTag ?? "";
+        const words = dialog.querySelector("[data-dialog-search]").value.trim().toLowerCase();
+        dialog.querySelectorAll("[data-dialog-photo]").forEach((li) => {
+          const tags = li.dataset.tags ? li.dataset.tags.split(",") : [];
+          const hit = (!tag || tags.includes(tag)) && (!words || [li.dataset.name.toLowerCase(), ...tags].some((t) => t.includes(words)));
+          li.hidden = !hit;
+        });
+      };
+      dialog.querySelector("[data-dialog-search]").addEventListener("input", filterDialog);
+
       // Autosave: post the form a moment after typing stops, then show the server's figures.
       // `edits` counts changes; `saved` is the count the last good save covered, so "saved"
       // is only shown when nothing was typed while that save was on its way.
@@ -196,6 +294,8 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
               const p = list.querySelector(`[data-section="${i}"]`)?.closest("section")?.querySelector("[data-price]");
               if (p) p.textContent = text;
             }
+            const preview = document.getElementById("preview");
+            if (preview) preview.src = preview.src;
             if (edits !== at) state.textContent = "Unsaved changes…";
             else state.textContent = r.saved;
           } catch {

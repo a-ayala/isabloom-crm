@@ -21,6 +21,8 @@
   "preview_urls": false,
   // Weekly Insights run, Mondays 06:00 UTC (src/worker.ts). Inherited by staging.
   "triggers": { "crons": ["0 6 * * 1"] },
+  // The Gallery's photo files. Live's bucket must exist before a release deploys.
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "isabloom-crm" }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -40,6 +42,7 @@
       "vars": { "ENVIRONMENT": "staging" },
       "routes": [{ "pattern": "isabloom-crm-staging.aidanayala.dev", "custom_domain": true }],
       "preview_urls": false,
+      "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "isabloom-crm-staging" }],
       "d1_databases": [
         {
           "binding": "DB",

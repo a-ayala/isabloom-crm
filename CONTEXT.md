@@ -108,12 +108,24 @@ _Avoid_: Deleted, hidden
 ## Proposals
 
 **Proposal**:
-The one Entry per Couple that describes the flowers and the price. It is living: revised through the Meetings, roughly settled when the Deposit is paid, and still open to change (a new venue, more buttonholes) until the Final balance is paid. It is never locked or versioned. The Florist designs the copy she sends in Canva and keeps its link on the Proposal.
+The one Entry per Couple that describes the flowers and the price. It is living: revised through the Meetings, roughly settled when the Deposit is paid, and still open to change (a new venue, more buttonholes) until the Final balance is paid. It is never locked or versioned. What she sends is its Proposal pages (or, for now, the Canva copy).
 _Avoid_: Quote, estimate
 
 **Canva copy**:
 The Proposal as the Florist sends it: her own design in Canva, filled from the Proposal and finished by her. Its link is kept on the Proposal. The CRM's Proposal stays the record; the Canva copy is never read back.
 _Avoid_: Proposal PDF, export, template (for the filled design)
+
+**Proposal pages**:
+The Proposal as the Florist sends it, laid out by the CRM in the design of her Canva template: a cover, the vision page (Style, Palette, Flowers), the Sections grouped by Part, and the summary, on A4 landscape sheets. Pages are added and dropped to fit what the Proposal holds. Printed or saved as a PDF.
+_Avoid_: Template (for the pages), export, document
+
+**Part**:
+A heading that groups Sections on the Proposal pages, such as The Bridal Party & Groomsmen, The Ceremony or The Reception. Each Part starts a new page. A Section may have none.
+_Avoid_: Category, group, chapter
+
+**Style** and **Flowers**:
+A few words on a Proposal about the look ("rich, dramatic and effortlessly romantic") and the flowers it uses. Shown with the Palette on the vision page.
+_Avoid_: Theme, vibe
 
 **Palette**:
 The colours of a Proposal, picked as swatches, with a few words about them. Every Proposal has one; it is not a Section.
@@ -134,6 +146,21 @@ _Avoid_: Extra, surcharge
 **Value**:
 What a Couple's wedding is worth: its Proposal total as it stands today. It is never typed and moves whenever the Proposal does.
 _Avoid_: Price, total (when meaning the agreed amount)
+
+
+## Gallery
+
+**Gallery**:
+The Florist's own photos, kept in the CRM to illustrate Proposals: past work, flowers, ideas. Each is a Photo.
+_Avoid_: Library, media, assets, uploads
+
+**Photo**:
+A picture in the Gallery, with a name she gives it and Tags. Shrunk to 2000 pixels on the long side when added, which is plenty for a printed page.
+_Avoid_: Image, asset, file
+
+**Tag**:
+A word or two on a Photo saying what it shows, such as bouquet, buttonhole or peony, to find it again. Lower-case, any number per Photo.
+_Avoid_: Label, category
 
 ## Money
 

@@ -1,0 +1,46 @@
+---
+import { galleryTags } from "@/core";
+
+/**
+ * The gallery picker the proposal editor opens from a PhotoPicker: every Photo, narrowed by tag
+ * or words, clicked to add or take out, in the order clicked. The page's script wires it up.
+ */
+interface Props {
+  photos: readonly { id: string; name: string; tags: readonly string[] }[];
+}
+const { photos } = Astro.props;
+const tags = galleryTags(photos);
+---
+<dialog id="photo-dialog" class="m-auto w-[min(56rem,calc(100vw-2rem))] rounded-xl border border-border bg-card p-0 text-foreground backdrop:bg-black/40" aria-labelledby="photo-dialog-title">
+  <div class="flex max-h-[85vh] flex-col">
+    <header class="flex flex-wrap items-center gap-3 border-b border-border p-4">
+      <h2 id="photo-dialog-title" class="text-lg font-semibold">Choose photos</h2>
+      <p class="text-sm text-muted-foreground" data-dialog-note></p>
+      <input class="field ml-auto w-48" type="search" placeholder="Find by name or tag" aria-label="Find photos" data-dialog-search />
+    </header>
+    {photos.length === 0 ? (
+      <p class="p-6 text-sm text-muted-foreground">No photos yet. Add some in the <a href="/gallery" class="underline">Gallery</a>.</p>
+    ) : (
+      <>
+        <div class="flex flex-wrap gap-2 px-4 pt-3" data-dialog-tags>
+          <button type="button" class="rounded-full border border-foreground bg-secondary px-3 py-1 text-sm" data-dialog-tag="">All</button>
+          {tags.map((t) => <button type="button" class="rounded-full border border-border px-3 py-1 text-sm hover:bg-muted" data-dialog-tag={t.tag}>{t.tag}</button>)}
+        </div>
+        <ul class="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3 overflow-y-auto p-4">
+          {photos.map((p) => (
+            <li data-dialog-photo={p.id} data-name={p.name} data-tags={p.tags.join(",")}>
+              <button type="button" class="group relative block w-full rounded-lg text-left outline-offset-2" aria-pressed="false">
+                <img src={`/photos/${p.id}`} alt="" loading="lazy" class="aspect-square w-full rounded-lg object-cover ring-offset-2 ring-offset-card group-aria-pressed:ring-4 group-aria-pressed:ring-primary" />
+                <span class="absolute left-1 top-1 hidden size-6 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground group-aria-pressed:grid" data-order></span>
+                <span class="mt-1 block truncate text-xs">{p.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+    <footer class="flex justify-end border-t border-border p-3">
+      <button type="button" class="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90" data-dialog-done>Done</button>
+    </footer>
+  </div>
+</dialog>

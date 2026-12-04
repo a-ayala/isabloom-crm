@@ -170,6 +170,13 @@ export const proposals = sqliteTable(
     // Every Proposal has a colour palette: the colours picked, and a few words about them.
     paletteColours: text("palette_colours", { mode: "json" }).$type<string[]>().notNull().default([]),
     palette: text("palette"),
+    // The words for the Proposal pages' vision page and summary (rich text).
+    style: text("style"),
+    flowers: text("flowers"),
+    notes: text("notes"),
+    // Gallery Photos for the vision page, in order.
+    stylePhotos: text("style_photos", { mode: "json" }).$type<string[]>().notNull().default([]),
+    flowerPhotos: text("flower_photos", { mode: "json" }).$type<string[]>().notNull().default([]),
     depositPercent: integer("deposit_percent").notNull().default(10),
     createdAt: createdAt(),
   },
@@ -212,6 +219,17 @@ export const timeOff = sqliteTable("time_off", {
   from: text("from_date").notNull(),
   to: text("to_date").notNull(),
   note: text("note"),
+  createdAt: createdAt(),
+});
+
+// A Photo in the Florist's Gallery. The file itself is in R2 (the PHOTOS bucket) under `key`.
+export const photos = sqliteTable("photos", {
+  id: id(),
+  name: text("name").notNull(),
+  tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default([]),
+  key: text("key").notNull(),
+  contentType: text("content_type").notNull(),
+  bytes: integer("bytes").notNull(),
   createdAt: createdAt(),
 });
 

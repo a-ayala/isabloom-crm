@@ -1,5 +1,5 @@
 import { cleanRichText } from "@/lib/rich-text";
-import { refuse, type ProposalFee, type ProposalOption, type ProposalSection } from "@/core";
+import { readPhotoIds, refuse, SECTION_MAX_PHOTOS, type ProposalFee, type ProposalOption, type ProposalSection } from "@/core";
 import { posted as str } from "./fields";
 
 const money = (raw: string): number | null => {
@@ -11,7 +11,7 @@ const money = (raw: string): number | null => {
 
 /**
  * Read the Proposal editor's numbered fields: s0_title, s0_desc, s0_o0_price, s0_o0_desc,
- * s0_chosen, s0_remove, and f0_label, f0_price for fees. Blank rows are dropped.
+ * s0_chosen, s0_part, s0_photo (repeated, in order), s0_remove, and f0_label, f0_price for fees. Blank rows are dropped.
  * `postedAt` gives the posted number (the `s0` in s0_title) of each section kept.
  */
 export function readProposalForm(f: FormData): { sections: ProposalSection[]; fees: ProposalFee[]; postedAt: number[] } {
@@ -33,8 +33,17 @@ export function readProposalForm(f: FormData): { sections: ProposalSection[]; fe
       options.push({ description, pricePence: price });
     }
     const description = cleanRichText(str(f, `s${i}_desc`)) ?? "";
-    if (!title && !description) continue;
-    sections.push({ title: title || "Untitled section", description, options, chosen: options.length > 1 ? chosen : null });
+    if (!title && !description && !f.getAll(`s${i}_photo`).length) continue;
+    const part = str(f, `s${i}_part`);
+    const photos = readPhotoIds(f.getAll(`s${i}_photo`).map(String), SECTION_MAX_PHOTOS, title || "A section");
+    sections.push({
+      title: title || "Untitled section",
+      description,
+      options,
+      chosen: options.length > 1 ? chosen : null,
+      ...(part ? { part } : {}),
+      ...(photos.length ? { photos } : {}),
+    });
     postedAt.push(i);
   }
   const fees: ProposalFee[] = [];

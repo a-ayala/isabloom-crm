@@ -81,7 +81,7 @@ function sectionBody(s: ProposalSection): string {
 }
 
 /** "Janine & Alex" to its two names for the cover; one name stays one. */
-function splitNames(names: string): string[] {
+export function splitNames(names: string): string[] {
   return names
     .split(/\s*(?:&|\band\b)\s*/i)
     .map((n) => n.trim())
