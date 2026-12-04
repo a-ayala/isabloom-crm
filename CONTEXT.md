@@ -116,7 +116,7 @@ The Proposal as the Florist sends it: her own design in Canva, filled from the P
 _Avoid_: Proposal PDF, export, template (for the filled design)
 
 **Palette**:
-The colours of a Proposal, picked as swatches, with a few words about them. Every Proposal has one; it is not a Section.
+A few words about the colours of a Proposal. Every Proposal has one; it is not a Section. The swatches themselves are coloured by hand in Canva.
 _Avoid_: Colour scheme, mood
 
 **Section**:

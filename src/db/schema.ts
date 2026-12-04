@@ -167,7 +167,8 @@ export const proposals = sqliteTable(
     venue: text("venue"),
     sections: text("sections", { mode: "json" }).$type<ProposalSection[]>().notNull().default([]),
     fees: text("fees", { mode: "json" }).$type<ProposalFee[]>().notNull().default([]),
-    // Every Proposal has a colour palette: the colours picked, and a few words about them.
+    // Every Proposal has a colour palette, in words. The swatches are coloured by hand in Canva, so the
+    // CRM no longer picks colours: palette_colours is unused, kept only so no stored colours are dropped.
     paletteColours: text("palette_colours", { mode: "json" }).$type<string[]>().notNull().default([]),
     palette: text("palette"),
     depositPercent: integer("deposit_percent").notNull().default(10),

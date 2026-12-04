@@ -8,10 +8,8 @@ export { MEETING_FORMATS, MEETING_PURPOSES, newMeeting, type MeetingFormat, type
 export { readCustomDetails, type CustomDetail } from "./day";
 export {
   DEFAULT_DEPOSIT_PERCENT,
-  PALETTE_MAX_COLOURS,
   proposalTotals,
   readDepositPercent,
-  readPaletteColours,
   sectionPrice,
   coupleValue,
   type ProposalFee,

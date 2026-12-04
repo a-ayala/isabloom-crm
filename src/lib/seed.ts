@@ -77,7 +77,7 @@ export async function loadSampleData(today: IsoDate) {
   const proposals: (typeof t.proposals.$inferInsert)[] = [
     {
       id: entry(w.hart, "proposal", -175), coupleId: w.hart, canvaUrl: "https://www.canva.com/", names: "Sophie & James", date: on(32), venue: "The Old Rectory, Bath",
-      palette: "White and soft green, garden style", paletteColours: ["#f7f4ec", "#dfe5d3", "#a9b79a", "#6f7f5f"],
+      palette: "White and soft green, garden style",
       sections: [
         section("Ceremony", "Arch installation, two pedestals, aisle meadow", [option(2600)]),
         section("Reception", "12 low table centres, top table garland", [option(1500)]),
@@ -87,7 +87,7 @@ export async function loadSampleData(today: IsoDate) {
     },
     {
       id: entry(w.nair, "proposal", -10), coupleId: w.nair, canvaUrl: "https://www.canva.com/", names: "Priya & Tom", date: on(262), venue: "Hampton Barn",
-      palette: "Deep plum, blush and copper", paletteColours: ["#5b2a3c", "#e7c1bd", "#b8734a"],
+      palette: "Deep plum, blush and copper",
       sections: [
         section("Ceremony installation", "Hanging installation over the barn floor", [option(1800, "Dried and fresh blooms on a suspended frame")]),
         section("Bridal bouquet", "Loose and trailing", [option(150, "Large: garden roses, dahlias and ribbon"), option(200, "Extra large, with trailing amaranthus")]),
@@ -97,7 +97,7 @@ export async function loadSampleData(today: IsoDate) {
     },
     {
       id: entry(w.doyle, "proposal", -285), coupleId: w.doyle, canvaUrl: "https://www.canva.com/", names: "Hannah & Mark", date: on(-46), venue: "Longmead Farm",
-      palette: "Peach, cream and dusty sage", paletteColours: ["#f2c4a6", "#f3ead7", "#a3ad94"],
+      palette: "Peach, cream and dusty sage",
       sections: [section("All flowers", "Ceremony, reception and personal flowers", [option(4030)])],
     },
   ];

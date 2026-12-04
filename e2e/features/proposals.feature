@@ -36,18 +36,11 @@ Feature: Proposals are built from priced sections and save as you type
       |       | A small posy        |
     Then the proposal says it is not saved because "Give \"A small posy\" in Bridal bouquet a price."
 
-  Scenario: Every proposal has its own colour palette, not a section
-    Then the proposal's palette has no colours yet
-    When I add the colours "#f2c4a6" and "#a3ad94" to the palette
-    And I describe the palette as "Peach and dusty sage"
+  Scenario: Every proposal describes its colour palette, not as a section
+    When I describe the palette as "Peach and dusty sage"
     Then the proposal is saved
     When I reload the page
-    Then the palette's colours are "#f2c4a6" and "#a3ad94"
-    And the palette is described as "Peach and dusty sage"
-    When I take "#f2c4a6" out of the palette
-    Then the proposal is saved
-    When I open the couple
-    Then the proposal in their binder shows 1 palette colour
+    Then the palette is described as "Peach and dusty sage"
 
   Scenario: As many fees as I need can be added
     When I add a fee "Travel" of "45"

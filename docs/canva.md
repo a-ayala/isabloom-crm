@@ -77,4 +77,4 @@ The CRM doesn't hold these yet, so they stay as the template has them for the Fl
 - **Page headings** that group Sections (The Ceremony, The Reception).
 - **The per-item price** in brackets, "£300 (£75 per bridesmaid)": an Option has no quantity.
 - The summary's **Notes**. A footnote under a price ("*can be moved to reception table") can go in the Option's words.
-- Photos, the mood board and the swatch colours. Swatches are shapes, and autofill fills only text and images.
+- Photos, the mood board and the swatch colours. Swatches are shapes, and autofill fills only text and images, so the template has grey placeholder squares for her to recolour.
