@@ -1,4 +1,4 @@
-import type { CalendarKind, Folder, InvoiceKind, InvoiceState, IsoDate, LostReason, MeetingFormat, MeetingPurpose, EntryKind, Source } from "@/core";
+import type { CalendarKind, Folder, InvoiceKind, InvoiceState, InvoiceType, IsoDate, LostReason, MeetingFormat, MeetingPurpose, EntryKind, Source } from "@/core";
 
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const gbpWhole = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
@@ -64,6 +64,7 @@ export const weddingDate = (w: { date: IsoDate | null; roughDate: string | null 
 export const INVOICE_STATE_LABEL: Record<InvoiceState, string> = {
   draft: "Draft",
   unpaid: "Unpaid",
+  deposit_paid: "Deposit paid",
   overdue: "Overdue",
   paid: "Paid",
   void: "Void",
@@ -76,6 +77,13 @@ export const INVOICE_KIND_LABEL: Record<InvoiceKind, string> = {
   deposit: "Deposit",
   final: "Final balance",
   extra: "Extra",
+  wedding: "Wedding invoice",
+};
+
+/** The two types of Invoice she chooses between. */
+export const INVOICE_TYPE_LABEL: Record<InvoiceType, string> = {
+  wedding: "Wedding invoice",
+  stripe: "Stripe",
 };
 
 /** The Folders' names: the drawers of Verity's filing cabinet (ADR 0009). */

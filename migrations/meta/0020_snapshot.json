@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "72b12c91-aee3-45c0-9651-c774c69c0340",
+  "id": "3b0fe824-9cd4-4a5c-be57-d0ca698d9544",
   "prevId": "d3d4c59a-6336-4a25-93c1-c26495fea2a5",
   "tables": {
     "couples": {
@@ -515,6 +515,27 @@
           "notNull": true,
           "autoincrement": false
         },
+        "deposit_pence": {
+          "name": "deposit_pence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deposit_due_on": {
+          "name": "deposit_due_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "deposit_paid_at": {
+          "name": "deposit_paid_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -1016,20 +1037,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'[]'"
-        },
-        "pdf_key": {
-          "name": "pdf_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "pdf_made_at": {
-          "name": "pdf_made_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         },
         "deposit_percent": {
           "name": "deposit_percent",

@@ -21,7 +21,7 @@ interface Props {
 }
 const { entry: p, coupleId, valuePence, names, today } = Astro.props;
 const look = entryLook(p, coupleId, valuePence);
-const state = p.kind === "invoice" ? invoiceState(p, today) : null;
+const state = p.kind === "invoice" ? invoiceState({ ...p, kind: p.invoiceKind }, today) : null;
 ---
 <li class="list-none" data-entry={ENTRY_LABEL[p.kind]}>
   <a href={look.href} class="group flex flex-col gap-2.5">

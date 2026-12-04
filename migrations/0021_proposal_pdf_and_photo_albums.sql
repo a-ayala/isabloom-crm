@@ -5,4 +5,6 @@ CREATE TABLE `photo_albums` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `photo_albums_name_idx` ON `photo_albums` (`name`);--> statement-breakpoint
-ALTER TABLE `photos` ADD `album_id` text;
+ALTER TABLE `photos` ADD `album_id` text;--> statement-breakpoint
+ALTER TABLE `proposals` ADD `pdf_key` text;--> statement-breakpoint
+ALTER TABLE `proposals` ADD `pdf_made_at` text;

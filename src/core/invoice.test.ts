@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byInvoiceNumber, changeInvoiceStatus, invoiceActions, invoiceState, inInvoiceView, liveTotalPence, nextInvoiceNumber } from "./index";
+import { byInvoiceNumber, changeInvoiceStatus, invoiceActions, invoiceDueOn, invoiceState, inInvoiceView, liveTotalPence, nextInvoiceNumber } from "./index";
 
 const sent = { status: "sent" as const, dueOn: "2026-12-10", issuedOn: "2026-11-26", paidAt: null };
 
@@ -28,10 +28,10 @@ describe("invoice totals", () => {
 
 describe("invoice status changes", () => {
   it("offers sending or voiding a draft, paying or voiding a sent invoice, and nothing after", () => {
-    expect(invoiceActions("draft")).toEqual(["sent", "void"]);
-    expect(invoiceActions("sent")).toEqual(["paid", "void"]);
-    expect(invoiceActions("paid")).toEqual([]);
-    expect(invoiceActions("void")).toEqual([]);
+    expect(invoiceActions({ status: "draft" })).toEqual(["sent", "void"]);
+    expect(invoiceActions({ status: "sent" })).toEqual(["paid", "void"]);
+    expect(invoiceActions({ status: "paid" })).toEqual([]);
+    expect(invoiceActions({ status: "void" })).toEqual([]);
   });
 
   it("dates a send and a payment, keeping an earlier issue date", () => {
@@ -58,5 +58,49 @@ describe("invoice numbers", () => {
     expect(nextInvoiceNumber([])).toBe("INV-1001");
     expect(nextInvoiceNumber(["INV-1001", "INV-1003", "INV-1002"])).toBe("INV-1004");
     expect(nextInvoiceNumber(["INV-9999", "INV-10000"])).toBe("INV-10001");
+  });
+});
+
+describe("a wedding invoice", () => {
+  const wedding = { kind: "wedding" as const, status: "sent" as const, issuedOn: "2026-11-26", depositDueOn: "2026-12-10", dueOn: "2030-05-15", depositPaidAt: null };
+  const depositPaid = { ...wedding, depositPaidAt: "2026-12-05" };
+
+  it("is unpaid once sent, overdue once its deposit's due date passes, and deposit paid once that is in", () => {
+    expect(invoiceState(wedding, "2026-12-10")).toBe("unpaid");
+    expect(invoiceState(wedding, "2026-12-11")).toBe("overdue");
+    expect(invoiceState(depositPaid, "2026-12-11")).toBe("deposit_paid");
+    expect(invoiceState(depositPaid, "2030-05-16")).toBe("overdue");
+    expect(invoiceState({ ...depositPaid, status: "paid" }, "2030-05-16")).toBe("paid");
+  });
+
+  it("is due on its deposit's date until the deposit is paid, then on the balance's", () => {
+    expect(invoiceDueOn(wedding)).toBe("2026-12-10");
+    expect(invoiceDueOn(depositPaid)).toBe("2030-05-15");
+    expect(invoiceDueOn({ status: "sent", dueOn: "2026-12-10", depositDueOn: "2026-01-01" })).toBe("2026-12-10");
+  });
+
+  it("stays in the unpaid view with only its deposit paid", () => {
+    expect(inInvoiceView(depositPaid, "unpaid", "2026-12-11")).toBe(true);
+    expect(inInvoiceView(depositPaid, "paid", "2026-12-11")).toBe(false);
+  });
+
+  it("offers the deposit paid, paid in full or void once sent, and only paid in full after the deposit", () => {
+    expect(invoiceActions({ ...wedding, status: "draft" })).toEqual(["sent", "void"]);
+    expect(invoiceActions(wedding)).toEqual(["deposit_paid", "paid", "void"]);
+    expect(invoiceActions(depositPaid)).toEqual(["paid"]);
+    expect(invoiceActions({ ...depositPaid, status: "paid" })).toEqual([]);
+  });
+
+  it("dates the deposit and the balance separately, and a payment in full pays the deposit too", () => {
+    expect(changeInvoiceStatus(wedding, "deposit_paid", "2026-12-05")).toEqual({ depositPaidAt: "2026-12-05" });
+    expect(changeInvoiceStatus(depositPaid, "paid", "2030-05-01")).toEqual({ status: "paid", paidAt: "2030-05-01", depositPaidAt: "2026-12-05" });
+    expect(changeInvoiceStatus(wedding, "paid", "2030-05-01")).toEqual({ status: "paid", paidAt: "2030-05-01", depositPaidAt: "2030-05-01" });
+  });
+
+  it("refuses a second deposit, a deposit on a draft or a Stripe invoice, and voiding once the deposit is paid", () => {
+    expect(() => changeInvoiceStatus(depositPaid, "deposit_paid", "2026-12-06")).toThrow("The deposit is already marked paid.");
+    expect(() => changeInvoiceStatus({ ...wedding, status: "draft" }, "deposit_paid", "2026-12-06")).toThrow("Only a sent wedding invoice has a deposit to mark paid.");
+    expect(() => changeInvoiceStatus({ ...sent, kind: "deposit" }, "deposit_paid", "2026-12-06")).toThrow("Only a sent wedding invoice has a deposit to mark paid.");
+    expect(() => changeInvoiceStatus(depositPaid, "void", "2026-12-06")).toThrow("A wedding invoice with its deposit paid can't be voided.");
   });
 });

@@ -4,7 +4,7 @@ import ItemBox from "@/components/app/ItemBox.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
 import type { Invoice } from "@/app";
-import { invoiceActions, invoiceState } from "@/core";
+import { invoiceActions, invoiceDueOn, invoiceState, invoiceType } from "@/core";
 import { INVOICE_KIND_LABEL, longDate, money } from "@/lib/format";
 interface Props {
   invoice: Invoice;
@@ -14,9 +14,12 @@ interface Props {
   /** Whether Stripe is the stand-in, so a sent Invoice offers "Simulate payment". */
   standIn: boolean;
 }
-const { invoice: i, today, showCouple = false, standIn } = Astro.props;
+const { invoice: i, today, showCouple = false } = Astro.props;
 const state = invoiceState(i, today);
-const can = invoiceActions(i.status);
+const can = invoiceActions(i);
+const wedding = invoiceType(i.kind) === "wedding";
+// A Wedding invoice is hers to send and to be paid for, so there is no payment to simulate.
+const standIn = Astro.props.standIn && !wedding;
 ---
 <ItemBox as="li" class="flex flex-wrap items-center justify-between gap-3" data-invoice={i.number}>
   <div class="min-w-0">
@@ -27,13 +30,13 @@ const can = invoiceActions(i.status);
   <div class="flex flex-wrap items-center gap-3">
     <div class="text-right text-sm">
       <div class="font-medium num">{money(i.amountPence)}</div>
-      <div class="text-xs text-muted-foreground num">{i.status === "paid" ? `Paid ${longDate(i.paidAt)}` : i.dueOn ? `Due ${longDate(i.dueOn)}` : "Not sent"}</div>
+      <div class="text-xs text-muted-foreground num">{i.status === "paid" ? `Paid ${longDate(i.paidAt)}` : invoiceDueOn(i) ? `Due ${longDate(invoiceDueOn(i))}` : "Not sent"}</div>
     </div>
     <StatusBadge status={state} />
     {can.includes("sent") && (
       <form method="post" action={actions.invoices.send}>
         <input type="hidden" name="invoiceId" value={i.id} />
-        <Button type="submit" size="sm" variant="outline">Send</Button>
+        <Button type="submit" size="sm" variant="outline">{wedding ? "Mark sent" : "Send"}</Button>
       </form>
     )}
     {can.includes("paid") && standIn && (
@@ -41,6 +44,16 @@ const can = invoiceActions(i.status);
         <input type="hidden" name="invoiceId" value={i.id} />
         <Button type="submit" size="sm" variant="outline">Simulate payment</Button>
       </form>
+    )}
+    {can.includes("deposit_paid") && (
+      <details class="relative">
+        <summary class="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Deposit paid on…</summary>
+        <form method="post" action={actions.invoices.payDeposit} class="mt-2 flex items-end gap-2">
+          <input type="hidden" name="invoiceId" value={i.id} />
+          <div><label class="label" for={`deposit-${i.id}`}>Deposit paid on</label><input class="field" id={`deposit-${i.id}`} name="paidOn" type="date" value={today} /></div>
+          <Button type="submit" variant="outline">Mark deposit paid</Button>
+        </form>
+      </details>
     )}
     {can.includes("paid") && (
       <details class="relative">

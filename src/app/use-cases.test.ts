@@ -17,6 +17,7 @@ import {
   loadBook,
   makeProposalPdf,
   openEnquiry,
+  recordDepositPayment,
   recordPayment,
   removeLink,
   removeMeeting,
@@ -179,6 +180,20 @@ describe("invoices", () => {
     await sendInvoice(store, standInStripe(), id, today);
     expect((await loadBook(store)).invoices).toMatchObject([{ status: "sent", issuedOn: today, stripeInvoiceId: "in_standin_inv1001" }]);
     await expect(sendInvoice(store, standInStripe(), id, today)).rejects.toThrow("A sent invoice can't be marked sent.");
+  });
+
+  it("include her own wedding invoice, marked sent without Stripe, with its deposit and balance paid separately", async () => {
+    const coupleId = await aCouple();
+    await expect(
+      createInvoice(store, coupleId, { kind: "wedding", description: "Wedding flowers", amountPence: 400000, depositPence: 500000, depositDueOn: null, dueOn: null }),
+    ).rejects.toThrow("The deposit can't be more than the total.");
+    const { id } = await createInvoice(store, coupleId, { kind: "wedding", description: "Wedding flowers", amountPence: 400000, depositPence: 100000, depositDueOn: "2030-01-24", dueOn: "2030-05-15" });
+    await sendInvoice(store, standInStripe(), id, today);
+    expect((await loadBook(store)).invoices).toMatchObject([{ status: "sent", issuedOn: today, stripeInvoiceId: null, depositPence: 100000, depositDueOn: "2030-01-24" }]);
+    await recordDepositPayment(store, id, "2030-01-20");
+    expect((await loadBook(store)).invoices).toMatchObject([{ status: "sent", depositPaidAt: "2030-01-20" }]);
+    await recordPayment(store, id, "2030-05-01");
+    expect((await loadBook(store)).invoices).toMatchObject([{ status: "paid", paidAt: "2030-05-01", depositPaidAt: "2030-01-20" }]);
   });
 
   it("refuse nothing to pay, and only change for their own couple", async () => {

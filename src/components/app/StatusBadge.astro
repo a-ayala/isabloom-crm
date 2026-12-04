@@ -10,6 +10,7 @@ const { status } = Astro.props;
 const tone: Record<InvoiceState, string> = {
   draft: "bg-muted text-muted-foreground",
   unpaid: "bg-secondary text-steel",
+  deposit_paid: "bg-secondary text-forest",
   paid: "bg-secondary text-forest",
   void: "bg-muted text-muted-foreground line-through",
   overdue: "bg-accent text-destructive",
