@@ -89,6 +89,31 @@ Feature: Proposals are built from priced sections and save as you type
     Then the proposal total is "£600.00"
     And the couple's "Value" is "£600.00"
 
+  Scenario: A proposal made in Canva keeps its link and price, and the price is the couple's value
+    When I add a section "Ceremony arch" with options:
+      | price |
+      | 600   |
+    And I say the proposal is made in Canva at "https://www.canva.com/design/DAG1/edit" for "1,850"
+    Then the canva proposal is saved
+    And the couple's "Value" is "£1,850.00"
+    When I open the proposal
+    Then the proposal links to its Canva design
+    When I say the proposal is made here in the editor
+    Then the proposal is saved
+    And the couple's "Value" is "£600.00"
+
+  Scenario: A Canva link must be a canva.com link
+    When I say the proposal is made in Canva at "https://example.com/mine" for "900"
+    Then the proposal says "Not saved yet: The design link should be a canva.com link."
+
+  Scenario: Every proposal is listed on the Proposals page
+    When I add a section "Ceremony arch" with options:
+      | price |
+      | 600   |
+    Then the proposal is saved
+    When I open the Proposals page
+    Then it lists "Ada & Ben" at "£600" with "No PDF yet"
+
   Scenario: A free option can still be saved after a reload
     When I add a section "Buttonholes" with options:
       | price | description |

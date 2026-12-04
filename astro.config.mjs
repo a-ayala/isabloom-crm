@@ -6,7 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   output: "server",
-  // Images live in Canva, so no Cloudflare Images binding is needed.
+  // Gallery photos are shrunk in the browser and served from R2 as they are, so no Cloudflare Images binding is needed.
   // The end-to-end tests keep their own local database (E2E_STATE), apart from the one used in development.
   adapter: cloudflare({
     imageService: "passthrough",

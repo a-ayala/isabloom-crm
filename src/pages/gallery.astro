@@ -3,7 +3,7 @@ import AppLayout from "@/layouts/AppLayout.astro";
 import PageHeader from "@/components/app/PageHeader.astro";
 import { actions } from "astro:actions";
 import { Button } from "@/components/ui/button";
-import { galleryAlbums, galleryTags, inGallery } from "@/core";
+import { galleryAlbums, galleryPhotos, galleryTags } from "@/core";
 import { store } from "@/lib/store";
 
 /**
@@ -18,9 +18,7 @@ const albumId = Astro.url.searchParams.get("album");
 const album = albums.find((a) => a.id === albumId) ?? null;
 const tag = Astro.url.searchParams.get("tag");
 const search = Astro.url.searchParams.get("q") ?? "";
-const finding = Boolean(tag || search.trim());
-const here = finding ? all : all.filter((p) => p.albumId === (album?.id ?? null));
-const photos = here.filter((p) => inGallery(p, { tag, search }));
+const { photos, finding } = galleryPhotos(all, { albumId: album?.id ?? null, tag, search });
 const tags = galleryTags(album ? all.filter((p) => p.albumId === album.id) : all);
 const unfiled = all.filter((p) => p.albumId === null).length;
 const href = (to: { tag?: string | null; album?: string | null }) => {
@@ -129,10 +127,10 @@ const chip = "rounded-full border px-3 py-1 text-sm transition-colors";
         {photos.map((p) => (
           <li class="flex flex-col overflow-hidden rounded-xl border border-border bg-card" data-photo={p.name}>
             <div class="relative">
-              <img src={`/photos/${p.id}`} alt={p.name} loading="lazy" class="aspect-square w-full object-cover" />
+              <img src={`/photos/${p.id}`} alt={p.name} loading="lazy" class="aspect-[4/3] w-full object-cover" />
               {finding && p.albumId && <span class="absolute left-2 top-2 rounded-full bg-card/90 px-2 py-0.5 text-xs">{albumName(p.albumId)}</span>}
             </div>
-            <form method="post" action={actions.gallery.update} class="flex flex-1 flex-col gap-2 p-3">
+            <form method="post" action={actions.gallery.update} class="flex flex-1 flex-col gap-2 p-3 text-sm [&_.field]:h-9 [&_.field]:text-sm [&_.label]:mb-0.5 [&_.label]:text-xs">
               <input type="hidden" name="photoId" value={p.id} />
               <div><label class="label" for={`name-${p.id}`}>Name</label><input class="field" id={`name-${p.id}`} name="name" value={p.name} /></div>
               <div><label class="label" for={`tags-${p.id}`}>Tags</label><input class="field" id={`tags-${p.id}`} name="tags" value={p.tags.join(", ")} placeholder="e.g. bouquet, peony" /></div>

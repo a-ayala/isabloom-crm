@@ -13,11 +13,8 @@ export const gallery = {
   add: rawFormAction(async (f) => {
     const uploads = f.getAll("photos").filter((v): v is File => typeof v !== "string" && v.size > 0) as PhotoUpload[];
     const albumId = String(f.get("albumId") ?? "");
-    const { ids, photos } = await addPhotos(store(), files(), uploads, albumId);
-    return {
-      photos,
-      notice: ids.length === 0 ? "Choose a photo to add." : ids.length === 1 ? "Photo added. Give it a name and tags." : `${ids.length} photos added. Give them names and tags.`,
-    };
+    const { photos } = await addPhotos(store(), files(), uploads, albumId);
+    return { photos };
   }),
 
   update: formAction(z.object({ photoId: id(), name: text(), tags: text(), albumId: text() }), async (v) => {

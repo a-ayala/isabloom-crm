@@ -1,5 +1,5 @@
 import { addMonths, type IsoDate } from "./dates";
-import { dateWords, optionPriceWords, plainText, pounds, splitNames } from "./canva-copy";
+import { dateWords, optionPriceWords, plainText, pounds, splitNames } from "./proposal-words";
 import { proposalTotals, type ProposalFee, type ProposalSection } from "./proposal";
 import { refuse } from "./refusal";
 

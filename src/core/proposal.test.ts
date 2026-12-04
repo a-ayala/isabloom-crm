@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { optionPrice, proposalTotals, readDepositPercent, readPaletteColours, readQuantity, coupleValue, PALETTE_MAX_COLOURS, type ProposalSection } from "./index";
+import { optionPrice, proposalTotals, readDepositPercent, readPaletteColours, readQuantity, coupleValue, readCanvaLink, readMadeIn, PALETTE_MAX_COLOURS, type ProposalSection } from "./index";
 
 const bouquet: ProposalSection = {
   title: "Bridal bouquet",
@@ -92,5 +92,22 @@ describe("an option's price", () => {
     expect(() => readQuantity("", "Buttonholes")).toThrow("Give Buttonholes a quantity, such as 10.");
     expect(() => readQuantity("2.5", "Buttonholes")).toThrow("Give Buttonholes a quantity, such as 10.");
     expect(() => readQuantity("0", "Buttonholes")).toThrow("Give Buttonholes a quantity, such as 10.");
+  });
+});
+
+describe("a proposal made in Canva", () => {
+  const sections: ProposalSection[] = [{ title: "Bouquet", description: "", options: [{ description: "", pricePence: 20000 }], chosen: null }];
+
+  it("is worth the price she typed, not its sections, and nothing until she types one", () => {
+    expect(coupleValue({ sections, fees: [], depositPercent: 10, madeIn: "canva", canvaPricePence: 185000 })).toBe(185000);
+    expect(coupleValue({ sections, fees: [], depositPercent: 10, madeIn: "canva", canvaPricePence: null })).toBeNull();
+    expect(coupleValue({ sections, fees: [], depositPercent: 10, madeIn: "editor", canvaPricePence: 185000 })).toBe(20000);
+  });
+
+  it("keeps a canva.com link, or none", () => {
+    expect(readCanvaLink(" https://www.canva.com/design/DAG1/edit ")).toBe("https://www.canva.com/design/DAG1/edit");
+    expect(readCanvaLink("")).toBeNull();
+    expect(() => readCanvaLink("https://example.com/x")).toThrow("canva.com link");
+    expect([readMadeIn("canva"), readMadeIn("editor"), readMadeIn("")]).toEqual(["canva", "editor", "editor"]);
   });
 });

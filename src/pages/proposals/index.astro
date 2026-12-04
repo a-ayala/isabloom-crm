@@ -1,0 +1,57 @@
+---
+import AppLayout from "@/layouts/AppLayout.astro";
+import PageHeader from "@/components/app/PageHeader.astro";
+import Panel from "@/components/app/Panel.astro";
+import Empty from "@/components/app/Empty.astro";
+import ItemBox from "@/components/app/ItemBox.astro";
+import { loadBook } from "@/app";
+import { PROPOSAL_VIEWS, proposalList, type ProposalView } from "@/core";
+import { dateTime, FOLDER_LABEL, longDate, money, today } from "@/lib/format";
+import { store } from "@/lib/store";
+
+/** Every Couple's Proposal in one list, as the Invoices page lists Invoices. */
+const raw = Astro.url.searchParams.get("view") as ProposalView | null;
+const view: ProposalView = raw && PROPOSAL_VIEWS.includes(raw) ? raw : "upcoming";
+const book = await loadBook(store());
+const list = proposalList(book.proposals, book.couples, view, today());
+const label: Record<ProposalView, string> = { upcoming: "Upcoming", past: "Past", all: "All" };
+---
+<AppLayout title="Proposals">
+  <PageHeader title="Proposals" subtitle="Every couple's proposal, built here or made in Canva. Each couple has one, started from their binder." />
+  <nav aria-label="Which weddings" class="mb-6 flex flex-wrap gap-2">
+    {PROPOSAL_VIEWS.map((v) => (
+      <a href={v === "upcoming" ? "/proposals" : `/proposals?view=${v}`} aria-current={v === view ? "page" : undefined}
+        class:list={["inline-flex min-h-10 items-center rounded-full border px-4 text-sm", v === view ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"]}>{label[v]}</a>
+    ))}
+  </nav>
+  <Panel>
+    {list.length === 0 ? <Empty message={view === "past" ? "No past weddings with a proposal." : "No proposals here. Start one from a couple's binder."} /> : (
+      <>
+        <ul class="space-y-2">
+          {list.map((p) => (
+            <ItemBox as="li" class="flex flex-wrap items-center justify-between gap-3" data-proposal={p.names}>
+              <div class="min-w-0">
+                <a href={`/proposals/${p.id}`} class="font-medium hover:underline">{p.names}</a>
+                <div class="text-sm text-muted-foreground">{[p.date ? longDate(p.date) : "No date yet", p.venue, FOLDER_LABEL[p.folder]].filter(Boolean).join(" · ")}</div>
+              </div>
+              <div class="flex flex-wrap items-center gap-4 text-sm">
+                {p.madeIn === "canva" ? (
+                  p.canvaUrl ? <a href={p.canvaUrl} target="_blank" rel="noopener noreferrer" class="text-accent-foreground hover:underline">Made in Canva ↗</a> : <span class="text-muted-foreground">Made in Canva, no link yet</span>
+                ) : p.pdfMadeAt ? (
+                  <a href={`/proposals/${p.id}/pdf`} target="_blank" class="text-accent-foreground hover:underline" title={`Made ${dateTime(p.pdfMadeAt)}`} data-pdf-link>PDF ↓</a>
+                ) : (
+                  <span class="text-muted-foreground">No PDF yet</span>
+                )}
+                <div class="min-w-24 text-right">
+                  <div class="num font-medium">{p.valuePence == null ? "No price yet" : p.undecided.length ? `${money(p.valuePence)} so far` : money(p.valuePence)}</div>
+                  {p.undecided.length > 0 && <div class="text-xs text-muted-foreground">{p.undecided.length} {p.undecided.length === 1 ? "choice" : "choices"} open</div>}
+                </div>
+              </div>
+            </ItemBox>
+          ))}
+        </ul>
+        <p class="mt-4 text-sm text-muted-foreground">{list.length} {list.length === 1 ? "proposal" : "proposals"} · <span class="num font-medium text-foreground">{money(list.reduce((sum, p) => sum + (p.valuePence ?? 0), 0))}</span> together</p>
+      </>
+    )}
+  </Panel>
+</AppLayout>

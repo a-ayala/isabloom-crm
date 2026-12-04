@@ -1,6 +1,6 @@
 # The Proposal pages are made in-house, with a Gallery of her photos
 
-The CRM used to fill her Canva template through Canva's autofill (docs/canva.md). Autofill can't add or remove pages, recolour a shape or give a price its own style, so every Proposal still needed photos, swatches and spare pages done by hand. The CRM now lays out the Proposal pages itself, in the design of that template, and prints them to a PDF.
+The CRM used to fill her Canva template through Canva's autofill. Autofill can't add or remove pages, recolour a shape or give a price its own style, so every Proposal still needed photos, swatches and spare pages done by hand. The CRM now lays out the Proposal pages itself, in the design of that template, and prints them to a PDF.
 
 ## How
 
@@ -15,6 +15,6 @@ Satori and resvg lay out only with flexbox and make pictures of pages; pdf-lib w
 
 ## Consequences
 
-- She can no longer place things freely, as in Canva; the layout follows the rules above. The Canva copy stays for a one-off until the PDFs have proved themselves.
+- She can no longer place things freely, as in Canva; the layout follows the rules above. The Canva autofill was then removed altogether (ADR 0012).
 - Live needs its own R2 bucket (`isabloom-crm`) before a release deploys. Staging uses `isabloom-crm-staging`.
 - `x-frame-options` is `SAMEORIGIN`, not `DENY`, so the editor can frame its preview.

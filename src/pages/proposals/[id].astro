@@ -16,9 +16,7 @@ import { PALETTE_MAX_COLOURS, PROPOSAL_PARTS, STYLE_MAX_PHOTOS, proposalTotals, 
 import { binderCrumbs } from "@/lib/crumbs";
 import { dateTime, longDate, money } from "@/lib/format";
 import { store } from "@/lib/store";
-import { canvaConfig } from "@/lib/canva";
 import { pdfMaker } from "@/lib/pdf";
-import { canvaConnected as hasCanvaSignIn } from "@/app";
 
 const id = Astro.params.id!;
 const book = await loadBook(store());
@@ -33,8 +31,7 @@ const sections: ProposalSection[] = saved.length ? saved : [{ title: "", descrip
 const fees = [...(proposal.fees ?? []), { label: "", pricePence: 0 }];
 const totals = proposalTotals({ sections: proposal.sections, fees: proposal.fees ?? [], depositPercent: proposal.depositPercent });
 const pdfStandIn = pdfMaker().standIn;
-const canvaConnected = !!canvaConfig() && (await hasCanvaSignIn(store()));
-const canvaReady = canvaConnected && !!canvaConfig()?.brandTemplateId;
+const inCanva = proposal.madeIn === "canva";
 // Parts already used on this proposal, then her template's, offered as she types.
 const parts = [...new Set([...sections.map((s) => s.part ?? "").filter(Boolean), ...PROPOSAL_PARTS])];
 // The gallery, for the photo pickers: newest first, and by id for the photos already picked.
@@ -47,11 +44,39 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
 <AppLayout title={`Proposal: ${couple.names}`} crumbs={binderCrumbs(couple, { href: `/proposals/${id}`, label: "Proposal" })}>
   <BinderPage couple={couple} entries={binder.entries} valuePence={binder.valuePence}>
   <PageHeader title={proposal.names || couple.names} subtitle={`${couple.names}${proposal.venue ? ` · ${proposal.venue}` : ""}${proposal.date ? ` · ${longDate(proposal.date)}` : ""}`} />
-  <form method="post" action={actions.proposals.save} id="proposal-form" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+  <form method="post" action={actions.proposals.save} id="proposal-form" data-made-in={proposal.madeIn} class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <input type="hidden" name="proposalId" value={id} />
     <div class="space-y-4">
+      <fieldset class="rounded-xl border border-border bg-card p-4 md:px-6" data-made-in-choice>
+        <legend class="sr-only">How this proposal is made</legend>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span class="text-sm font-medium">Made</span>
+          <div class="inline-flex rounded-lg border border-border bg-muted p-1 text-sm">
+            <label class="cursor-pointer rounded-md px-3 py-1.5 has-[:checked]:bg-card has-[:checked]:font-medium has-[:checked]:shadow-sm"><input type="radio" name="madeIn" value="editor" checked={!inCanva} class="sr-only" />Here, in the editor</label>
+            <label class="cursor-pointer rounded-md px-3 py-1.5 has-[:checked]:bg-card has-[:checked]:font-medium has-[:checked]:shadow-sm"><input type="radio" name="madeIn" value="canva" checked={inCanva} class="sr-only" />In Canva</label>
+          </div>
+          <p class="text-xs text-muted-foreground" data-editor-only>The CRM lays out the pages and makes the PDF.</p>
+          <p class="text-xs text-muted-foreground" data-canva-only>Keep the design's link and its price here. The price is the couple's value.</p>
+        </div>
+      </fieldset>
+
+      <Panel title="Canva design" class="canva-only" id="canva-panel">
+        <div class="grid gap-3 @xl:grid-cols-[minmax(0,1fr)_12rem]">
+          <div>
+            <label class="label" for="canvaUrl">Design link</label>
+            <input class="field" id="canvaUrl" name="canvaUrl" type="url" value={proposal.canvaUrl ?? ""} placeholder="https://www.canva.com/design/…" />
+          </div>
+          <div><label class="label" for="canvaPrice">Price (£)</label><input class="field" id="canvaPrice" name="canvaPrice" inputmode="decimal" aria-label="Canva price" value={pounds(proposal.canvaPricePence)} placeholder="e.g. 1,850" /></div>
+        </div>
+        <div class="mt-3 flex items-center justify-between gap-3">
+          {proposal.canvaUrl ? <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="text-sm text-accent-foreground hover:underline" data-canva-link>Open in Canva ↗</a> : <span />}
+          <Button type="submit" variant="outline">Save</Button>
+        </div>
+      </Panel>
+
+      <div class="editor-only space-y-4">
       <Panel title="Headline" mobileClosed>
-        <p class="mb-3 text-sm text-muted-foreground">Taken from the couple when the proposal was started. Change it here if the Canva version differs.</p>
+        <p class="mb-3 text-sm text-muted-foreground">Taken from the couple when the proposal was started. Change it here for the cover.</p>
         <div class="grid gap-3 @xl:grid-cols-3">
           <div><label class="label" for="names">Names</label><input class="field" id="names" name="names" value={proposal.names ?? ""} placeholder="e.g. Priya & Tom" /></div>
           <div><label class="label" for="date">Wedding date</label><input class="field" id="date" name="date" type="date" value={proposal.date ?? ""} /></div>
@@ -93,9 +118,11 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
       <template id="section-template"><ProposalSectionFields s="__S__" /></template>
       <PhotoDialog photos={gallery} albums={photoAlbums} />
       <template id="option-template"><ProposalOptionRow s="__S__" o="__O__" /></template>
+      </div>
     </div>
 
     <div class="space-y-4">
+      <div class="editor-only space-y-4">
       <Panel title="Totals">
         <dl class="space-y-1 text-sm">
           <div class="flex justify-between"><dt>Sections</dt><dd class="num" data-total="sections">{money(totals.sectionsPence)}</dd></div>
@@ -128,22 +155,20 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
             <a href={`/proposals/${id}/pages`} target="_blank" class="block text-center text-sm text-accent-foreground hover:underline">See the proposal pages ↗</a>
             <p class="text-xs text-muted-foreground">Makes the PDF from the pages as they stand and keeps it with the proposal. Generating again replaces it.{pdfStandIn && " Here in development it is a one-page stand-in."}</p>
           </div>
-          <div>
-            <label class="label" for="canvaUrl">Canva design link</label>
-            <input class="field" id="canvaUrl" name="canvaUrl" type="url" value={proposal.canvaUrl ?? ""} placeholder="https://www.canva.com/design/…" />
-            {proposal.canvaUrl && <a href={proposal.canvaUrl} target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm text-accent-foreground hover:underline">Open in Canva ↗</a>}
-          </div>
-          {!proposal.canvaUrl && (canvaReady
-            ? <div><button type="submit" formaction={actions.proposals.makeCanvaCopy} class="h-10 w-full rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted">Make the Canva copy</button><p class="mt-1 text-xs text-muted-foreground">Makes a new design from your template, filled in from this proposal. Photos and swatches are added in Canva.</p></div>
-            : canvaConnected
-              ? <p class="text-xs text-muted-foreground">Canva is connected. The Canva copy can be made here once the Brand template is set up.</p>
-              : <p class="text-xs text-muted-foreground">Connect Canva in <a href="/settings" class="underline">Settings</a> to make the Canva copy from here.</p>)}
           <p class="text-xs text-muted-foreground">There is one proposal per couple, and it can change right up to the final balance. Its total is always the couple's value.</p>
           <Button type="submit" className="w-full">Save proposal</Button>
         </div>
       </Panel>
+      </div>
+      <p class="canva-only text-xs text-muted-foreground" id="canva-save-state" role="status" aria-live="polite"></p>
     </div>
   </form>
+  <style is:global>
+    #proposal-form[data-made-in="canva"] .editor-only,
+    #proposal-form[data-made-in="canva"] [data-editor-only],
+    #proposal-form[data-made-in="editor"] .canva-only,
+    #proposal-form[data-made-in="editor"] [data-canva-only] { display: none; }
+  </style>
   </BinderPage>
   <script>
     // The editor's autosave calls the proposals.autosave action; the inline script below uses this.
@@ -281,7 +306,12 @@ const pounds = (p: number | null | undefined) => (p ? (p / 100).toFixed(2) : "")
       // `edits` counts changes; `saved` is the count the last good save covered, so "saved"
       // is only shown when nothing was typed while that save was on its way.
       const form = document.getElementById("proposal-form");
-      const state = document.getElementById("save-state");
+      // The save state shows beside the totals, or under the Canva design when that is all there is.
+      const states = [document.getElementById("save-state"), document.getElementById("canva-save-state")];
+      const state = { set textContent(text) { states.forEach((el) => { el.textContent = text; }); } };
+      form.addEventListener("change", (e) => {
+        if (e.target.name === "madeIn") form.dataset.madeIn = e.target.value;
+      });
       let timer, pending = Promise.resolve(), edits = 0, saved = 0;
       const autosave = () => {
         pending = pending.then(async () => {

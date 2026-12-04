@@ -1,18 +1,19 @@
 import { z } from "astro/zod";
-import { makeCanvaCopy, makeProposalPdf, updateProposal } from "@/app";
-import { proposalTotals, readDepositPercent, readPaletteColours, readPhotoIds, refuse, sectionPrice, STYLE_MAX_PHOTOS } from "@/core";
+import { makeProposalPdf, updateProposal } from "@/app";
+import { proposalTotals, readCanvaLink, readDepositPercent, readMadeIn, readPaletteColours, readPhotoIds, sectionPrice, STYLE_MAX_PHOTOS } from "@/core";
 import { money, sectionPriceLabel } from "@/lib/format";
-import { canva, canvaConfig } from "@/lib/canva";
 import { files } from "@/lib/files";
 import { pdfMaker } from "@/lib/pdf";
 import { store } from "@/lib/store";
-import { id, optional, optionalDate, richText, text } from "./fields";
+import { id, optional, optionalDate, pounds, richText, text } from "./fields";
 import { readProposalForm } from "./proposal-form";
 import { rawFormAction, readFields } from "./run";
 
 const proposalFields = z.object({
   proposalId: id(),
+  madeIn: text(),
   canvaUrl: text(),
+  canvaPrice: pounds(),
   names: optional(),
   date: optionalDate(),
   venue: optional(),
@@ -25,30 +26,17 @@ const proposalFields = z.object({
 
 /** Saves the editor's fields. The business logic checks them and works out every figure. */
 async function save(f: FormData) {
-  const { proposalId, canvaUrl, depositPercent, ...fields } = readFields(proposalFields, f);
-  if (canvaUrl && !/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(canvaUrl)) refuse("The design link should be a canva.com link.");
+  const { proposalId, madeIn, canvaUrl, canvaPrice, depositPercent, ...fields } = readFields(proposalFields, f);
   const deposit = readDepositPercent(depositPercent);
   const paletteColours = readPaletteColours(f.getAll("palette_colour").map(String));
   const stylePhotos = readPhotoIds(f.getAll("style_photo").map(String), STYLE_MAX_PHOTOS, "The style");
   const flowerPhotos = readPhotoIds(f.getAll("flower_photo").map(String), null, "The flowers");
   const { sections, fees, postedAt } = readProposalForm(f);
-  await updateProposal(store(), proposalId, { ...fields, canvaUrl: canvaUrl || null, depositPercent: deposit, paletteColours, stylePhotos, flowerPhotos, sections, fees });
+  await updateProposal(store(), proposalId, { ...fields, madeIn: readMadeIn(madeIn), canvaUrl: readCanvaLink(canvaUrl), canvaPricePence: canvaPrice, depositPercent: deposit, paletteColours, stylePhotos, flowerPhotos, sections, fees });
   return { sections, fees, deposit, postedAt };
 }
 
 export const proposals = {
-  /** Make the Canva copy: saves the editor first, then fills a new design from her Brand template and keeps its link. */
-  makeCanvaCopy: rawFormAction(async (f) => {
-    await save(f);
-    const { proposalId } = readFields(z.object({ proposalId: id() }), f);
-    const config = canvaConfig() ?? refuse("Canva isn't set up on this site yet.");
-    const { leftOut } = await makeCanvaCopy(store(), canva(config), proposalId);
-    const notice = leftOut.length
-      ? `Canva copy made. Add these by hand, as the template has no room: ${leftOut.join(", ")}.`
-      : "Canva copy made. Add the photos and swatches in Canva.";
-    return { to: `/proposals/${proposalId}`, notice };
-  }),
-
   /**
    * Make the PDF: saves the editor first, then has the headless browser print the Proposal pages,
    * with her sign-in so it can open them, and attaches the PDF to the Proposal.

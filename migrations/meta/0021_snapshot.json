@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "49cab200-6bee-4276-bf15-6863e5e0e7e3",
+  "id": "2d09a8a4-bb78-4b08-b4bd-fba29d44b5bd",
   "prevId": "3b0fe824-9cd4-4a5c-be57-d0ca698d9544",
   "tables": {
     "couples": {
@@ -989,9 +989,24 @@
           "notNull": true,
           "autoincrement": false
         },
+        "made_in": {
+          "name": "made_in",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'editor'"
+        },
         "canva_url": {
           "name": "canva_url",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "canva_price_pence": {
+          "name": "canva_price_pence",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

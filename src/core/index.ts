@@ -16,6 +16,10 @@ export {
   optionPrice,
   readQuantity,
   coupleValue,
+  readCanvaLink,
+  readMadeIn,
+  PROPOSAL_MADE_IN,
+  type ProposalMadeIn,
   type ProposalFee,
   type ProposalHeadline,
   type ProposalOption,
@@ -86,6 +90,7 @@ export {
 export { checkArchive, withoutArchived } from "./archive";
 export { studioFolders, type BinderInFolder, type FolderBook, type FolderFigures } from "./folders";
 export { binderEntries, filterBinder, linkTitle, linkUrl, noteTitle, ENTRY_KINDS, type BinderEntry, type Entry, type EntryBook, type EntryKind, type KindInBinder } from "./entries";
-export { canvaCopy, canvaDesignTitle, canvaSignInFresh, checkCanvaCopy, templateFieldsOnly, CANVA_SECTION_SLOTS, dateWords, optionPriceWords, plainText, pounds, splitNames, type CanvaCopy, type CanvaCopyInput } from "./canva-copy";
+export { dateWords, optionPriceWords, plainText, pounds, splitNames } from "./proposal-words";
 export { proposalPages, proposalPdfName, readPhotoIds, squareGrid, PROPOSAL_PARTS, SECTION_MAX_PHOTOS, STYLE_MAX_PHOTOS, type PageSection, type ProposalPage, type ProposalPagesInput } from "./proposal-pages";
-export { checkPhotoFile, galleryAlbums, galleryTags, inGallery, photoName, readAlbumName, readTags, PHOTO_MAX_BYTES, PHOTO_TYPES } from "./photo";
+export { checkPhotoFile, galleryAlbums, galleryPhotos, galleryTags, inGallery, photoName, readAlbumName, readTags, PHOTO_MAX_BYTES, PHOTO_TYPES } from "./photo";
+export { PROPOSAL_VIEWS, proposalList, type ProposalListRow, type ProposalView } from "./proposal-list";

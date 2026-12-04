@@ -74,3 +74,16 @@ export function galleryAlbums<A extends { id: string; name: string }>(
       return { ...a, count: inside.length, coverId: inside[0]?.id ?? null };
     });
 }
+
+/**
+ * The Photos a Gallery page shows. A Tag or words find them in every Album; otherwise it shows
+ * the Album open, or at the top, the Photos in none.
+ */
+export function galleryPhotos<P extends { name: string; tags: readonly string[]; albumId: string | null }>(
+  photos: readonly P[],
+  view: { albumId: string | null; tag?: string | null; search?: string | null },
+): { photos: P[]; finding: boolean } {
+  const finding = Boolean(view.tag || view.search?.trim());
+  const here = finding ? photos : photos.filter((p) => p.albumId === view.albumId);
+  return { photos: here.filter((p) => inGallery(p, view)), finding };
+}

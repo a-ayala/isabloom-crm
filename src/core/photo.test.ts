@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPhotoFile, galleryAlbums, galleryTags, inGallery, photoName, readAlbumName, readTags } from "./index";
+import { checkPhotoFile, galleryAlbums, galleryPhotos, galleryTags, inGallery, photoName, readAlbumName, readTags } from "./index";
 
 describe("photos in the gallery", () => {
   it("are named from their file until she renames them", () => {
@@ -61,5 +61,20 @@ describe("albums in the gallery", () => {
       { id: "b", name: "Buttonholes", count: 0, coverId: null },
       { id: "c", name: "Ceremonies", count: 2, coverId: "p2" },
     ]);
+  });
+});
+
+describe("what a gallery page shows", () => {
+  const photos = [
+    { name: "Arch", tags: ["ceremony"], albumId: "c" },
+    { name: "Peony", tags: ["bouquet"], albumId: null },
+  ];
+  it("shows the photos in no album at the top, and an album's own inside it", () => {
+    expect(galleryPhotos(photos, { albumId: null })).toEqual({ photos: [photos[1]], finding: false });
+    expect(galleryPhotos(photos, { albumId: "c" }).photos).toEqual([photos[0]]);
+  });
+  it("finds by tag or words in every album", () => {
+    expect(galleryPhotos(photos, { albumId: null, tag: "ceremony" })).toEqual({ photos: [photos[0]], finding: true });
+    expect(galleryPhotos(photos, { albumId: "c", search: "peo" }).photos).toEqual([photos[1]]);
   });
 });

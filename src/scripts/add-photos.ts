@@ -39,7 +39,7 @@ export async function addPhotos(
     body.append("albumId", albumId);
     const { data, error } = await actions.gallery.add(body);
     if (error) problems.push(`${file.name}: ${error.message}`);
-    else added.push(...((data as { photos?: Added[] }).photos ?? []));
+    else added.push(...data.photos);
   }
   progress(files.length, files.length);
   return { added, problems };

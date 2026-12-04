@@ -93,12 +93,34 @@ export function readDepositPercent(raw: string): number {
 }
 
 /**
- * A Couple's Value: its Proposal total as it stands today, or null before there is a
- * Proposal. Never typed, and never locked (ADR 0007). Sections still waiting for a choice
- * are left out until one is chosen.
+ * How a Proposal is made: built in the CRM's editor and laid out as the Proposal pages, or made by
+ * hand in Canva, when the CRM keeps only its link and the price she types (ADR 0012).
  */
-export function coupleValue(p: Parameters<typeof proposalTotals>[0] | null | undefined): number | null {
-  return p ? proposalTotals(p).totalPence : null;
+export const PROPOSAL_MADE_IN = ["editor", "canva"] as const;
+export type ProposalMadeIn = (typeof PROPOSAL_MADE_IN)[number];
+
+/** The way a Proposal is made, as posted: anything but "canva" is the editor. */
+export const readMadeIn = (raw: string): ProposalMadeIn => (raw === "canva" ? "canva" : "editor");
+
+/** A Canva design's link as she pastes it: blank is none, anything else must be a canva.com link. */
+export function readCanvaLink(raw: string): string | null {
+  const url = raw.trim();
+  if (!url) return null;
+  if (!/^https:\/\/([a-z0-9-]+\.)*canva\.com\//i.test(url)) refuse("The design link should be a canva.com link.");
+  return url;
+}
+
+/**
+ * A Couple's Value: its Proposal total as it stands today, or null before there is a
+ * Proposal. A Proposal made in Canva is worth the price she typed for it, or nothing yet.
+ * Never locked (ADR 0007). Sections still waiting for a choice are left out until one is chosen.
+ */
+export function coupleValue(
+  p: (Parameters<typeof proposalTotals>[0] & { madeIn?: ProposalMadeIn; canvaPricePence?: number | null }) | null | undefined,
+): number | null {
+  if (!p) return null;
+  if (p.madeIn === "canva") return p.canvaPricePence ?? null;
+  return proposalTotals(p).totalPence;
 }
 
 /** Most colours a Proposal's palette holds: enough for a florist's palette, few enough to read at a glance. */
